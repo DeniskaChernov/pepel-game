@@ -15,7 +15,7 @@ let X, fur, wait = 4; export const list = []; export const init = ctx => { X = c
 /** Дикие звери держатся леса: ни домов, ни воды, ни чужих участков */
 const wild = (x, z) => abs(x) < W.HALF - 12 && abs(z) < W.HALF - 12 && !W.inTown(x, z) && !W.inLake(x, z) && !W.buildings.some(b => hypot(b.x - x, b.z - z) < b.R + 7) && !X.zoneAt(x, z);
 export function add(k, x, z) {
-  const K = KIND[k], j = KIT[k + '_b'].j, m = fur ||= worldMat({ see: false }), o = new THREE.Group(), body = new THREE.Group(), b = { beast: 1, k, K, x, z, a: random() * 7, hp: K.hp, max: K.hp, r: K.r, v: 0, ph: random() * 6, st: 'idle', t: random() * 3, cd: 0, act: 0, legs: [], o, body, sz: .92 + random() * .16 };
+  const K = KIND[k], j = KIT[k + '_b'].j, m = fur ||= worldMat({ see: false, studio: 1 }), o = new THREE.Group(), body = new THREE.Group(), b = { beast: 1, k, K, x, z, a: random() * 7, hp: K.hp, max: K.hp, r: K.r, v: 0, ph: random() * 6, st: 'idle', t: random() * 3, cd: 0, act: 0, legs: [], o, body, sz: .92 + random() * .16 };
   body.add(part(k + '_b', m)); b.head = part(k + '_h', m); b.head.position.set(...j[0]); body.add(b.head); for (const [i, s, f] of [[1, 1, 'f'], [1, -1, 'f'], [2, 1, 'r'], [2, -1, 'r']]) { const l = part(`${k}_${f}`, m); l.position.set(j[i][0] * s, j[i][1], j[i][2]); body.add(l); b.legs.push(l); } o.add(body); o.scale.setScalar(b.sz); X.scene.add(o); list.push(b); return b;
 }
 const drop = b => { b.o.removeFromParent(); list.splice(list.indexOf(b), 1); };

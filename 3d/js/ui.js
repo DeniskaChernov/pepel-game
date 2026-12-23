@@ -2,6 +2,7 @@
 import * as D from './data.js';
 import * as R from './game.js';
 import * as Memory from './memory.js';
+import * as Season from './season.js';
 import * as deep from './deep.js';
 import * as events from './action.js';
 import * as C from './city.js';
@@ -58,7 +59,7 @@ const bar = (id, v) => { $('b-' + id).style.transform = `scaleX(${min(1, max(0, 
 let hotKey = '';
 export function hud() {
   const S = R.S; if (!S) return; const h = S.h; bar('hp', h.hp / R.maxHp()); bar('st', h.st / 100); bar('hun', h.hun / 100); bar('thi', h.thi / 100); $('n-hp').textContent = `${max(0, round(h.hp))}${h.regen > 1 ? ' +' + round(h.regen) : ''}`; $('lvl').textContent = S.lvl; $('nm').textContent = S.name; $('xp').style.transform = `scaleX(${S.xp / D.xpFor(S.lvl)})`; const up = S.pts + R.freePerk().length; $('pts').hidden = !up; $('pts').textContent = up; $('auto').classList.toggle('on', S.d.auto.gather || S.d.auto.loot || S.d.auto.fight || !!G.Auto.route.list);
-  $('clock').textContent = `День ${S.day}, ${String(floor(S.t)).padStart(2, '0')}:${String(floor(S.t % 1 * 60)).padStart(2, '0')} · жетоны ${R.count('tokens')}${S.d.now ? ' · пеплопад' : ''}${S.d.filt > 0 && S.d.now ? `, фильтр ${round(S.d.filt)} с` : ''}`; $('inf').hidden = S.d.inf < 1; $('b-inf').style.transform = `scaleX(${S.d.inf / 100})`; const q = D.QUESTS[S.q]; $('qn').textContent = q?.n || ''; $('qt').textContent = q?.t || ''; $('nBag').style.color = R.weight() > R.maxW() ? '#f0a095' : '';
+  $('clock').textContent = `День ${S.day}, ${String(floor(S.t)).padStart(2, '0')}:${String(floor(S.t % 1 * 60)).padStart(2, '0')} · жетоны ${R.count('tokens')} · ${Season.NAMES[Season.now()][0].toLowerCase()}${S.d.now ? ' · пеплопад' : ''}${S.d.filt > 0 && S.d.now ? `, фильтр ${round(S.d.filt)} с` : ''}`; $('inf').hidden = S.d.inf < 1; $('b-inf').style.transform = `scaleX(${S.d.inf / 100})`; const q = D.QUESTS[S.q]; $('qn').textContent = q?.n || ''; $('qt').textContent = q?.t || ''; $('nBag').style.color = R.weight() > R.maxW() ? '#f0a095' : '';
   const k = JSON.stringify([S.hot.map(i => [i, R.count(i)]), S.wpn, round(R.weapon()?.d)]); if (k !== hotKey) { hotKey = k; $('hot').innerHTML = S.hot.map(id => slot(D.ITEMS[id].wpn ? { ...(S.inv.find(s => s.id === id) || { id, d: 0 }), n: R.count(id) } : { id, n: R.count(id) }, 'hot:' + id, id === S.wpn)).join(''); }
   const w = D.WEAPONS[S.wpn] || D.WEAPONS.fists; $('ammo').textContent = w.gun ? `${R.count(w.gun)} патр.` : '';
 }

@@ -1,0 +1,13 @@
+// Времена года: по семь дней каждое, начинаем летом. Хранить нечего, всё считается от дня
+import * as R from './game.js';
+
+const LEN = 7, ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+export const at = () => { const S = R.S; return S ? (S.day - 1 + S.t / 24) / LEN % 4 : 0; };
+export const now = () => Math.floor(at()), left = () => LEN - (R.S.day - 1) % LEN;
+/** Для шейдера: насколько пожелтела листва и сколько лежит снега */
+export const fall = () => { const t = at(); return ramp(.9, 1.4, t) * (1 - ramp(3, 3.35, t)); };
+export const snow = () => { const t = at(); return ramp(1.93, 2.2, t) * (1 - ramp(2.9, 3.15, t)); };
+export const winter = () => now() === 2;
+/** Урожай на открытых грядках */
+export const crop = () => [1, 1.25, .45, 1.1][now()];
+export const NAMES = [['Лето', 'Всё растёт. Запасай впрок: зима придёт', '#84a857'], ['Осень', 'Урожай больше на четверть. Через неделю ляжет снег', '#e3a54d'], ['Зима', 'Поля почти не кормят, домам нужны дрова, а на холоде быстрее хочется есть', '#a9cfe0'], ['Весна', 'Снег сошёл. Реки шумят, поля оживают', '#9cc56a']];

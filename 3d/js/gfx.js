@@ -5,7 +5,7 @@ export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug'
 export const U = {                                    // общие юниформы всех материалов мира
   uCol: { value: null }, uNrm: { value: null }, uLeaf: { value: null }, uTime: { value: 0 }, uNight: { value: 0 },
   uHero: { value: new THREE.Vector3() },              // xy — экран (px), z — глубина героя
-  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
+  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
 };
 
 export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = url; });
@@ -60,7 +60,7 @@ const HOLE = `
 export function worldMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
   m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uGhost: { value: 0 } };
-  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1 } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}) };
+  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1 } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}) };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -86,7 +86,7 @@ export function worldMat(o = {}) {
       vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR; uniform vec4 uBox;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox;
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
@@ -111,8 +111,20 @@ export function worldMat(o = {}) {
       else if (lay < 104.5) { diffuseColor.rgb = vc * .6; rgh = .08; met = .35; }
       else {                                                     // листва
         float c = lay - 110.; vec2 q = (vec2(mod(c, 2.), floor(c / 2.)) + vec2(vUv2.x, 1. - vUv2.y)) * .5; vec4 t = texture2D(uLeaf, q); if (t.a < .42) discard; diffuseColor.rgb = t.rgb * vc * uTint * vIC * 1.5; rgh = .95;
+        #ifndef STUDIO
+        if (c > .5 && uSeason.x > .01) {                         // осень красит листву, зима её прореживает
+          float L = dot(diffuseColor.rgb, vec3(.3, .6, .1)), tw = h21(floor(vWorld.xz * .16)); vec3 g = c < 1.5 ? mix(vec3(2.3, 1.45, .25), vec3(2.2, .95, .2), tw) : c < 2.5 ? mix(vec3(2.3, .7, .22), vec3(2., 1.1, .3), tw) : vec3(1.6, 1.22, .62);
+          diffuseColor.rgb = mix(diffuseColor.rgb, L * g, uSeason.x * .92); if (c < 2.5 && h21(floor(vUv2 * 11.) + floor(vWorld.xy * 2.)) < uSeason.y * .62) discard;
+        }
+        #endif
       }
       if (uAsh > .01 && lay < 99. || lay > 109. && uAsh > .01) { float wy = (vec4(normalize(vNormal), 0.) * viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .182, .176), uAsh * .72 * smoothstep(.35, .9, wy)); }
+      #ifndef STUDIO
+      if (uSeason.y > .01 && (lay < 99. || lay > 109.)) {        // снег ложится сверху, но не внутри открытого дома
+        vec2 p = vWorld.xz - uBox.xy; float in1 = step(abs(p.x * uBoxR.y - p.y * uBoxR.x), uBox.z) * step(abs(p.x * uBoxR.x + p.y * uBoxR.y), uBox.w), wy = (vec4(normalize(vNormal), 0.) * viewMatrix).y;
+        float k = lay > 112.5 ? .75 * smoothstep(.25, .9, vUv2.y) : smoothstep(.38, .72, wy + (vn(vWorld.xz * 1.7) - .5) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .385, .46) * (.86 + .28 * vn(vWorld.xz * 5.)), k * uSeason.y * (lay > 109. ? .34 + .5 * vn(vWorld.xz * 2.3 + vWorld.y) : .93) * (1. - in1)); ao = mix(ao, 1., k * uSeason.y * .4);
+      }
+      #endif
       diffuseColor.rgb *= mix(.42, 1., ao);
       #ifdef CUT_WALLS
         if (uCut > .5 && !gl_FrontFacing) { diffuseColor.rgb = vec3(.018, .017, .016); emi = vec3(0.); }
@@ -143,7 +155,7 @@ export function leafDepth() {
 const shared = {};
 export function mat(kind) {
   if (shared[kind]) return shared[kind];
-  const o = { prop: {}, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false }, }[kind];
+  const o = { prop: {}, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false, studio: 1 }, }[kind];
   return shared[kind] = worldMat(o);
 }
 let ld; export const depthLeaf = () => ld ||= leafDepth();
