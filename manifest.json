@@ -1,0 +1,9 @@
+{
+  "name": "Пепел",
+  "short_name": "Пепел",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#14110f",
+  "theme_color": "#14110f"
+}
