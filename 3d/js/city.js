@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
-export const fresh = () => ({ know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
+export const fresh = () => ({ know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
 export const tech = id => R.S.d.tech.includes(id), who = id => D.FACTIONS[id] || D.CONTACTS[id];
 const mul = c => Object.fromEntries(Object.entries(c[0]).map(([k, n]) => [k, max(1, ceil(n * c[1]))]));
 

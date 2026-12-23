@@ -4,6 +4,7 @@ import { U, KIT, part, mat } from './gfx.js';
 import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js';
+import * as C from './city.js';
 import * as ui from './ui.js';
 
 const { sin, cos, PI, max, min, hypot, floor, random, round, abs } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v));
@@ -40,8 +41,8 @@ export const lights = L => { for (const b of burn) L.push({ x: b.x, y: b.y + 1.4
 
 // ---------- пеплопад и заражение ----------
 export const stage = () => { let i = 0; while (D.STAGES[i + 1] && d.inf >= D.STAGES[i + 1][0]) i++; return i; };
-export const notice = () => d.end === 'sym' ? 0 : [1, .85, .5, .35][stage()], power = () => [1, 1, 1.2, 1.4][stage()];
-export function infect(v) { if (d.end) return; const a = stage(); d.inf = clamp(d.inf + v, 0, 100); if (stage() > a) { const s = D.STAGES[stage()]; ui.dialog('Заражение: ' + s[1], s[2]); } if (d.inf >= 100) X.die(1); }
+export const notice = () => (d.end === 'sym' ? 0 : [1, .85, .5, .35][stage()]) * (1 - R.gear('hide')) * (R.perk('ghost') ? .67 : 1), power = () => [1, 1, 1.2, 1.4][stage()];
+export function infect(v) { if (d.end) return; if (v > 0) v *= (R.perk('immune') ? .5 : 1) * (C.tech('pharma') ? .5 : 1); const a = stage(); d.inf = clamp(d.inf + v, 0, 100); if (stage() > a) { const s = D.STAGES[stage()]; ui.dialog('Заражение: ' + s[1], s[2]); } if (d.inf >= 100) X.die(1); }
 function air(dt) {
   const a = d.ash, t = now(), was = d.now; d.now = t >= a.at && t < a.at + a.len ? 1 : 0; if (!a.w && t > a.at - 2 && t < a.at) { a.w = 1; ui.msg('Небо темнеет: через два часа пеплопад', 'bad'); } if (d.now && !was) ui.dialog('Пеплопад', 'Сверху идёт серый снег. На открытом воздухе заражение растёт. Укройся в здании или машине либо надень противогаз с фильтром.'); if (!d.now && was) ui.msg('Пепел осел', 'good'); if (t >= a.at + a.len) { d.ash = { at: d.end === 'cure' ? 1e9 : t + 44 + random() * 30, len: 4 + random() * 3 }; }
   ash += clamp((d.now ? 1 : 0) - ash, -dt * .03, dt * .09); U.uAsh.value = ash * .8; const h = X.hero, roof = W.buildingAt(h.x, h.z), my = inMyc = mycAt(h.x, h.z); let v = (d.now && !roof ? h.car || h.ride ? .12 : .95 : 0) + (my > 0 ? .3 + my * .5 : 0);
