@@ -34,7 +34,19 @@ function chapter(id) {
 }
 /** Причал: дизель греется, на шум идёт весь порт */
 let sail = 0;
-export function near(cand, f) { if (D.QUESTS[R.S.q]?.id !== 'convoy' || sail) return; const p = D.SHIP, q = hypot(p.x - f.x, p.z - f.z); if (q < 4) cand(q - 3, { t: 'Завести дизель', x: p.x, z: p.z, do: () => { if (X.raiding()) return ui.msg('Сначала отбей набег', 'bad'); if (!R.haul(p.need)) return ui.msg('Не хватает припасов: ' + R.costText(p.need), 'bad'); X.snd('crash', .8); { const [x, z] = p.at; for (let i = 0; i < 10; i++) X.puff(x + 4.2, WATER_Y + 4.6, z, { life: 2 + i * .2, size: .5, grow: 2, vy: 1.4, vx: .5, a: .5, col: [.15, .15, .15] }); } X.raid(p.n); sail = 1; } }); }
+// ---------- праздник в парке: раз в пять дней, топливо крутит колесо и карусель ----------
+const FAIR = { x: 385.5, z: 66, need: { fuel: 6 }, every: 5 }; let boomT = 0;
+function salute(dt) {
+  for (const q of W.spins) if (q.w && Math.abs(q.x - 390) < 30) q.w.rotation[q.n === 'carousel' ? 'y' : 'z'] += dt * (q.n === 'carousel' ? .9 : .35); if ((boomT -= dt) > 0) return; boomT = .32 + Math.random() * .3; const c = [[.94, .3, .25], [.35, .8, .95], [.94, .75, .3], [.5, .9, .4], [.85, .45, .95]][Math.random() * 5 | 0], x = 390 + (Math.random() - .5) * 34, z = 52 + (Math.random() - .5) * 24, y = 13 + Math.random() * 7;
+  for (let i = 0; i < 60; i++) { const a = Math.random() * 6.28, h = Math.acos(Math.random() * 2 - 1), v = 5.5 + Math.random(); X.puff(x, y, z, { life: 1.1 + Math.random() * .5, size: .5, grow: -.25, vx: Math.sin(h) * Math.cos(a) * v, vz: Math.sin(h) * Math.sin(a) * v, vy: Math.cos(h) * v, spread: 0, g: 2.2, a: 1, col: c }); } X.snd('shot', .25);
+}
+function fair(cand, f) {
+  const q = hypot(FAIR.x - f.x, FAIR.z - f.z), S = R.S, wait = (S.d.fair ?? -99) + FAIR.every - S.day; if (q > 4 || S.folk.length < 3) return; if (wait > 0) return cand(q, { t: `Праздник через ${wait} дн.`, x: FAIR.x, z: FAIR.z, do: () => ui.msg('Людям надо успеть соскучиться') });
+  cand(q - 1, { t: 'Устроить праздник', x: FAIR.x, z: FAIR.z, do: () => { if (X.foes.some(e => hypot(e.x - FAIR.x, e.z - FAIR.z) < 32)) return ui.msg('Сначала очисти парк от мертвецов', 'bad'); if (!R.haul(FAIR.need)) return ui.msg('Нужно: ' + R.costText(FAIR.need), 'bad');
+    S.d.fair = S.day; S.morale = min(100, S.morale + 12); for (const k in S.rel) S.rel[k] = min(100, S.rel[k] + 3); for (const m of S.folk) m.fr = min(100, (m.fr || 0) + 4); R.xp(80);
+    Cine.play([{ t: 4.5, a: [381, 57, 13, 60, 12, 2.5], b: [381, 57, 11, 130, 10, 2.5], hour: 21, cap: 'Дизель чихнул, и карусель вздрогнула.', step: salute }, { t: 5.5, a: [392, 60, 40, 28, 4, 10], b: [392, 60, 47, 58, 6, 11], hour: 21.3, cap: 'Впервые за полгода в городе смеялись дети.', step: salute }], () => ui.dialog('Праздник в парке', `Старики спорили, чья очередь на колесо. Дети катались до темноты. ${S.folk[0].n} ${S.folk[0].m === 'hero_f' ? 'сказала' : 'сказал'}: «Вот ради этого и стоило уцелеть».\n\nНастроение и дружба выросли, соседи тоже видели салют. Следующий праздник через ${FAIR.every} дней.`, [['Хороший вечер', () => R.save()]])); X.snd('horn', .6); } });
+}
+export function near(cand, f) { fair(cand, f); if (D.QUESTS[R.S.q]?.id !== 'convoy' || sail) return; const p = D.SHIP, q = hypot(p.x - f.x, p.z - f.z); if (q < 4) cand(q - 3, { t: 'Завести дизель', x: p.x, z: p.z, do: () => { if (X.raiding()) return ui.msg('Сначала отбей набег', 'bad'); if (!R.haul(p.need)) return ui.msg('Не хватает припасов: ' + R.costText(p.need), 'bad'); X.snd('crash', .8); { const [x, z] = p.at; for (let i = 0; i < 10; i++) X.puff(x + 4.2, WATER_Y + 4.6, z, { life: 2 + i * .2, size: .5, grow: 2, vy: 1.4, vx: .5, a: .5, col: [.15, .15, .15] }); } X.raid(p.n); sail = 1; } }); }
 function ship() {
   const p = D.SHIP; ui.dialog('Последний причал', p.ask, p.go.map(([b, rel, t]) => [b, () => {
     for (const k in rel) R.S.rel[k] = min(100, R.S.rel[k] + rel[k]); R.S.d.ship = R.S.day; away = .01; R.S.morale = min(100, R.S.morale + 15); R.S.d.know += 40; R.xp(300);

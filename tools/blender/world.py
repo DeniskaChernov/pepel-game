@@ -245,6 +245,57 @@ def marks():
     b = B(); [b.cyl((x, 0, s_ * .75), (x, 2.1, 0), .045, seg=8, layer='paint', col='b8502e') for x in (-1.5, 1.5) for s_ in (1, -1)]; b.cyl((-1.5, 2.1, 0), (1.5, 2.1, 0), .05, seg=8, layer='paint', col='b8502e'); [b.box((x - .24, .5 + dy, z - .1), (x + .24, .54 + dy, z + .1), 'planks', 'a08058', .008, bottom=True) or [b.cyl((x + s_ * .2, .54 + dy, z), (x + s_ * .2, 2.1, 0), .01, seg=4, layer='rust', col='8a8a88') for s_ in (1, -1)] for x, z, dy in ((-.7, .12, 0), (.7, -.3, .04))]; b.meta = dict(box=[3.1, .6]); b.done('swing')
 
 # ================= ТЕХНИКА =================
+def park():
+    """Парк: карусель с лошадками (крутится вокруг своей оси), американские горки, качающаяся лодка."""
+    def ball(b, x, y, z, rx, ry, rz, layer, col, tilt=0, seg=12):
+        P, N, UV, F = [], [], [], []; n = 8; t = math.radians(tilt)
+        for j in range(n + 1):
+            for i in range(seg + 1):
+                a, h = 2 * pi * i / seg, pi * j / n - pi / 2; q = np.array([cos(h) * cos(a), sin(h), -cos(h) * sin(a)]); v = q * (rx, ry, rz); m = q / (rx, ry, rz); m /= np.linalg.norm(m); rot = lambda w: np.array([w[0], w[1] * cos(t) - w[2] * sin(t), w[1] * sin(t) + w[2] * cos(t)]); P.append(rot(v) + (x, y, z)); N.append(rot(m)); UV.append((i / seg, j / n))
+        F = [(j * (seg + 1) + i, j * (seg + 1) + i + 1, (j + 1) * (seg + 1) + i + 1, (j + 1) * (seg + 1) + i) for j in range(n) for i in range(seg)]; b.add(P, N, UV, F, layer, col)
+    def horse(b, coat, mane, sad):
+        ball(b, 0, 1.12, 0, .2, .23, .52, 'paint', coat); ball(b, 0, 1.16, -.36, .2, .22, .24, 'paint', coat); ball(b, 0, 1.18, .34, .19, .23, .22, 'paint', coat)
+        b.cyl((0, 1.22, .38), (0, 1.72, .68), .16, .1, 10, 'paint', coat); ball(b, 0, 1.74, .84, .085, .1, .25, 'paint', coat, 28); [b.cyl((s_ * .06, 1.84, .7), (s_ * .07, 1.97, .68), .035, .006, 6, 'paint', coat) for s_ in (1, -1)]
+        b.tube([(0, 1.88, .66), (0, 1.72, .5), (0, 1.5, .38), (0, 1.36, .26)], .055, 7, 'fabric', mane); b.tube([(0, 1.24, -.56), (0, 1.16, -.76), (0, .86, -.84), (0, .7, -.78)], .06, 7, 'fabric', mane)
+        for x, z, k, f in ((.11, .4, .3, .26), (-.11, .42, .12, .34), (.11, -.4, -.22, -.3), (-.11, -.38, -.1, -.34)): b.cyl((x, 1.02, z), (x, .72, z + k * .8), .075, .05, 8, 'paint', coat); b.cyl((x, .72, z + k * .8), (x, .42, z + f * .7), .048, .038, 8, 'paint', coat); b.cyl((x, .43, z + f * .7), (x, .35, z + f * .72), .05, .055, 8, 'paint', DARK)
+        ball(b, 0, 1.31, -.02, .22, .08, .24, 'fabric', sad); b.cyl((0, 1.36, .2), (0, 1.46, .2), .03, seg=6, layer='paint', col=sad); b.tube([(.1, 1.7, .9), (.13, 1.5, .5), (.1, 1.4, .2)], .014, 5, 'fabric', sad); b.tube([(-.1, 1.7, .9), (-.13, 1.5, .5), (-.1, 1.4, .2)], .014, 5, 'fabric', sad)
+    b = B(); w = B()
+    b.lathe([(4.7, 0), (4.7, .22), (4.55, .3), (4.1, .3)], 'concrete', 'b8b0a0', 40); [b.box((-1.2, 0, 4.4 + i * .3), (1.2, .28 - i * .14, 4.75 + i * .3), 'planks', '9a8060', .02) for i in range(2)]
+    b.box((-3.2, 0, 5.2), (-2., 2., 6.2), 'siding', 'c8b050', .03); b.box((-3.35, 2., 5.05), (-1.85, 2.14, 6.4), 'paint', 'c2482a', .03, bottom=True); b.patch((-3., 1., 6.22), (.8, 0, 0), (0, .7, 0), WIN, (.5, .5, .6), 9); b.meta = dict(box=[9.2, 9.2], spin=['carousel_v', 0, .3, 0], axis='y'); b.done('carousel')
+    w.lathe([(0, -.02), (4.3, -.02), (4.35, .06), (4.3, .12), (0, .12)], 'planks', 'a88a60', 40); w.lathe([(.75, .12), (.75, .5), (.62, .6), (.55, 3.2), (.8, 3.5), (.8, 3.7)], 'paint', 'e8dcc0', 24)
+    [w.patch((.63 * cos(a), .9, -.63 * sin(a)), (.5 * -sin(a + .4), 0, -.5 * cos(a + .4)), (0, 1.8, 0), WIN, (.4, .5, .55), 9) for a in np.linspace(0, 2 * pi, 7)[:-1]]
+    for k in range(16):                                      # шатёр из красных и белых клиньев
+        a0, a1 = 2 * pi * k / 16, 2 * pi * (k + 1) / 16; c = 'c2402c' if k % 2 else 'efe6d2'; pt = lambda r, y, a: np.array([r * cos(a), y, -r * sin(a)]); am = (a0 + a1) / 2
+        for (r0, y0, r1, y1) in ((4.6, 3.45, 2.4, 4.35), (2.4, 4.35, .12, 5.7)):
+            n = norm(np.array([(y1 - y0) * cos(am), r0 - r1, -(y1 - y0) * sin(am)])); w.add([pt(r0, y0, a0), pt(r0, y0, a1), pt(r1, y1, a1), pt(r1, y1, a0)], [n] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 1, 2, 3)], 'fabric', c); w.add([pt(r0, y0 - .03, a0), pt(r0, y0 - .03, a1), pt(r1, y1 - .03, a1), pt(r1, y1 - .03, a0)], [-n] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], [(3, 2, 1, 0)], 'fabric', c)
+        w.cyl(pt(4.6, 3.45, a0), pt(4.6, 3.45, a1), .05, seg=6, layer='paint', col='d8a848'); w.lathe_at(pt(4.5, 3.25, am), .07, c) if hasattr(w, 'lathe_at') else None
+        n = norm(np.array([cos(am), 0, -sin(am)])); p0, p1, p2 = pt(4.6, 3.45, a0), pt(4.6, 3.45, a1), pt(4.6, 2.98, am); w.add([p0, p2, p1], [n] * 3, [(0, 1), (.5, 0), (1, 1)], [(0, 1, 2)], 'fabric', 'e8c060' if k % 2 else 'c2402c'); w.add([p0, p2, p1], [-n] * 3, [(0, 1), (.5, 0), (1, 1)], [(2, 1, 0)], 'fabric', 'e8c060' if k % 2 else 'c2402c')
+        w.cyl(pt(4.5, 3.42, am), pt(4.5, 3.32, am), .055, seg=8, layer=LAMP, col='ffe0a0')
+    w.cyl((0, 5.65, 0), (0, 6.3, 0), .05, .03, 8, 'paint', 'd8a848'); ball(w, 0, 6.35, 0, .13, .13, .13, 'paint', 'd8a848')
+    for k in range(10):
+        a = 2 * pi * k / 10; r = 3.35 if k % 2 else 2.35; x, z = r * cos(a), -r * sin(a); y = .12 + (.35 if k % 3 == 0 else .1 if k % 3 == 1 else .22)
+        w.cyl((x, .12, z), (x, 3.9, z), .03, seg=8, layer='paint', col='d8a848')
+        with w.at(x, y, z, math.degrees(a) + 180, .92): horse(w, ['efe8d8', '8a5a3a', '3a3634', 'c8a070', 'b8b4ac'][k % 5], ['5a3a24', '2a2422', 'd8d0c0'][k % 3], ['c2402c', '3f6a94', '4f8a58', 'c8862e'][k % 4])
+    w.meta = dict(noground=1); w.done('carousel_v')
+    # горки: замкнутый путь, две трубы, шпалы, опоры
+    b = B(); n = 84; pt = []
+    for i in range(n):
+        t = 2 * pi * i / n; x = 12.6 * cos(t); z = 5. * sin(t) * (1 + .22 * cos(2 * t)); h = 1. + 6.2 * max(0, math.exp(-((t - 1.9) / .62) ** 2)) + 3.6 * math.exp(-((t - 3.7) / .4) ** 2) + 2.4 * math.exp(-((t - 4.9) / .34) ** 2); pt.append(np.array([x, h, z]))
+    for i in range(n):
+        a, c, d = pt[i - 1], pt[i], pt[(i + 1) % n]; e = pt[(i + 2) % n]; f0 = norm(d - a); f1 = norm(e - c); up = np.array([0, 1., 0]); s0 = norm(np.cross(f0, up)); s1 = norm(np.cross(f1, up))
+        for k in (.42, -.42): b.cyl(c + s0 * k, d + s1 * k, .06, seg=7, layer='paint', col='c8482e')
+        b.cyl(c - up * .28, d - up * .28, .085, seg=7, layer='paint', col='8aa0a8'); b.cyl(c + s0 * .44, c - up * .28, .035, seg=5, layer='rust', col=IRON); b.cyl(c - s0 * .44, c - up * .28, .035, seg=5, layer='rust', col=IRON); b.cyl(c + s0 * .44, c - s0 * .44, .035, seg=5, layer='rust', col=IRON)
+        if i % 6 == 0:
+            g = c - up * .3
+            if c[1] > 2.2: [b.cyl((g[0] + s0[0] * q, 0, g[2] + s0[2] * q), g, .09, .07, 8, 'paint', 'd8d2c4') for q in (.3 + c[1] * .16, -.3 - c[1] * .16)]; b.cyl((g[0] + s0[0] * (.15 + c[1] * .08), c[1] * .48, g[2] + s0[2] * (.15 + c[1] * .08)), (g[0] - s0[0] * (.15 + c[1] * .08), c[1] * .48, g[2] - s0[2] * (.15 + c[1] * .08)), .05, seg=6, layer='paint', col='d8d2c4')
+            else: b.cyl((g[0], 0, g[2]), g, .09, .07, 8, 'paint', 'd8d2c4')
+            b.cyl((g[0], 0, g[2]), (g[0], .12, g[2]), .26, seg=12, layer='concrete', col='a09a8e')
+    for j, col in ((21, 'c8862e'), (23, '3f6a94'), (25, '3f6a94')):      # застывший на вершине поезд
+        c, d = pt[j], pt[j + 1]; f = norm(d - c); yaw = math.degrees(math.atan2(f[0], f[2])); pit = -math.degrees(math.asin(f[1]))
+        with b.at(c[0], c[1] + .1, c[2], yaw, 1, pit): b.box((-.5, .08, -.72), (.5, .3, .72), 'paint', col, .08, bottom=True); [b.box((s_ * .5 - .04, .25, -.72), (s_ * .5 + .04, .62, .72), 'paint', col, .03, bottom=True) for s_ in (1, -1)]; [b.box((-.44, .28, z - .1), (.44, .85, z), 'fabric', '3a3432', .04, bottom=True) for z in (-.5, .15)]; b.box((-.46, .25, .66), (.46, .66, .78), 'paint', col, .06, bottom=True); [b.cyl((s_ * .42, .02, z), (s_ * .52, .02, z), .1, seg=10, layer='rust', col=IRON) for s_ in (1, -1) for z in (-.5, .5)]
+    b.box((-3.6, 0, 6.2), (3.6, .85, 8.2), 'planks', '9a8060', .03); [b.cyl((x, .85, z), (x, 3.3, z), .07, seg=8, layer='paint', col='d8d2c4') for x in (-3.3, 0, 3.3) for z in (6.5, 7.9)]; b.box((-4., 3.3, 5.9), (4., 3.42, 8.5), 'corrug', 'c2482a', .03, bottom=True); [b.box((3.6 + i * .3, 0, 6.6), (3.9 + i * .3, .7 - i * .17, 7.8), 'planks', '8a7050', .02) for i in range(4)]
+    b.box((-2.2, 3.42, 8.3), (2.2, 4.2, 8.42), 'paint', '3a3d40', .03); text(b, 'ВИХРЬ', 0, 3.81, 8.43, .6, LAMP, 'ffd080', .03); b.meta = dict(box=[26, 11], light=[0, 3.1, 7.4]); b.done('coaster')
+
 def cars():
     b = B(); PC = 'b8382c'                                   # мотоцикл: ехать вдоль +Z
     for z in (-.72, .74):
@@ -310,6 +361,6 @@ if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     kit.OUT.clear()
-    for f in (works, beauty, marks, cars, guns, houses): f(); print('OK', f.__name__, len(kit.OUT))
+    for f in (works, beauty, marks, park, cars, guns, houses): f(); print('OK', f.__name__, len(kit.OUT))
     if 'nobake' in a: sys.exit(print('tris', sum(len(f) - 2 for _, b in kit.OUT for f in b.f), sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)[:30]))
     bake_and_save(a[0], 'fast' in a)
