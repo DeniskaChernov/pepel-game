@@ -1,0 +1,99 @@
+// Правила игры: состояние, инвентарь, крафт, поселение, экономика, фракции, задания. Без графики.
+import * as D from './data.js';
+import { SITES } from './world.js';
+
+export let S = null;
+export const H = { msg() {}, xp() {}, sync() {}, event() {}, quest() {} };     // сообщения наружу (заполняет main.js)
+const { min, max, floor, round, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1));
+const say = (t, k) => H.msg(t, k);
+
+export function newGame({ name, look, model, origin }) {
+  const o = D.ORIGINS[origin]; S = { v: 1, name, look, model, origin, h: { x: -172, z: -148, a: .8, hp: 70, st: 100, hun: 62, thi: 66, regen: 0 }, xp: 0, lvl: 1, pts: 1, sk: Object.fromEntries(Object.keys(D.SKILLS).map(k => [k, o.sk[k] || 0])), inv: [], hot: [], wpn: null, day: 1, t: 7.4, q: 0, got: {}, notes: [], seen: ['wake'], kills: 0,
+    b: Object.fromEntries(SITES.map(s => [s[0], { o: s[5], l: 1, c: s[5] ? 85 : 42 + s[0].length * 7 % 25, k: [] }])), built: [], put: [], gone: {}, rel: Object.fromEntries(Object.entries(D.FACTIONS).map(([k, f]) => [k, f.rel])), routes: [], folk: [], stock: {}, morale: 60, px: {}, cars: [{ t: 'uaz', x: -61, z: 11.5, a: 2.2, hp: 18, fuel: 0 }], raid: 3, d: deepState() };
+  S.name = String(name || 'Выживший').slice(0, 14); for (const [k, n] of Object.entries(o.inv)) add(k, n); return S;
+}
+export const save = () => { if (S) try { localStorage.setItem(D.SAVE, JSON.stringify(S)); } catch { say('Не удалось сохранить: нет места', 'bad'); } };
+export const peek = () => { try { const s = JSON.parse(localStorage.getItem(D.SAVE)); return s?.v === 1 ? s : null; } catch { return null; } };
+export const load = () => { S = peek(); if (S) S.d = { ...deepState(), ...S.d }; return S; };
+function deepState() { return { nodes: null, inf: 0, filt: 0, ash: { at: 24 + 24 + 15, len: 5 }, use: { gun: 0, melee: 0, car: 0, fire: 0 }, trait: null, res: 0, burnt: 0, sick: 0, laws: { sick: 0, food: 0, night: 0, work: 0 }, rail: [0, 0, 0, 0], train: { x: 54, ok: 0 }, tips: [], end: null, past: [], ghost: null, hab: [] }; }
+
+// ---------- инвентарь: ячейки {id, n, d — прочность} ----------
+export let base = false; export const setBase = v => base = v;                 // герой на своей земле: доступны общие запасы
+export const count = id => S.inv.reduce((a, s) => a + (s.id === id ? s.n : 0), 0), avail = id => count(id) + (base ? floor(S.stock[id] || 0) : 0);
+export const weight = () => S.inv.reduce((a, s) => a + D.ITEMS[s.id].w * s.n, 0), maxW = () => 32 + S.sk.survival * 5, maxHp = () => 100 + S.sk.vitality * 20 - (S.d.inf >= 50 && S.d.end !== 'sym' ? 15 : 0);
+export function add(id, n = 1, d = 100) {
+  if (n <= 0) return; const I = D.ITEMS[id]; if (I.wpn) for (let i = 0; i < n; i++) S.inv.push({ id, n: 1, d }); else { const s = S.inv.find(s => s.id === id); s ? s.n += n : S.inv.push({ id, n }); }
+  if ((I.wpn || I.eat || I.med || I.use) && !S.hot.includes(id) && S.hot.length < 6) S.hot.push(id); S.got[id] = (S.got[id] || 0) + n; if (I.wpn && !S.wpn) S.wpn = id; check();
+}
+export function take(id, n = 1) { for (const s of [...S.inv]) { if (s.id !== id) continue; const k = min(n, s.n); s.n -= k; n -= k; if (!s.n) S.inv.splice(S.inv.indexOf(s), 1); if (!n) break; } if (S.wpn === id && !count(id)) S.wpn = null; if (!count(id) && !D.ITEMS[id].eat) S.hot = S.hot.filter(h => h !== id); }
+export const has = cost => Object.entries(cost).every(([k, n]) => avail(k) >= n);
+export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of Object.entries(cost)) { const m = min(n, count(k)); take(k, m); if (n > m) S.stock[k] -= n - m; } return true; }
+export const weapon = () => S.inv.filter(s => s.id === S.wpn).sort((a, b) => b.d - a.d)[0];
+export function roll(table, luck = 1) { const out = []; for (const [id, p, a, b] of table) if (random() < p * luck) out.push([id, D.ITEMS[id].wpn ? 1 : ri(a, b)]); return out; }
+export function give(list) { for (const [id, n] of list) { add(id, n, D.ITEMS[id].wpn ? ri(35, 80) : undefined); say(`+${n} ${D.ITEMS[id].n}`, 'item'); } }
+export function xp(n) { S.xp += n; while (S.xp >= D.xpFor(S.lvl)) { S.xp -= D.xpFor(S.lvl); S.lvl++; S.pts++; S.h.hp = maxHp(); say(`Уровень ${S.lvl}! Есть очко навыка`, 'good'); H.xp(); } }
+export function learn(k) { if (S.pts < 1 || S.sk[k] >= 5) return; S.pts--; S.sk[k]++; }
+
+/** Съесть или применить. Еда лечит постепенно (S.h.regen), бинты — сразу. */
+export function use(id) {
+  const I = D.ITEMS[id], k = S.origin === 'medic' ? 1.5 : 1; if (!count(id)) return say('Закончилось: ' + I.n, 'bad'), false; const h = S.h;
+  if (I.med) { if (h.hp >= maxHp()) return say('Ты здоров', ''), false; take(id); h.hp = min(maxHp(), h.hp + I.med * k); say(`${I.n}: +${round(I.med * k)} здоровья`, 'good'); return true; }
+  if (I.cure) { if (S.d.inf < 1) return say('Ты не заражён'), false; take(id); S.d.inf = max(0, S.d.inf - I.cure); say(`Заражение снижено до ${round(S.d.inf)}%`, 'good'); return true; }
+  if (I.eat) { if (id === 'herb') S.d.inf = max(0, S.d.inf - 6); take(id); h.regen += (I.eat.hp || 0) * k; h.hun = min(100, h.hun + (I.eat.hun || 0)); h.thi = min(100, h.thi + (I.eat.thi || 0)); S.ate = 1; say(`${I.n}: здоровье восстанавливается`, 'good'); check(); return true; } return false;
+}
+export function dropItem(id) { take(id, D.ITEMS[id].wpn ? 1 : count(id)); }
+export function hot(id) { const i = S.hot.indexOf(id); if (i >= 0) S.hot.splice(i, 1); else { if (S.hot.length > 5) S.hot.pop(); S.hot.push(id); } }
+const cheap = c => S.sk.craft > 2 || S.origin === 'mech' ? Object.fromEntries(Object.entries(c).map(([k, n]) => [k, max(1, floor(n * .75))])) : c;
+export function fixWeapon(s) { const c = cheap(D.WEAPONS[s.id].fix); if (s.d >= 99 || !pay(c)) return say(s.d >= 99 ? 'Оружие цело' : 'Не хватает материалов', 'bad'); s.d = 100; say('Оружие починено', 'good'); return true; }
+export const fixCost = s => cheap(D.WEAPONS[s.id].fix);
+export function craft(r, at) { if ((r.lvl || 0) > S.sk.craft || (r.res || 0) > S.d.res || r.at && !at[r.at]) return false; if (!pay(r.cost)) return say('Не хватает материалов', 'bad'), false; add(r.id, r.n || 1); say(`Готово: ${D.ITEMS[r.id].n}`, 'good'); xp(5); check(); return true; }
+
+// ---------- здания ----------
+export const site = id => SITES.find(s => s[0] === id) || S.built.find(s => s[0] === id);
+export const mine = () => [...SITES, ...S.built].filter(s => S.b[s[0]].o === 'me');
+const kindOf = {}; export const setKinds = kit => { for (const k in D.HOUSES) kindOf[k] = kit[k].kind; for (const s of SITES) kindOf[s[1]] = kit[s[1]].kind; }; export const kind = type => D.KINDS[kindOf[type]] ? kindOf[type] : 'home';
+const less = c => S.origin === 'builder' ? Object.fromEntries(Object.entries(c).map(([k, n]) => [k, max(1, floor(n * .75))])) : c;
+export const buildCost = id => less(D.BUILD[id]?.cost || D.HOUSES[id].cost), upgCost = l => less(D.UPG[l - 1]), claimCost = () => less(D.CLAIM);
+export function repairCost(b) { const k = (100 - b.c) / 100; return cheap({ wood: max(1, round(k * 14 * b.l)), scrap: max(1, round(k * 5 * b.l)) }); }
+export function claim(id) { const b = S.b[id]; if (b.o) return false; if (!pay(claimCost())) return say('Не хватает материалов', 'bad'), false; b.o = 'me'; say('Здание теперь твоё', 'good'); xp(20); H.sync(); check(); return true; }
+export function repair(id) { const b = S.b[id]; if (b.c >= 100) return; if (!pay(repairCost(b))) return say('Не хватает материалов', 'bad'); b.c = 100; say('Здание отремонтировано', 'good'); xp(10); S.fixed = 1; H.sync(); check(); return true; }
+export function upgrade(id) { const b = S.b[id]; if (b.l > 2 || b.o !== 'me') return; if (b.c < 60) return say('Сначала почини здание', 'bad'); if (!pay(upgCost(b.l))) return say('Не хватает материалов', 'bad'); b.l++; S.fixed = 1; say(`Здание улучшено до ${b.l} уровня`, 'good'); xp(30); H.sync(); check(); return true; }
+const val = (k, f = (b, v) => v) => mine().reduce((a, s) => { const b = S.b[s[0]]; return kind(s[1]) === k ? a + f(b, D.KINDS[k].v[b.l - 1]) * (b.c < 30 ? .4 : 1) : a; }, 0), num = id => S.put.filter(p => p.id === id).length;
+/** Сводка поселения */
+export function town() {
+  const L = S.d.laws, j = k => S.folk.filter(f => f.job === k).length, e = k => S.folk.reduce((a, f) => a + (f.job === k ? D.PROS[f.pro]?.[1] === k ? (k === 'guard' ? 2 : 1.6) : 1 : 0), 0) * [1, 1, .8][L.work === 2 ? 2 : 0] * (L.work === 1 ? 1.25 : 1) * (L.food === 1 ? 1.2 : 1) * max(.3, 1 - S.d.sick * .18) * (S.d.now ? .5 : 1), power = num('generator') > 0 && (S.stock.fuel || 0) > 0, pw = power ? 1.25 : 1, mor = .5 + S.morale / 120, farm = num('farm');
+  return { pop: S.folk.length, beds: floor(val('home')) + num('tent') * 2, cap: 100 + num('storage') * 100 + val('warehouse'), power, def: round((j('guard') && e('guard') || 0) * 4 * (L.night ? 1.25 : 1) * (L.sick === 2 ? 1.15 : 1) + num('tower') * 8 + num('wall') + num('barricade') + val('police') + (S.routes.length ? 2 : 0)), jobs: Object.fromEntries(Object.keys(D.JOBS).map(k => [k, j(k)])),
+    day: { wood: e('wood') * 7 * mor * pw, scrap: e('scrap') * 4 * mor * pw, parts: (e('scrap') * .7 + val('garage')) * pw, can: (min(e('farm'), farm * 2 + (val('farm') ? 3 : 0)) * 4 * mor + val('farm')) * pw, water: num('well') * 14 + 2, fuel: val('gas') - num('generator') * 2, tokens: val('shop') + val('food') + num('stall') * 5 + S.folk.length * .8 * mor }, eat: S.folk.length * (L.food === 2 ? 1 : 1.5), drink: S.folk.length * 1.5, med: val('clinic'), slots: 1 + val('station') };
+}
+export const hasBase = () => mine().length > 0 || num('flag') > 0;
+function hour() {
+  if (!hasBase()) return; const T = town(), st = S.stock; for (const [k, v] of Object.entries(T.day)) if (v) st[k] = clamp((st[k] || 0) + v / 24, 0, max(T.cap, st[k] || 0));
+  st.can = (st.can || 0) - T.eat / 24; st.water = (st.water || 0) - T.drink / 24; const hungry = st.can < 0, dry = st.water < 0; st.can = max(0, st.can); st.water = max(0, st.water);
+  const goal = clamp(52 + val('church') + S.sk.leader * 5 + (hungry ? -30 : 10) + (dry ? -22 : 6) + (T.beds < T.pop ? -18 : 6) + min(12, T.def / 3) + (T.power ? 6 : 0) + [0, -7, -16][S.d.laws.food] + [0, -6][S.d.laws.night] + [0, -10, 8][S.d.laws.work] - S.d.sick * 5, 0, 100); S.morale += (goal - S.morale) * .08;
+  if (T.pop && S.morale < 16 && random() < .12) { const f = S.folk.pop(); say(`${f.n}: ушёл из поселения`, 'bad'); H.sync(); }
+}
+function dawn() {
+  for (const k in S.px) S.px[k] = 1 + (S.px[k] - 1) * .75; for (const r of S.routes) { const f = D.FACTIONS[r]; if (Object.entries(f.want).every(([k, n]) => (S.stock[k] || 0) >= n)) { for (const [k, n] of Object.entries(f.want)) S.stock[k] -= n; for (const [k, n] of Object.entries(f.give)) S.stock[k] = (S.stock[k] || 0) + round(n * (S.d.train.ok ? 1.5 : 1)); S.rel[r] = min(100, S.rel[r] + 2); say(`Караван: ${f.n} привезла товар`, 'good'); } else say(`Каравану (${f.n}) нечего взять со склада`, 'bad'); }
+  for (const b of Object.values(S.b)) if (b.o === 'me') b.c = max(5, b.c - 1); if (hasBase()) { const T = town(); if (T.beds > T.pop && S.morale > 35 && random() < [.75, .95, .4][S.d.laws.sick]) H.event('join', newcomers(min(T.beds - T.pop, 1 + (random() < .4) + (S.day > 8 && random() < .4)))); }
+  H.event('dawn'); save();
+}
+export const newcomers = n => Array.from({ length: n }, () => { const nm = pick(D.NAMES), f = D.isFem(nm); return { n: nm, m: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : 'hair_short', hairColor: pick(D.LOOK.hair), skin: pick(D.LOOK.skin), jacket: pick(D.LOOK.jacket), pants: pick(D.LOOK.pants) }, job: 'free', pro: pick(Object.keys(D.PROS)), sec: random() < .7 ? random() < [.18, .45, .05][S.d.laws.sick] ? 'sick' : pick(['brother', 'deserter', 'thief', 'teacher']) : null, day: S.day }; });
+export function join(list) { S.folk.push(...list); S.morale = min(100, S.morale + 3); say(`В поселении ${S.folk.length} жит.`, 'good'); xp(15); H.sync(); check(); }
+export function job(k, d) { if (d > 0) { const f = S.folk.find(f => f.job === 'free'); if (f) f.job = k; } else { const f = S.folk.find(f => f.job === k); if (f) f.job = 'free'; } H.sync(); }
+export const store = (id, n) => { n = min(n, count(id), max(0, floor(town().cap - (S.stock[id] || 0)))); if (n > 0) { take(id, n); S.stock[id] = (S.stock[id] || 0) + n; } }, fetchIt = (id, n) => { n = min(n, floor(S.stock[id] || 0)); if (n > 0) { S.stock[id] -= n; add(id, n); } };
+/** Ход времени. h — часы игры. */
+export function time(h) { const a = S.t; S.t += h; for (let i = floor(a) + 1; i <= floor(S.t); i++) hour(); if (a < 6 && S.t >= 6 || S.t >= 30) dawn(); if (S.t >= 24) { S.t -= 24; S.day++; } }
+export function body(dt, run, inCar) { const h = S.h, k = 24 / D.DAY * dt, v = 1 - S.sk.vitality * .07; h.hun = max(0, h.hun - 2.9 * k * v * (run ? 1.7 : 1)); h.thi = max(0, h.thi - 3.7 * k * v * (run ? 1.8 : 1)); if (h.regen > 0) { const r = min(h.regen, 3.2 * dt); h.regen -= r; h.hp = min(maxHp(), h.hp + r); } else if (h.hun > 60 && h.thi > 60 && (S.d.inf < 75 || S.d.end)) h.hp = min(maxHp(), h.hp + .25 * dt); if (h.hun <= 0 || h.thi <= 0) h.hp -= .8 * dt; h.st = clamp(h.st + (run && !inCar ? -11 : h.thi > 5 ? 16 : 7) * dt, 0, 100); }
+
+// ---------- торговля и фракции ----------
+export const price = (id, sell) => { const k = (S.px[id] ?? 1) * (S.d.inf >= 50 && !sell ? 1.25 : 1), l = 1 + S.sk.leader * .04; return max(1, sell ? floor(D.ITEMS[id].p * .55 * k * l) : Math.ceil(D.ITEMS[id].p * 1.15 * k / l)); };
+export function buy(id, n = 1) { const p = price(id) * n; if (count('tokens') < p) return say('Не хватает жетонов', 'bad'); take('tokens', p); add(id, n); S.px[id] = min(2.2, (S.px[id] ?? 1) + .02 * n); return true; }
+export function sell(id) { if (!count(id) || id === 'tokens') return; const p = price(id, 1); take(id, 1); add('tokens', p); S.px[id] = max(.35, (S.px[id] ?? 1) - .025); return true; }
+export const GOODS = { gas: ['mask', 'filter', 'can', 'water', 'bandage', 'medkit', 'knife', 'machete', 'fireaxe', 'pistol', 'ammo9', 'shells', 'shotgun', 'parts', 'fuel', 'cloth'], vok: ['filter', 'flask', 'parts', 'fuel', 'scrap', 'rifle', 'ammo7', 'ammo9', 'crossbow', 'bolts', 'medkit', 'can', 'wood', 'stone'], zar: ['veg', 'can', 'water', 'wood', 'spear', 'herb', 'parts', 'cloth'] };
+export function gift(f) { const c = D.FACTIONS[f].want; if (!pay(c)) return say('Нужно: ' + costText(c), 'bad'); S.rel[f] = min(100, S.rel[f] + 9); say('Подарок принят, отношения лучше', 'good'); H.sync(); return true; }
+export function route(f) { const i = S.routes.indexOf(f); if (i >= 0) return S.routes.splice(i, 1), say('Торговый путь закрыт'); if (!hasBase()) return say('Сначала нужна своя земля', 'bad'); if (S.rel[f] < 30) return say('Нужны отношения от 30', 'bad'); if (S.routes.length >= town().slots) return say('Нужна станция: путей больше нельзя', 'bad'); S.routes.push(f); say('Торговый путь открыт', 'good'); xp(40); check(); return true; }
+export const costText = c => Object.entries(c).map(([k, n]) => `${D.ITEMS[k].n.toLowerCase()} ${n}`).join(', ');
+
+// ---------- задания ----------
+const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= 2, route: () => S.routes.length, free: () => false, myc: () => S.d.burnt > 0, cure: () => S.d.end };
+export function check() { let q; while ((q = D.QUESTS[S.q]) && (D.NOTES[q.id] ? S.notes.includes(q.id) : DONE[q.id]())) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(); } }

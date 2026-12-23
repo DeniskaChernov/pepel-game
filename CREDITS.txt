@@ -1,3 +1,6 @@
 Графика: Kenney (www.kenney.nl) — Isometric City, Isometric Buildings, Isometric Landscape, Isometric Vehicles.
 Лицензия CC0 1.0 (общественное достояние). Скачано с opengameart.org.
 Персонажи, зомби, деревья, баррикады и костёр нарисованы кодом в game.js.
+
+3D-версия (/3d/): все модели, текстуры и звуки сделаны в этом проекте (tools/).
+Анатомия людей: MakeHuman / MPFB, результат CC0. Библиотека: Three.js (MIT).

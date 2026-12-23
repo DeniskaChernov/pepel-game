@@ -3,23 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#14110f">
-<title>Пепел 3D</title>
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#14110f;color:#efe4d0;font:14px/1.4 "Trebuchet MS",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
-canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
-#hud{position:fixed;inset:0;pointer-events:none}
-#fps{position:absolute;left:max(8px,env(safe-area-inset-left));top:6px;background:#000a;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}
-#joy{position:absolute;left:0;bottom:0;width:45%;height:70%;pointer-events:auto}
-#look{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
-#knob{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#efe4d055;border:3px solid #efe4d0aa;display:none}
-#hp{position:absolute;left:50%;top:10px;width:220px;height:12px;margin-left:-110px;background:#000a;border-radius:6px;overflow:hidden}#hpF{display:block;height:100%;background:linear-gradient(#e2553b,#a8301f);transform-origin:left}
-#atk{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:#e2553b;color:#fff;font:700 15px sans-serif;box-shadow:0 4px 0 #7a2416;pointer-events:auto;touch-action:manipulation}
-#atk:active{transform:translateY(3px);box-shadow:0 1px 0 #7a2416}
-#load{position:fixed;inset:0;display:grid;place-items:center;background:#14110f;z-index:5;text-align:center}
-#load h1{margin:0;font-size:48px;color:#e2553b;letter-spacing:2px}
-</style>
+<meta name="theme-color" content="#111416"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Пепел</title>
+<link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
@@ -28,8 +14,34 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 </script>
 </head>
 <body>
-<div id="hud"><div id="joy"><i id="knob"></i></div><div id="look"></div><div id="fps"></div><div id="hp"><i id="hpF"></i></div><button id="atk">Удар</button></div>
-<div id="load"><div><h1>Пепел 3D</h1><p id="loadMsg">Загрузка…</p></div></div>
-<script type="module" src="main.js"></script>
+<canvas id="gl"></canvas>
+<div id="fx"></div>
+<div id="hud" hidden>
+  <div id="pad"><i id="knob"></i></div>
+  <div class="tl">
+    <button class="me" data-a="open:skills"><b id="lvl">1</b><span><em id="nm"></em><i class="bar xp"><u id="xp"></u></i></span><mark id="pts" hidden></mark></button>
+    <button class="quest" data-a="open:diary"><b id="qn"></b><span id="qt"></span></button>
+  </div>
+  <div class="tc">
+    <div class="stats"><i class="bar hp"><u id="b-hp"></u><q id="n-hp"></q></i><i class="bar st"><u id="b-st"></u></i><i class="bar hun"><u id="b-hun"></u></i><i class="bar thi"><u id="b-thi"></u></i><i class="bar inf" id="inf" hidden><u id="b-inf"></u></i></div>
+    <div class="clock" id="clock"></div>
+    <button class="chip" id="chip" data-a="chip" hidden></button>
+  </div>
+  <div class="tr">
+    <button class="mini" data-a="open:map" aria-label="Карта"><canvas id="mini" width="220" height="220"></canvas></button>
+    <nav><button data-a="open:bag" id="nBag">Сумка</button><button data-a="open:build">Стройка</button><button data-a="open:town">Посёлок</button><button data-a="open:menu">Меню</button></nav>
+  </div>
+  <div id="msgs" aria-live="polite"></div>
+  <div class="hot" id="hot"></div>
+  <div class="acts"><button id="use" hidden></button><button id="atk">Удар</button><span id="ammo"></span></div>
+  <div class="place" id="place" hidden><button data-a="p-rot">Повернуть</button><button data-a="p-ok" class="pri">Поставить</button><button data-a="p-no">Отмена</button></div>
+  <i id="arrow" hidden></i>
+</div>
+<div id="panel" hidden></div>
+<div id="dlg" hidden></div>
+<div id="hurt"></div>
+<div id="start"><div class="load"><h1>ПЕПЕЛ</h1><p id="loadMsg">Загрузка мира…</p><i class="bar"><u id="loadBar"></u></i></div></div>
+<div id="turn"><p>Поверни телефон горизонтально</p></div>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
