@@ -15,12 +15,14 @@ export const def = s => D.CARS[s.t], has = (s, k) => !!s.up?.[k];
 export const stat = s => { const q = def(s), e = has(s, 'engine') ? 1.18 : 1; return { v: q.v * e * (has(s, 'plate') ? .94 : 1), off: q.off * e * (has(s, 'wheels') ? 1.33 : 1), hard: q.hard * (has(s, 'plate') ? .55 : 1), use: q.use, bag: q.bag + (has(s, 'rack') ? 45 : 0), tank: has(s, 'tank') ? 70 : 40, ram: (has(s, 'ram') ? 1.5 : 1) * (s.t === 'truck' || s.t === 'armor' ? 1.4 : 1) }; };
 export const boxW = s => Object.entries(s.box || {}).reduce((a, [k, n]) => a + D.ITEMS[k].w * n, 0);
 
-function rig(s) {
+/** Машина целиком: кузов, колёса, навесное. Её же снимают для картинок в интерфейсе */
+export function model(s) {
   const n = 'car_' + s.t, k = KIT[n], m = worldMat({ car: 1, lit: 1, see: false, tint: s.col || '#ffffff' }), g = new THREE.Group(), q = { s, k, m, g, v: 0, st: 0, dir: s.a, wheels: [], body: new THREE.Group() }; g.add(q.body); q.body.add(part(n, m)); const big = k.wr > .43 && KIT.wheel_big;
   for (const wz of k.wz) for (const e of k.wx ? [1, -1] : [1]) { const w = part(big ? 'wheel_big' : 'wheel', mat('held')); w.position.set(e * k.wx, k.wr, wz); w.scale.setScalar(k.wr / (big ? .46 : .31)); if (e < 0) w.rotation.z = PI; w.rotation.order = 'YXZ'; g.add(w); q.wheels.push({ w, front: wz > 0, s: e }); }
   const top = k.lo[1] + k.sz[1] - .1, add = (id, x, y, z, ry = 0) => { const p = part(id, mat('held')); p.position.set(x, y, z); p.rotation.y = ry; q.body.add(p); return p; }; if (has(s, 'ram')) add('m_ram', 0, 0, k.L / 2 - .12); if (has(s, 'plate')) { add('m_plate', k.W / 2 - .02, 0, 0); add('m_plate', -k.W / 2 + .02, 0, 0, PI); } if (has(s, 'rack')) add('m_rack', 0, top, -.25); if (has(s, 'gun')) q.gun = add('m_gun', 0, top, -.2);
-  X.scene.add(g); pose(q, 0); return q;
+  return q;
 }
+function rig(s) { const q = model(s); X.scene.add(q.g); pose(q, 0); return q; }
 function drop(q) { q.g.removeFromParent(); q.m.dispose(); rigs.splice(rigs.indexOf(q), 1); }
 export function refit(s) { const q = rigs.find(q => q.s === s); if (q) drop(q); rigs.push(rig(s)); pickCar(); }
 export function enter() { S = R.S; for (const q of [...rigs]) drop(q); for (const s of S.cars) rigs.push(rig(s)); pickCar(); }

@@ -6,7 +6,7 @@ import bpy, numpy as np, random
 import kit
 from kit import *
 import buildings as BL
-from buildings import Bld
+from buildings import Bld, text
 from props import tire, grip, leaf, rubble
 import town as T
 from more import bag
@@ -148,6 +148,45 @@ def marks():
     b.box((-.72, .1, -1.72), (.72, .52, -1.64), 'planks', '5a7a80', .02, bottom=True); [b.box((-.62, .34, z), (.62, .39, z + .26), 'planks', 'b89a70', .01, bottom=True) for z in (-1.1, -.1)]; [b.cyl((s_ * .3, .42, -1.2), (s_ * .5, .55, 1.3), .022, seg=6, layer='planks', col='c8a878') for s_ in (1, -1)]; b.meta = dict(box=[1.4, 3.5]); b.done('boat')
     b = B()                                                  # секция причала 4 м вдоль Z
     [b.box((-1.05, .42, -2. + i * .25), (1.05, .49, -2. + i * .25 + .22), 'planks', R.choice(['a89880', '988870', 'b0a088']), .008, bottom=True) for i in range(16)]; [b.cyl((x, -2.6, z), (x, .85 if abs(z) > 1 else .42, z), .09, seg=9, layer='bark', col='7a6a58') for x in (-1., 1.) for z in (-1.8, 0, 1.8)]; [beam(b, (x, .36, -2), (x, .36, 2), .07) for x in (-.8, .8)]; b.meta = dict(flat=1); b.done('pier')
+    b = B()                                                  # «Надежда»: рыболовный сейнер, нос к +Z, ватерлиния на y = 0
+    n = 22; col = [('a03a2c', 'rust'), ('34627e', 'paint'), ('e8e2d2', 'paint')]
+    def st(t):                                               # полуширина палубы, высота борта, острота днища
+        w = 2.05 * min(1, (.72 + t * 1.6)) * (1 - max(0, (t - .55) / .45) ** 2.3); return max(.03, w), 1.15 + .9 * max(0, t - .45) ** 1.6 * 2.2 + .15 * max(0, .2 - t) * 3, max(0, (t - .6) / .4)
+    Z = [-6.2 + 12.6 * i / n for i in range(n + 1)]; rows = []
+    for i in range(n + 1): t = i / n; w, h, k = st(t); q = 1 - .55 * k; rows.append([(0, -.95 + .8 * k * k, Z[i] - .7 * k), (w * .62 * q, -.72 + .5 * k * k, Z[i] - .5 * k), (w * .93 * q, .06, Z[i] - .25 * k), (w, h - .28, Z[i]), (w * 1.03, h, Z[i] + .06 * k)])
+    for s_ in (1, -1):
+        for a, c in enumerate(((0, 0), (1, 0), (2, 1), (3, 2))):
+            P, Nn, UV, F = [], [], [], []
+            for i, r in enumerate(rows):
+                for p in (r[a], r[a + 1]):
+                    P.append((s_ * p[0], p[1], p[2])); d = rows[min(n, i + 1)][a][0] - rows[max(0, i - 1)][a][0]; Nn.append((s_, -.7 if a == 0 else -.25, -d * 1.1)); UV.append((p[2] / 2.2, p[1] / 2.2))
+            for i in range(n): f = (i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); F.append(f if s_ > 0 else f[::-1])
+            b.add(P, Nn, UV, F, col[c[1]][1], col[c[1]][0])
+            if a == 3: b.add([(x * .95, y, z) for x, y, z in P], [(-x, 0, 0) for x, _, _ in Nn], UV, [f[::-1] for f in F], 'paint', 'c8c0ac')
+        b.tube([(s_ * r[4][0], r[4][1] + .02, r[4][2]) for r in rows], .055, 6, 'planks', '8a5a38'); b.tube([(s_ * r[4][0] * .97, r[4][1] + .55, r[4][2]) for r in rows[13:]], .022, 5, 'paint', 'e8e2d2')
+        for r in rows[13::2]: b.cyl((s_ * r[4][0] * .97, r[4][1], r[4][2]), (s_ * r[4][0] * .97, r[4][1] + .55, r[4][2]), .02, seg=5, layer='paint', col='e8e2d2')
+        for z in (-3.8, -1.2): b.cyl((s_ * 2.16, .35, z - .1), (s_ * 2.16, .35, z + .1), .3, seg=14, layer='rust', col='2a2a2a'); b.cyl((s_ * 2.08, .6, z), (s_ * 1.98, 1.2, z), .02, seg=4, col='c8b088')
+    b.box((-1.5, -.7, -6.22), (1.5, 1.45, -6.12), 'paint', '34627e', .05, bottom=True)   # корма
+    for i in range(n - 1): w0, w1, y = st(i / n)[0] * .97, st((i + 1) / n)[0] * .97, .72 + .75 * max(0, i / n - .5); b.add([(-w0, y, Z[i]), (w0, y, Z[i]), (w1, y, Z[i + 1]), (-w1, y, Z[i + 1])], [(0, 1, 0)] * 4, [(-w0 / 2, Z[i] / 2), (w0 / 2, Z[i] / 2), (w1 / 2, Z[i + 1] / 2), (-w1 / 2, Z[i + 1] / 2)], [(0, 3, 2, 1)], 'planks', 'a08860')
+    b.box((-1.35, .7, -4.6), (1.35, 2.75, -.9), 'paint', 'ece6d8', .06, .8, bottom=True); b.box((-1.5, 2.75, -4.8), (1.5, 2.85, -.6), 'paint', '8a5a38', .03, bottom=True)   # каюта
+    b.box((-1.15, 2.85, -3.3), (1.15, 4.55, -1.), 'paint', 'ece6d8', .06, .8, bottom=True); b.box((-1.4, 4.55, -3.55), (1.4, 4.68, -.6), 'paint', '3a6a78', .04, bottom=True)   # рубка
+    for x in (-.74, 0, .74): b.box((x - .33, 3.45, -1.02), (x + .33, 4.25, -.96), 'paint', '5a4030', .02, bottom=True); b.patch((x - .27, 3.52, -.955), (.54, 0, 0), (0, .66, 0), GLASS, 'a8c0c4', 9)
+    for s_ in (1, -1):
+        for z in (-2.8, -1.7): b.box((s_ * 1.13 - .03, 3.45, z - .36), (s_ * 1.13 + .03, 4.2, z + .36), 'paint', '5a4030', .02, bottom=True); b.patch((s_ * 1.165, 3.52, z + .3 * s_), (0, 0, -.6 * s_), (0, .6, 0), WIN, (.9, .5, .6), 9)
+        for z in (-4., -3., -2.): b.cyl((s_ * 1.3, 1.85, z), (s_ * 1.39, 1.85, z), .22, seg=14, layer='paint', col='8a5a38'); b.cyl((s_ * 1.31, 1.85, z), (s_ * 1.4, 1.85, z), .15, seg=12, layer=WIN, col=(.9, .5, .6))
+        with b.at(s_ * 1.42, 1.5, -1.3, 90 * s_): b.tube([(.3 * cos(k * .524), .3 * sin(k * .524), .04) for k in range(13)], .07, 6, 'paint', 'd8502c')   # спасательный круг
+        text(b, 'НАДЕЖДА', s_ * 2.0, .5, 1.75, .42, 'paint', 'f0ece2', .02, 90 * s_ - 3 * s_)
+        for z in (-4.6, -2.6, -.8): b.cyl((s_ * 1.42, 2.85, z), (s_ * 1.42, 3.45, z), .02, seg=5, layer='paint', col='e8e2d2')
+        b.cyl((s_ * 1.42, 3.45, -4.6), (s_ * 1.42, 3.45, -.8), .024, seg=5, layer='paint', col='e8e2d2')
+    b.box((-.4, .75, -.9), (.4, 2.45, -.84), 'planks', '6a4630', .03, bottom=True); b.cyl((0, 2.6, -.86), (0, 2.6, -.78), .1, seg=10, layer=LAMP, col='ffe0a0')
+    b.cyl((0, 2.85, -4.1), (0, 4.5, -4.25), .42, .36, 16, 'rust', '2a3036'); b.cyl((0, 3.7, -4.17), (0, 4.1, -4.21), .43, .41, 16, 'paint', 'c8402e')   # труба
+    b.cyl((0, .7, 1.5), (0, 7.2, 1.5), .11, .07, 10, 'planks', 'c8a878'); b.cyl((0, 1.6, 1.6), (0, 4.6, 4.9), .07, .05, 8, 'planks', 'c8a878'); b.cyl((0, 6.9, 1.5), (0, 4.6, 4.9), .016, seg=4, col='2a2a2a'); b.cyl((0, 7., 1.5), (0, 2.1, 6.2), .016, seg=4, col='2a2a2a'); b.cyl((0, 4.55, 4.85), (0, 2.6, 4.85), .02, seg=4, col='2a2a2a'); b.box((-.12, 2.35, 4.75), (.12, 2.6, 4.95), 'rust', 'c8862e', .03, bottom=True)
+    [b.cyl((s_ * 1.9, 1.2, 1.1), (0, 6.6, 1.5), .016, seg=4, col='2a2a2a') for s_ in (1, -1)]; b.box((-.6, 5.6, 1.44), (.6, 5.68, 1.56), 'planks', 'c8a878', .02, bottom=True); b.cyl((0, 7.2, 1.5), (0, 7.4, 1.5), .09, seg=8, layer=LAMP, col='fff0c0')
+    b.box((-.95, .72, 2.3), (.95, 1.15, 4.2), 'planks', '7a5a40', .05, bottom=True); [b.box((-1., 1.15, 2.3 + i * .48), (1., 1.22, 2.72 + i * .48), 'planks', R.choice(['a89070', '98805e']), .015, bottom=True) for i in range(4)]   # трюм
+    b.box((.3, 1.22, 2.6), (.9, 1.75, 3.2), 'planks', 'b89a70', .03, bottom=True); b.box((-.8, 1.22, 3.1), (-.1, 1.65, 3.8), 'planks', '9a7a50', .03, bottom=True); bag(b, -.4, 1.22, 2.7, .5)
+    b.cyl((-.55, 1.35, 5.1), (.55, 1.35, 5.1), .2, seg=12, layer='rust', col='5a5450'); [b.box((x - .06, .95, 4.95), (x + .06, 1.5, 5.25), 'rust', '7a4a38', .02, bottom=True) for x in (-.6, .6)]   # брашпиль
+    [b.cyl((x, .75, z), (x, 1.5, z), .24, seg=14, layer='rust', col=c) for x, z, c in ((-1.2, .3, '3f6a94'), (-1.25, -.35, 'c8862e'), (1.2, -.2, '3f6a94'))]
+    b.cyl((0, 1.45, 6.35), (0, 2.5, 6.5), .035, seg=6, layer='paint', col='e8e2d2'); b.meta = dict(box=[4.1, 12.6], light=[0, 7.3, 1.5]); b.done('ship')
     b = B(); w = B()                                         # колесо обозрения: опоры и колесо
     for z in (-1.1, 1.1):
         [beam(b, (s_ * 4.2, 0, z * 1.5), (0, 9.4, z), .17, 'paint', '6a8088') for s_ in (1, -1)]; beam(b, (-2.3, 4.2, z * 1.27), (2.3, 4.2, z * 1.27), .09, 'paint', '6a8088'); [b.box((s_ * 4.2 - .5, 0, z * 1.5 - .5), (s_ * 4.2 + .5, .3, z * 1.5 + .5), 'concrete', 'a09a8e', .05) for s_ in (1, -1)]

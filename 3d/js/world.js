@@ -162,7 +162,7 @@ float wh(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 19.19);
 vec3 wn(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3. - 2. * f), du = 6. * f * (1. - f); float a = wh(i), b = wh(i + vec2(1, 0)), c = wh(i + vec2(0, 1)), d = wh(i + 1.), k = a - b - c + d; return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx)); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 q = vW.xz; const mat2 rt = mat2(.8, .6, -.6, .8); vec3 w1 = wn(q * .22 + uTime * vec2(.12, .07)), w2 = wn(rt * q * .75 - uTime * vec2(.2, .28)), w3 = wn(rt * rt * q * 2.1 + uTime * vec2(.5, -.35));
-float px = max(length(dFdx(q)), length(dFdy(q))); diffuseColor.rgb *= .72 + .6 * w1.x; diffuseColor.rgb += vec3(.10, .14, .14) * smoothstep(.86, 1., 1. - abs(w2.x + w3.x * .35 - .68) * 2.) * smoothstep(.35, .8, w1.x) * (1. - smoothstep(.05, .3, px));`)
+float px = max(length(dFdx(q)), length(dFdy(q))); diffuseColor.rgb *= .72 + .6 * w1.x; diffuseColor.rgb += vec3(.07, .10, .10) * smoothstep(.86, 1., 1. - abs(w2.x + w3.x * .35 - .68) * 2.) * smoothstep(.35, .8, w1.x) * (1. - smoothstep(.05, .3, px));`)
     .replace('#include <normal_fragment_maps>', `vec2 gr = w1.yz * .035 + w2.yz * .05 * (1. - smoothstep(.2, .9, px)) + w3.yz * .045 * (1. - smoothstep(.08, .35, px)); normal = normalize(normal - (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`); }; scene.add(w);
 }
 
