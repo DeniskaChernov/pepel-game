@@ -29,7 +29,7 @@ function scare(b, x, z, t = 4) { for (const q of near(b, 14)) { q.st = 'run'; q.
 /** Попали: косуля бежит, кабан и волк бросаются всей стаей */
 export function hit(b, dmg, from) {
   if (b.hp <= 0) return; const calm = b.st !== 'run' && b.st !== 'hunt'; if (calm) dmg *= 2; b.hp -= dmg; const y = X.floorY(b.x, b.z); X.blood(b.x, y + .7, b.z); X.float(b.x, y + 1.5, b.z, Math.round(dmg), calm ? '#ffb84d' : '#fff'); if (b.hp > 0) { if (b.K.bite && !(b.k === 'wolf' && b.hp < b.max * .3)) for (const q of near(b, 16)) { q.st = 'hunt'; q.t = 14; } else scare(b, X.hero.x, X.hero.z, 6); return; }
-  b.st = 'dead'; b.t = 90; b.v = 0; b.fall = 0; b.x += sin(from) * .2; b.z += cos(from) * .2; R.xp(b.K.xp); if (b.k !== 'wolf') scare(b, X.hero.x, X.hero.z);
+  b.st = 'dead'; b.t = 90; b.v = 0; b.fall = 0; b.x += sin(from) * .2; b.z += cos(from) * .2; R.xp(b.K.xp); R.S.d.hunted++; if (b.k !== 'wolf') scare(b, X.hero.x, X.hero.z);
 }
 /** Добыча: разделать тушу */
 export function take(cand, f) { for (const b of list) if (b.hp <= 0) { const d = dist(b, f); if (d < 1.9) cand(d - .4, { t: 'Разделать', x: b.x, z: b.z, do: () => { X.busy(1.3, 'Gather', b.x, b.z); X.after(1.2, () => { if (!list.includes(b)) return; drop(b); const k = 1 + (R.S.sk.survival >= 3); R.give(Object.entries(b.K.loot).map(([i, n]) => [i, i === 'meat' ? n + k - 1 : n])); }); } }); } }

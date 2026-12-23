@@ -177,7 +177,8 @@ export const DEAD = {
 };
 export const HATS = { med: 'medic', mech: 'cap', agro: 'straw', wood: 'beanie', hunt: 'cap' }, POST_HATS = { premier: 'glasses', sci: 'glasses', build: 'hard', med: 'medic' };
 /** Поручения с доски */
-export const TASKS = { kill: { n: 'Зачистка', t: n => `Уничтожь мертвецов: ${n}`, of: [6, 14] }, bring: { n: 'Поставка', items: { can: [4, 9], cloth: [6, 12], scrap: [10, 20], herb: [2, 5], parts: [3, 7], water: [5, 10] } }, visit: { n: 'Разведка', t: n => `Осмотри место: ${n}` } };
+export const KEEPSAKE = { med: 'стетоскоп с нацарапанным именем', mech: 'гаечный ключ, стёртый до блеска', agro: 'пакетик семян с подписью «на весну»', wood: 'деревянная птица размером с палец', hunt: 'охотничий манок на шнурке', guard: 'свисток часового' };
+export const TASKS = { hunt: { n: 'Охота', t: n => `Добудь зверя в лесу: ${n}`, of: [2, 4] }, kill: { n: 'Зачистка', t: n => `Уничтожь мертвецов: ${n}`, of: [6, 14] }, bring: { n: 'Поставка', items: { can: [4, 9], cloth: [6, 12], scrap: [10, 20], herb: [2, 5], parts: [3, 7], water: [5, 10] } }, visit: { n: 'Разведка', t: n => `Осмотри место: ${n}` } };
 export const BANDS = ['Чёрная просека', 'Волчья стая', 'Мытари', 'Ржавые псы'];
 KINDS.lab.v = [2, 4, 7]; QUESTS.splice(QUESTS.findIndex(q => q.id === 'pop') + 1, 0, { id: 'hall', n: 'Ратуша', t: 'Стройка → Здания → Ратуша. Из неё управляют всем поселением.' }, { id: 'tech', n: 'Всё сначала', t: 'Меняй опыт на знания в ратуше и открой первую технологию.' });
 

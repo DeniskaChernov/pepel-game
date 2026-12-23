@@ -1,5 +1,6 @@
 // Экраны ратуши: обзор, совет, вылазки, связь, технологии, хозяйство, законы. Только разметка и нажатия, правила в city.js и game.js.
 import * as Court from './court.js';
+import * as Memory from './memory.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
@@ -25,7 +26,7 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
         <section class="card">${p ? `<div class="pers">${face(p)}<div><b>${esc(p.n)}, премьер</b><p>${D.TEMPER[p.tem].n} характер. ${D.TEMPER[p.tem].t}</p></div></div><div class="duty">${Object.entries(D.DUTY).map(([k, u]) => `<button class="tog ${d.duty[k] ? 'on' : ''}" data-a="duty:${k}" role="switch" aria-checked="${!!d.duty[k]}"><i></i><span><b>${u[0]}</b>${u[1]}</span></button>`).join('')}</div>` : `<h3>Премьер-министр не назначен</h3><p class="dim">Он сам расставляет людей, чинит здания, торгует лишним и отправляет вылазки. Выбери, что поручить.</p>${btn('post:premier', 'Выбрать премьера', 'pri', !S.folk.length)}`}</section>
         <section class="card"><h3>Записи помощника</h3>${d.log.length ? `<ul class="log">${d.log.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<p class="dim">Здесь появится, что сделано за ночь.</p>'}</section>
         <section class="card"><h3>Из чего складывается настроение</h3><ul class="parts">${R.moodParts(T).filter(q => round(q[1])).map(q => `<li><span>${q[0]}</span><b style="color:${q[1] > 0 ? 'var(--grn)' : '#f0a095'}">${num(q[1])}</b></li>`).join('')}</ul></section></div>
-        <h3 class="t">Здания</h3><div class="list">${R.mine().map(s => { const b = S.b[s[0]], k = D.KINDS[R.kind(s[1])]; return `<div class="row">${img(s[1])}<div><b>${esc(s[6] || G.title(s[1]))}</b><p>Уровень ${b.l}, состояние ${round(b.c)}%. ${k.f}</p></div>${btn('look:' + s[0], 'Осмотреть', 'pri')}</div>`; }).join('')}</div>`];
+        ${Memory.book(esc)}<h3 class="t">Здания</h3><div class="list">${R.mine().map(s => { const b = S.b[s[0]], k = D.KINDS[R.kind(s[1])]; return `<div class="row">${img(s[1])}<div><b>${esc(s[6] || G.title(s[1]))}</b><p>Уровень ${b.l}, состояние ${round(b.c)}%. ${k.f}</p></div>${btn('look:' + s[0], 'Осмотреть', 'pri')}</div>`; }).join('')}</div>`];
     },
     council() {
       const S = R.S, n = S.folk.filter(f => f.post).length, L = cands(post), O = D.OFFICES[post], cur = C.officer(post);

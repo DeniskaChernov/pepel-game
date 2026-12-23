@@ -4,7 +4,7 @@ import { SITES } from './world.js';
 import * as C from './city.js';
 
 export let S = null;
-export const H = { msg() {}, xp() {}, sync() {}, event() {}, quest() {} };     // сообщения наружу (заполняет main.js)
+export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() {} };     // сообщения наружу (заполняет main.js)
 const { min, max, floor, round, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1));
 const say = (t, k) => H.msg(t, k);
 
