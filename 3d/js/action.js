@@ -64,6 +64,7 @@ const free = (x, z, r) => { for (let i = 0; i < 30; i++) { const a = random() * 
 
 // ---------- набеги ----------
 /** b — здание-цель, big — большая орда */
+export const raiding = () => !!raidOn;
 export function raid(b, n, big) { const at = random() * 6.28; raidOn = { n, k: 0, b, big, t: 0 }; for (let i = 0; i < n; i++) { const a = at + (random() - .5) * 1.8, q = 36 + random() * 12, p = free(b.x + sin(a) * q, b.z + cos(a) * q, 6) || { x: b.x + sin(a) * q, z: b.z + cos(a) * q }; X.spawn(p.x, p.z, random() < .1 ? 'zombie_b' : random() < .4 ? 'zombie_f' : 'zombie_m', b); } X.snd('siren'); ui.banner([big ? 'Большая орда' : 'Набег', b.name || S.d.name, `Мертвецов: ${n}. Держи оборону`, '#e0503c']); }
 function raidStep(dt) { if (!raidOn) return; raidOn.t += dt; if (raidOn.k >= raidOn.n || raidOn.t > 3 && !X.foes.some(e => e.raid)) { const q = raidOn; raidOn = null; S.morale = min(100, S.morale + (q.big ? 12 : 6)); d.raids = (d.raids || 0) + 1; R.give([['tokens', q.n], ...(q.big ? [['metal', 8], ['sample', 2]] : [['cloth', 3]])]); R.xp(q.n * 6); ui.banner(['Набег отбит', S.d.name, q.big ? 'О твоих стенах заговорят по всему краю' : 'Люди выдыхают', '#84a857']); for (const id of ['zar', 'vok']) if (q.big) S.rel[id] = min(100, S.rel[id] + 5); } }
 

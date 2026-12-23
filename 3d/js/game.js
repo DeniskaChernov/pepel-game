@@ -30,6 +30,9 @@ export function add(id, n = 1, d = 100) {
 }
 export function take(id, n = 1) { for (const s of [...S.inv]) { if (s.id !== id) continue; const k = min(n, s.n); s.n -= k; n -= k; if (!s.n) S.inv.splice(S.inv.indexOf(s), 1); if (!n) break; } if (S.wpn === id && !count(id)) S.wpn = null; if (!count(id) && !D.ITEMS[id].eat) S.hot = S.hot.filter(h => h !== id); }
 export const has = cost => Object.entries(cost).every(([k, n]) => avail(k) >= n);
+/** Везут караваном: со склада берут и вдали от дома */
+export const total = id => count(id) + floor(S.stock[id] || 0);
+export function haul(cost) { const b = base; base = true; const ok = pay(cost); base = b; return ok; }
 export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of Object.entries(cost)) { const m = min(n, count(k)); take(k, m); if (n > m) S.stock[k] -= n - m; } return true; }
 /** Выбранный перк; сумма свойства k по надетому снаряжению */
 export const perk = id => S.d.perk.includes(id), gear = k => Object.values(S.d.eq).reduce((a, id) => a + (D.ITEMS[id]?.[k] || 0), 0);
@@ -112,5 +115,6 @@ export function route(f) { const i = S.routes.indexOf(f); if (i >= 0) return S.r
 export const costText = c => Object.entries(c).map(([k, n]) => `${D.ITEMS[k].n.toLowerCase()} ${n}`).join(', ');
 
 // ---------- задания ----------
-const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, hall: () => C.hall(), tech: () => S.d.tech.length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= 2, route: () => S.routes.length, free: () => false, myc: () => S.d.burnt > 0, cure: () => S.d.end };
-export function check() { let q; while ((q = D.QUESTS[S.q]) && (D.NOTES[q.id] ? S.notes.includes(q.id) : DONE[q.id]())) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(q.id, D.QUESTS[S.q]?.id); } }
+const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, hall: () => C.hall(), tech: () => S.d.tech.length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= 2, route: () => S.routes.length, free: () => false, signal: () => S.d.con.length, supply: () => Object.entries(D.SHIP.need).every(([k, n]) => total(k) >= n), convoy: () => S.d.ship, myc: () => S.d.burnt > 0, cure: () => S.d.end };
+export const doneQuest = id => D.NOTES[id] ? S.notes.includes(id) : DONE[id]();
+export function check() { let q; while ((q = D.QUESTS[S.q]) && doneQuest(q.id)) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(q.id, D.QUESTS[S.q]?.id); } }

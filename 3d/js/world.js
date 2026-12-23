@@ -1,5 +1,6 @@
 // Мир: план местности, рельеф, дороги, растительность, здания, столкновения. Детерминирован: один и тот же при каждом запуске.
 import * as THREE from 'three';
+import { NOTES } from './data.js';
 import { KIT, U, part, mat, worldMat, depthLeaf } from './gfx.js';
 
 import { SIZE, HALF, SPAWN, ROADS, TRAILS, SITES, FIRES, LAKES, WATER_Y, DECO, PARK, AREAS, RAIL_GAPS, RAIL_END, inTown, rng } from './plan.js';
@@ -86,7 +87,8 @@ export class Building {
   toLocal(x, z, o) { const dx = x - this.x, dz = z - this.z; o.x = dx * this.k - dz * this.s; o.z = dx * this.s + dz * this.k; return o; }
   toWorld(x, z, o) { o.x = this.x + x * this.k + z * this.s; o.z = this.z - x * this.s + z * this.k; return o; }
   get doors() { return this._d ||= this.m.doors.map(d => { const p = this.toWorld(d[0], d[1], {}), c = this.toWorld(0, 0, {}), out = this.toWorld(d[0] + Math.sign(d[0]) * (Math.abs(d[0]) > this.m.w / 2 - .3 ? 1.3 : 0), d[1] + Math.sign(d[1]) * (Math.abs(d[1]) > this.m.d / 2 - .3 ? 1.3 : 0), {}), inn = { x: 2 * p.x - out.x, z: 2 * p.z - out.z }; return { ...p, w: d[2], out, inn }; }); }
-  get spots() { return this._s ||= this.m.loot.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: l[2], i, b: this })); }
+  /** Где обыскивать. Если у здания есть запись, а полки под неё нет, она лежит в столе */
+  get spots() { if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
   refresh() {   // внешний вид по уровню и состоянию
     for (const n of [2, 3]) { const k = 'up' + n; if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
     const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uLit.value = this.owner ? .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
@@ -154,7 +156,14 @@ export function addPad(b) {
 export function dropPad(b) { const i = pads.findIndex(p => p.x === b.x && p.z === b.z); if (i < 0) return; pads.splice(i, 1); for (const c of chunks.values()) if (c.g && Math.abs(c.i * CH + 24 - b.x) < 50 && Math.abs(c.j * CH + 24 - b.z) < 50) meshTerrain(c); }
 function water(scene, [LX, LZ, LR, KX]) {
   const w = new THREE.Mesh(new THREE.CircleGeometry(LR * 1.35, 48).rotateX(-Math.PI / 2).scale(1 / KX, 1, 1), new THREE.MeshStandardMaterial({ color: '#1d3538', roughness: .08, metalness: .2, transparent: true, opacity: .86 })); w.position.set(LX, WATER_Y, LZ); w.receiveShadow = true;
-  w.material.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; uniform float uTime;').replace('#include <normal_fragment_maps>', 'vec2 q = vW.xz; normal = normalize(normal + (viewMatrix * vec4(sin(q.x * 1.7 + uTime) * .05 + sin(q.y * 3.1 - uTime * 1.3) * .04, 0., cos(q.y * 1.9 + uTime * .8) * .05 + sin(q.x * 4.3 + q.y * 2. + uTime) * .03, 0.)).xyz);'); }; scene.add(w);
+  w.material.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW; uniform float uTime;
+float wh(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 19.19); return fract(p.x * p.y * 7.13); }
+vec3 wn(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3. - 2. * f), du = 6. * f * (1. - f); float a = wh(i), b = wh(i + vec2(1, 0)), c = wh(i + vec2(0, 1)), d = wh(i + 1.), k = a - b - c + d; return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx)); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+vec2 q = vW.xz; const mat2 rt = mat2(.8, .6, -.6, .8); vec3 w1 = wn(q * .22 + uTime * vec2(.12, .07)), w2 = wn(rt * q * .75 - uTime * vec2(.2, .28)), w3 = wn(rt * rt * q * 2.1 + uTime * vec2(.5, -.35));
+float px = max(length(dFdx(q)), length(dFdy(q))); diffuseColor.rgb *= .72 + .6 * w1.x; diffuseColor.rgb += vec3(.10, .14, .14) * smoothstep(.86, 1., 1. - abs(w2.x + w3.x * .35 - .68) * 2.) * smoothstep(.35, .8, w1.x) * (1. - smoothstep(.05, .3, px));`)
+    .replace('#include <normal_fragment_maps>', `vec2 gr = w1.yz * .035 + w2.yz * .05 * (1. - smoothstep(.2, .9, px)) + w3.yz * .045 * (1. - smoothstep(.08, .35, px)); normal = normalize(normal - (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`); }; scene.add(w);
 }
 
 // ---------- разметка, бордюры ----------
