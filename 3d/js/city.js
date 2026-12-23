@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
-export const fresh = () => ({ know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
+export const fresh = () => ({ kid: null, windy: 0, know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, court: null, cust: { mercy: 0, order: 0, deal: 0 }, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
 export const tech = id => R.S.d.tech.includes(id), who = id => D.FACTIONS[id] || D.CONTACTS[id];
 const mul = c => Object.fromEntries(Object.entries(c[0]).map(([k, n]) => [k, max(1, ceil(n * c[1]))]));
 
@@ -39,7 +39,7 @@ export const era = () => R.S.d.tech.reduce((a, t) => max(a, D.TECH[t]?.e ?? 0), 
 export const officer = k => R.S.folk.find(f => f.post === k), off = k => { const f = officer(k); return f ? D.OFFICES[k].pro && D.OFFICES[k].pro === f.pro || k === 'sci' && f.sec === 'teacher' ? 1.5 : 1 : 0; };
 export const hall = () => R.mine().find(s => s[1] === 'hall'), seats = () => hall() ? fmax('council', 3) : 0, temper = () => officer('premier')?.tem;
 export function appoint(k, i) { const S = R.S, old = officer(k), f = S.folk[i]; if (old) { delete old.post; old.job = 'free'; } if (f && f !== old) { if (!old && S.folk.filter(q => q.post).length >= seats()) return say('Мест в совете больше нет: улучши стол', 'bad'); f.post = k; f.job = 'post'; if (k === 'premier') f.tem ||= pick(Object.keys(D.TEMPER)); say(`${f.n}: ${D.OFFICES[k].n.toLowerCase()}`, 'good'); } R.H.sync(); }
-const log = t => { const l = R.S.d.log; l.unshift(`День ${R.S.day}. ${t}`); l.length = min(l.length, 9); };
+export const log = t => { const l = R.S.d.log; l.unshift(`День ${R.S.day}. ${t}`); l.length = min(l.length, 9); };
 /** Утренняя рутина премьера: всё, что игрок не хочет делать руками */
 function premier() {
   const S = R.S, d = S.d, st = S.stock, u = d.duty; if (!officer('premier')) return; const T0 = R.town();
@@ -84,6 +84,8 @@ function back(t) {
 // ---------- радио, торговля, союз ----------
 export function meet(id) { const S = R.S; if (!S.d.con.includes(id)) { S.d.con.push(id); S.rel[id] ??= D.CONTACTS[id].rel; } }
 export const slotsTrip = () => fmax('map', 0), reach = () => fmax('radio', 0) + (tech('radio') ? 1 : 0);
+/** Обычай посёлка: каких решений суда больше, но не меньше трёх */
+export function custom() { const q = R.S.d.cust, k = Object.keys(q).sort((a, b) => q[b] - q[a])[0]; return q[k] >= 3 ? k : null; }
 export function listen() { const d = R.S.d, id = Object.keys(D.CONTACTS).find(c => !d.con.includes(c) && D.CONTACTS[c].r <= reach()); if (d.heard === R.S.day) return say('Сегодня эфир уже слушали'); d.heard = R.S.day; if (id && random() < .75) { meet(id); say(`На связи: ${D.CONTACTS[id].n}`, 'good'); R.xp(15); return; } say(id ? 'Помехи. Попробуй завтра' : 'Новых голосов нет: улучши радиоузел', ''); }
 export const talk = id => { const S = R.S, d = S.d; d.spoke ||= {}; if (d.spoke[id] === S.day) return say('Сегодня уже говорили'); d.spoke[id] = S.day; const v = 2 + S.sk.leader + round(off('dip') * 2); S.rel[id] = min(100, S.rel[id] + v); say(`${who(id).n}: отношения +${v}`, 'good'); };
 export function volume(id, n) { R.S.d.vol[id] = max(1, min(3, (R.S.d.vol[id] || 1) + n)); }
@@ -117,8 +119,15 @@ export function works(pow = 1) {
 
 // ---------- время ----------
 export function hour() { const d = R.S.d; d.know += know() / 24; for (const t of [...d.trips]) if (now() >= t.until) back(t); }
+/** Ученики: своя школа раз в восемь дней выпускает жителя выбранной профессии, если есть свободная койка */
+export const hasSchool = () => R.mine().some(s => R.kind(s[1]) === 'school');
+function school() {
+  const S = R.S, d = S.d; if (!hasSchool() || !S.folk.length) { d.kid = null; return; } d.kid ||= { pro: 'med', at: S.day + 8 }; if (S.day < d.kid.at) return; const T = R.town(); if (T.pop >= T.beds) return say('Ученик готов к выпуску, но ему негде жить', 'bad');
+  const f = R.newcomers(1)[0]; Object.assign(f, { pro: d.kid.pro, sec: null, loyal: 1, fr: 40 }); S.folk.push(f); d.kid.at = S.day + 8; S.morale = min(100, S.morale + 6); R.xp(40); log(`Школа: выпуск. ${f.n}, ${D.PROS[f.pro][0].toLowerCase()}`);
+  R.H.dialog('Выпускной', `Восемь дней назад это был ребёнок с букварём. Сегодня ${f.n} получает рабочие рукавицы и профессию: ${D.PROS[f.pro][0].toLowerCase()}.\n\nПервый урок после конца света закончен.`, [['Поздравить']]); R.H.sync();
+}
 export function dawn() {
-  const S = R.S, d = S.d, st = S.stock; premier(); st.ammo9 = max(0, (st.ammo9 || 0) - R.num('turret') * 4); trade(); const pay = ceil(payroll()); if (pay) { if ((st.tokens || 0) >= pay) st.tokens -= pay; else { S.morale = max(0, S.morale - 5); d.wage = 0; say('Нечем платить людям: зарплаты отменены', 'bad'); } }
+  const S = R.S, d = S.d, st = S.stock; premier(); school(); st.ammo9 = max(0, (st.ammo9 || 0) - R.num('turret') * 4); trade(); const pay = ceil(payroll()); if (pay) { if ((st.tokens || 0) >= pay) st.tokens -= pay; else { S.morale = max(0, S.morale - 5); d.wage = 0; say('Нечем платить людям: зарплаты отменены', 'bad'); } }
   if (d.air) { if (!hall()) d.air = 0; else if (!R.town().power && (st.fuel || 0) < 1) { d.air = 0; say('Передатчик замолчал: нет ни тока, ни топлива', 'bad'); } else { if (!R.town().power) st.fuel--; const L = D.AIR[d.air][2]; say(`В эфире: ${L[S.day % L.length]}`); } }
   if (d.air === 4) d.know += 2;
   const up = (d.air === 4) - (d.air === 3) + off('dip') + (tech('voice') ? 1 : 0); if (up) for (const id of [...Object.keys(D.FACTIONS), ...d.con]) S.rel[id] = max(-100, min(100, S.rel[id] + up)); for (const id of d.union) for (const [k, n] of Object.entries(who(id).give)) st[k] = (st[k] || 0) + ceil(n / 2);

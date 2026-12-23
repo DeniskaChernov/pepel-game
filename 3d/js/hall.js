@@ -1,4 +1,5 @@
 // Экраны ратуши: обзор, совет, вылазки, связь, технологии, хозяйство, законы. Только разметка и нажатия, правила в city.js и game.js.
+import * as Court from './court.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
@@ -18,7 +19,7 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
   return {
     hall() {
       const S = R.S, d = S.d, T = R.town(), r = C.rank(), p = C.officer('premier'), next = D.RANKS[r.i + 1];
-      return [d.name, `${r.n}. ${D.ERAS[C.era()]}: эпоха ${C.era() + 1} из 5`, `<div class="ov">
+      return [d.name, `${r.n}. ${D.ERAS[C.era()]}: эпоха ${C.era() + 1} из 5`, `${Court.card(btn)}<div class="ov">
         <section class="card hero"><div class="rings">${ring(next ? S.folk.length / next[1] : 1, S.folk.length)}<span>жители</span></div><div class="rings">${ring(S.morale / 100, round(S.morale), S.morale < 35 ? 'var(--red)' : 'var(--grn)')}<span>настроение</span></div><div class="rings">${ring(T.def / 200, T.def, 'var(--amb)')}<span>оборона</span></div><div class="rings">${ring((d.know % 100) / 100, floor(d.know))}<span>знания</span></div>
           <p>${r.next ? `Чтобы вырасти, нужно: ${r.next}.` : 'Выше только легенды.'} Влияние даёт границы: сейчас ${C.influence('hall', S.b[C.hall()?.[0]]?.l || 1)} м вокруг ратуши.</p><label class="inp"><span>Название</span><input data-i="cname" maxlength="18" value="${esc(d.name)}" aria-label="Название поселения"></label></section>
         <section class="card">${p ? `<div class="pers">${face(p)}<div><b>${esc(p.n)}, премьер</b><p>${D.TEMPER[p.tem].n} характер. ${D.TEMPER[p.tem].t}</p></div></div><div class="duty">${Object.entries(D.DUTY).map(([k, u]) => `<button class="tog ${d.duty[k] ? 'on' : ''}" data-a="duty:${k}" role="switch" aria-checked="${!!d.duty[k]}"><i></i><span><b>${u[0]}</b>${u[1]}</span></button>`).join('')}</div>` : `<h3>Премьер-министр не назначен</h3><p class="dim">Он сам расставляет людей, чинит здания, торгует лишним и отправляет вылазки. Выбери, что поручить.</p>${btn('post:premier', 'Выбрать премьера', 'pri', !S.folk.length)}`}</section>
@@ -28,7 +29,7 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
     },
     council() {
       const S = R.S, n = S.folk.filter(f => f.post).length, L = cands(post), O = D.OFFICES[post], cur = C.officer(post);
-      return ['Совет', `Занято ${n} из ${C.seats()} мест. Больше мест даёт стол совета`, `<div class="two"><div class="list one">${Object.entries(D.OFFICES).map(([k, o]) => { const f = C.officer(k); return `<button class="row np pick ${k === post ? 'on' : ''}" data-a="post:${k}"><div class="pers">${f ? face(f) : '<i class="ph">?</i>'}<div><b>${o.n}</b><p>${f ? `${esc(f.n)}${C.off(k) > 1 ? ', мастер своего дела' : ''}` : 'Место свободно'}</p><p>${o.t}. Плата ${o.pay} жет. в день</p></div></div></button>`; }).join('')}</div>
+      return ['Совет', `Занято ${n} из ${C.seats()} мест. Больше мест даёт стол совета`, `${C.hasSchool() ? `<div class="row np wide"><div><b>Школа: ${S.d.kid ? `выпуск через ${max(0, S.d.kid.at - S.day)} дн.` : 'занятия начнутся утром'}</b><p>Кем станет ученик</p><div class="chips">${Object.entries(D.PROS).map(([k, p]) => `<button class="chp ${S.d.kid?.pro === k ? 'on' : ''}" data-a="kid:${k}" ${S.d.kid ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div></div></div>` : ''}<div class="two"><div class="list one">${Object.entries(D.OFFICES).map(([k, o]) => { const f = C.officer(k); return `<button class="row np pick ${k === post ? 'on' : ''}" data-a="post:${k}"><div class="pers">${f ? face(f) : '<i class="ph">?</i>'}<div><b>${o.n}</b><p>${f ? `${esc(f.n)}${C.off(k) > 1 ? ', мастер своего дела' : ''}` : 'Место свободно'}</p><p>${o.t}. Плата ${o.pay} жет. в день</p></div></div></button>`; }).join('')}</div>
         <div class="side"><h3>${O.n}</h3><p>${O.pro ? `Лучше всего подойдёт ${D.PROS[O.pro][0].toLowerCase()}: пользы в полтора раза больше.` : 'Справится любой.'}</p>${cur ? btn(`app:${post}:-1`, `Снять: ${esc(cur.n)}`, 'bad') : ''}${L.map(({ f, i }) => `<button class="cand" data-a="app:${post}:${i}">${face(f)}<span><b>${esc(f.n)}</b>${D.PROS[f.pro]?.[0] || 'Житель'}${O.pro && O.pro === f.pro ? ', подходит' : ''}</span></button>`).join('') || '<p>Нет свободных людей.</p>'}</div></div>`];
     },
     trips() {
@@ -56,14 +57,14 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
         <h3 class="t">Склад и заказы</h3><p class="note">Склад сам докупает товар ниже нижней отметки и продаёт выше верхней. Нужен открытый торговый путь, лоток или рынок.</p><div class="list">${ks.map(k => { const o = d.ord[k] || {}, v = T.day[k] || 0, c = floor(S.stock[k] || 0); return `<div class="row">${img(k)}<div><b>${name(k)} ${c}</b><p>${v ? num(v) + ' в день' : 'без движения'}${v < -.05 ? `, хватит на ${max(0, floor(c / -v))} дн.` : ''}</p><i class="bar" style="margin-top:5px;--c:${c >= T.cap ? 'var(--red)' : 'var(--cy)'}"><u style="width:${min(100, c / T.cap * 100)}%"></u></i></div>${k === 'tokens' ? '<span></span>' : `<div class="ord"><button class="chp ${o.lo ? 'on' : ''}" data-a="ord:${k}:lo">${o.lo ? 'докупать до ' + o.lo : 'докупать'}</button><button class="chp ${o.hi ? 'on' : ''}" data-a="ord:${k}:hi">${o.hi ? 'продавать от ' + o.hi : 'продавать'}</button></div>`}</div>`; }).join('')}</div>`];
     },
     laws() {
-      const S = R.S; return ['Законы', 'Законы действуют сразу. Меняют производство, настроение и отношение соседей', `<div class="list one">${Object.entries(D.LAWS).map(([k, l]) => `<div class="row np"><div><b>${l.n}</b><p>${l.o[S.d.laws[k]][1]}</p></div><div class="step">${l.o.map((o, i) => btn(`law:${k}:${i}`, o[0], S.d.laws[k] === i ? 'pri' : '')).join('')}</div></div>`).join('')}</div>`];
+      const S = R.S; return ['Законы', 'Законы действуют сразу. Меняют производство, настроение и отношение соседей', `${Court.card(btn)}<div class="list one">${Object.entries(D.LAWS).map(([k, l]) => `<div class="row np"><div><b>${l.n}</b><p>${l.o[S.d.laws[k]][1]}</p></div><div class="step">${l.o.map((o, i) => btn(`law:${k}:${i}`, o[0], S.d.laws[k] === i ? 'pri' : '')).join('')}</div></div>`).join('')}</div>`];
     },
   };
 }
 /** Нажатия. Возвращают false, если экран перерисовывать не надо */
 export const acts = (open, G) => ({
   post: k => { post = k; open('council'); }, app: (k, i) => C.appoint(k, +i), duty: k => { R.S.d.duty[k] = R.S.d.duty[k] ? 0 : 1; }, team: (k, n) => { team[k] = max(1, min(4, (team[k] || 1) + +n)); }, trip: k => C.send(k, team[k] || 1), ear: () => C.listen(), talk: id => C.talk(id), vol: (id, n) => C.volume(id, +n), ally: id => C.ally(id),
-  lx: n => C.learnXp(+n), lp: () => C.learnPt(), tech: id => C.study(id), mix: id => { const i = mix.indexOf(id); i >= 0 ? mix.splice(i, 1) : (mix.length > 1 && mix.shift(), mix.push(id)); }, fuse: () => { if (C.fuse(...mix) !== undefined) mix = []; },
+  lx: n => C.learnXp(+n), lp: () => C.learnPt(), kid: k => { if (R.S.d.kid && D.PROS[k]) R.S.d.kid.pro = k; }, court: () => { Court.open(); return false; }, tech: id => C.study(id), mix: id => { const i = mix.indexOf(id); i >= 0 ? mix.splice(i, 1) : (mix.length > 1 && mix.shift(), mix.push(id)); }, fuse: () => { if (C.fuse(...mix) !== undefined) mix = []; },
   tax: n => { R.S.d.tax = +n; }, wage: n => { R.S.d.wage = +n; }, air: n => { R.S.d.air = +n; }, prod: (id, p) => C.produce(id, p), shut: i => { const p = R.S.put[+i]; p.off = p.off ? 0 : 1; }, look: id => G.inspect(id),
   ord: (k, w) => { const o = R.S.d.ord[k] ||= {}, L = w === 'lo' ? [0, 10, 25, 50, 100] : [0, 40, 80, 150, 300]; o[w] = L[(L.indexOf(o[w] || 0) + 1) % L.length]; },
 });

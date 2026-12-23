@@ -11,7 +11,20 @@ const { sin, cos, PI, max, min, hypot, floor, random, round, abs } = Math, pick 
 let X, d, S; const objs = new Map(), burn = [], now = () => S.day * 24 + S.t; export let ash = 0, inMyc = 0; export const isAsh = () => !!d?.now;
 export function init(ctx) { X = ctx; }
 
+// ---------- ветер ----------
+/** Ветер считается от времени игры, хранить нечего. v от .25 до 1 */
+export function wind() { if (!d) return { x: 0, z: 0, v: 0, a: 0 }; const t = now(), a = t * .11 + sin(t * .19) * 1.7, v = .25 + .75 * abs(sin(t * .083 + 2)); return { x: sin(a) * v, z: cos(a) * v, v, a }; }
+
 // ---------- грибница ----------
+const wild = () => d.nodes.filter(n => !n.tame); export const tamed = () => (R.S.d.nodes || []).filter(n => n.tame).length;
+const TAME = { sample: 3, water: 10 }, TOLL = 8;
+/** Узел на своей земле: договориться, накормить или сжечь */
+function pact(n) {
+  const burnIt = [R.count('flask') ? 'Поджечь' : 'Поджечь (нужна огнесмесь)', () => R.count('flask') ? throwFire(n) : ui.msg('Огнесмесь: топливо и ткань, вкладка «Крафт»', 'bad')];
+  if (n.tame) return ui.dialog('Приручённый узел', `Он светится тёплым и кормит твои грядки: еды с полей больше на 20%. Раз в неделю ему нужны ${TOLL} банок со склада. Сыт ещё дней: ${max(0, 7 - S.day + n.fed)}.`, [['Накормить сейчас', () => { if (!R.pay({ can: TOLL })) return ui.msg(`Нужно ${TOLL} банок тушёнки`, 'bad'); n.fed = S.day; ui.msg('Узел тихо гудит', 'good'); }], burnIt, ['Отойти']]);
+  ui.dialog('Узел у порога', `Он пустил корни на твоей земле. Можно выжечь, а можно договориться: образцы его же спор и вода приучат его к твоему голосу. Он станет кормить поля, но раз в неделю попросит еды. Забудешь, и он вспомнит, кто он.\n\nНужно: ${R.costText(TAME)}`, [['Приручить', () => { if (!R.pay(TAME)) return ui.msg('Нужно: ' + R.costText(TAME), 'bad'); n.tame = 1; n.fed = S.day; n.r = min(n.r, 9); sync(); R.xp(60); X.snd('good'); ui.msg('Узел приручён', 'good'); }], burnIt, ['Отойти']]);
+}
+function tollDawn() { for (const n of d.nodes) if (n.tame && S.day - n.fed >= 7) { if ((S.stock.can || 0) >= TOLL) { S.stock.can -= TOLL; n.fed = S.day; ui.msg(`Приручённый узел съел ${TOLL} банок со склада`); } else { n.tame = 0; n.r += 5; S.morale = max(0, S.morale - 8); ui.msg('Голодный узел одичал!', 'bad'); for (let i = 0; i < 4; i++) X.spawn(n.x + sin(i * 1.6) * 8, n.z + cos(i * 1.6) * 8, 'zombie_m').seen = 8; } } }
 function freeSpot(x, z, r = 12) { for (let i = 0; i < 40; i++) { const a = i * 2.4, q = r * Math.sqrt(i / 40), p = { x: x + sin(a) * q, z: z + cos(a) * q }; if (abs(p.x) < W.HALF - 20 && abs(p.z) < W.HALF - 20 && W.isFree(p.x, p.z, .2) && !W.buildingAt(p.x, p.z, 3) && W.heightAt(p.x, p.z) > W.WATER_Y + .5) return p; } return null; }
 export function enter() {
   S = R.S; d = S.d; if (!d.nodes) { d.nodes = []; for (const [x, z, r] of [[212, -172, 15], [126, -192, 14], [146, -100, 12], [222, -58, 11], [16, -84, 10]]) { const p = freeSpot(x, z); if (p) d.nodes.push({ ...p, r, hp: 100 }); } }
@@ -19,25 +32,27 @@ export function enter() {
   sync(); makeTrain(); if (d.ghost) ghostSpawn();
 }
 export function sync() { for (const [n, o] of objs) if (!d.nodes.includes(n)) { o.m.removeFromParent(); W.removeCollider(o.c); objs.delete(n); } for (const n of d.nodes) if (!objs.has(n)) { const m = new THREE.Group(), k = part('myc', mat('lit')); m.add(k); for (let i = 0; i < 4; i++) { const s = part('myc_s', mat('lit')), a = i * 1.7 + n.x, q = 3.2 + i * 1.5; s.position.set(sin(a) * q, W.heightAt(n.x + sin(a) * q, n.z + cos(a) * q) - W.heightAt(n.x, n.z), cos(a) * q); s.rotation.y = a * 3; s.scale.setScalar(.7 + (i % 3) * .3); m.add(s); } m.position.set(n.x, W.heightAt(n.x, n.z), n.z); m.rotation.y = n.x; X.scene.add(m); for (const t of W.nodes.values()) if (t.kind === 'tree' && !t.gone && dist(t, n) < 6) { W.hideNode(t); S.gone[t.id] = S.day; } objs.set(n, { m, c: W.addCollider({ x: n.x, z: n.z, r: 1.2 }) }); }
-  nearMyc(); d.sick = d.nodes.filter(n => X.zoneAt(n.x, n.z) === 'me' || [0, 1, 2, 3].some(i => X.zoneAt(n.x + sin(i * PI / 2) * n.r * .8, n.z + cos(i * PI / 2) * n.r * .8) === 'me')).length; }
+  nearMyc(); d.sick = d.nodes.filter(n => !n.tame && ( X.zoneAt(n.x, n.z) === 'me' || [0, 1, 2, 3].some(i => X.zoneAt(n.x + sin(i * PI / 2) * n.r * .8, n.z + cos(i * PI / 2) * n.r * .8) === 'me'))).length; }
 /** В шейдер земли уходят 24 ближайших узла */
 function nearMyc() { const L = d.nodes.length > 24 ? [...d.nodes].sort((a, b) => dist(a, X.hero) - dist(b, X.hero)).slice(0, 24) : d.nodes; W.mycN.value = L.length; L.forEach((n, i) => W.myc.value[i].set(n.x, n.z, n.r, 0)); }
-export const mycAt = (x, z) => { let k = 0; for (const n of d?.nodes || []) k = max(k, 1 - hypot(x - n.x, z - n.z) / n.r); return k > 0 ? k : 0; };
+export const mycAt = (x, z) => { let k = 0; for (const n of d?.nodes || []) if (!n.tame) k = max(k, 1 - hypot(x - n.x, z - n.z) / n.r); return k > 0 ? k : 0; };
 function grow() {
-  if (d.end === 'cure' || d.end === 'burn') return; const slow = d.res > 3 ? .5 : 1; for (const n of [...d.nodes]) { n.r = min(24, n.r + 1.1 * slow); n.hp = 100; if (d.res > 3 && (R.mine().some(s => hypot(s[2] - n.x, s[3] - n.z) < 40))) { d.nodes.splice(d.nodes.indexOf(n), 1); ui.msg('Узел у твоих границ отмер', 'good'); } }
-  if (d.nodes.length && d.nodes.length < 44 && random() < (.5 + min(.35, S.day * .02)) * slow) { const n = pick(d.nodes), a = random() * 6.28, q = 30 + random() * 14, p = freeSpot(n.x + sin(a) * q, n.z + cos(a) * q); if (p && !d.nodes.some(m => dist(m, p) < 22) && !(X.zoneAt(p.x, p.z) === 'me' && R.town().def > 25) && hypot(p.x + 172, p.z + 148) > 45) { d.nodes.push({ ...p, r: 7, hp: 100 }); ui.msg('Грибница пустила новый узел', 'bad'); } } sync();
+  if (d.end === 'cure' || d.end === 'burn') return; const slow = d.res > 3 ? .5 : 1; for (const n of wild()) { n.r = min(24, n.r + 1.1 * slow); n.hp = 100; if (d.res > 3 && (R.mine().some(s => hypot(s[2] - n.x, s[3] - n.z) < 40))) { d.nodes.splice(d.nodes.indexOf(n), 1); ui.msg('Узел у твоих границ отмер', 'good'); } }
+  if (wild().length && d.nodes.length < 44 && random() < (.5 + min(.35, S.day * .02)) * slow) { const n = pick(d.nodes), a = random() < .7 ? wind().a + random() * 2 - 1 : random() * 6.28, q = 30 + random() * 14, p = freeSpot(n.x + sin(a) * q, n.z + cos(a) * q); if (p && !d.nodes.some(m => dist(m, p) < 22) && !(X.zoneAt(p.x, p.z) === 'me' && R.town().def > 25) && hypot(p.x + 172, p.z + 148) > 45) { d.nodes.push({ ...p, r: 7, hp: 100 }); ui.msg('Грибница пустила новый узел', 'bad'); } } sync();
 }
 function nodeDead(n) { d.nodes.splice(d.nodes.indexOf(n), 1); d.burnt++; sync(); R.give([['sample', 1 + floor(random() * 2) + (n.r > 16 ? 1 : 0)]]); R.xp(45); ui.msg('Узел выжжен, земля оживает', 'good'); for (const f of Object.keys(S.rel)) if (f !== 'gar') S.rel[f] = min(100, S.rel[f] + 2); R.check(); }
 
 // ---------- огонь ----------
 export function throwFire(node) { const h = X.hero, t = node ? null : X.aim(9), a = h.a, q = t ? min(9, dist(h, t)) : 5.5, n = node ? [node] : d.nodes.map(n => [n, dist(n, h)]).filter(n => n[1] < 11).sort((a, b) => a[1] - b[1])[0]; let x = h.x + sin(a) * q, z = h.z + cos(a) * q; if (t) { x = t.x; z = t.z; } else if (n) { x = n[0].x; z = n[0].z; h.a = Math.atan2(x - h.x, z - h.z); } R.take('flask', 1); h.A.do('Swing', { speed: 1.2 }); X.snd('swing'); X.after(.55, () => ignite(x, z)); }
-export function ignite(x, z, r = 2.9, t = 6.5) { burn.push({ x, z, r, t, y: X.floorY(x, z) }); X.snd('crash', .5); X.hero.noise = max(X.hero.noise, 18); }
+export function ignite(x, z, r = 2.9, t = 6.5, gen = 0) { burn.push({ x, z, r, t, gen, jump: t * (.35 + random() * .3), y: X.floorY(x, z) }); X.snd('crash', .5); X.hero.noise = max(X.hero.noise, 18); }
 function fires(dt) {
-  for (const b of [...burn]) { b.t -= dt; if (b.t <= 0) { burn.splice(burn.indexOf(b), 1); continue; } for (let i = 0; i < 2; i++) { const a = random() * 6.28, q = Math.sqrt(random()) * b.r; X.puff(b.x + sin(a) * q, b.y + .15, b.z + cos(a) * q, { life: .6, size: .55, grow: -.3, vy: 2, spread: .5, a: .85 * min(1, b.t), col: [1, .4 + random() * .3, .08] }); } if (random() < .2) X.puff(b.x, b.y + 1.5, b.z, { life: 2.4, size: .7, grow: 1.8, vy: 1.4, a: .25, col: [.1, .1, .1] });
+  const w = wind(); for (const b of [...burn]) { b.t -= dt;
+    // ветер переносит огонь на пару метров, не дальше трёх раз
+    if (b.t < b.jump) { b.jump = -1; if (b.gen < 3 && random() < w.v * .8) { const x = b.x + sin(w.a) * b.r * 1.5, z = b.z + cos(w.a) * b.r * 1.5; if (W.heightAt(x, z) > W.WATER_Y + .3 && !W.buildingAt(x, z)) { ignite(x, z, b.r * .85, 5, b.gen + 1); if (!d.windy) { d.windy = 1; ui.msg('Ветер несёт огонь. Стрелка на карте показывает куда'); } } } } if (b.t <= 0) { burn.splice(burn.indexOf(b), 1); continue; } for (let i = 0; i < 2; i++) { const a = random() * 6.28, q = Math.sqrt(random()) * b.r; X.puff(b.x + sin(a) * q, b.y + .15, b.z + cos(a) * q, { life: .6, size: .55, grow: -.3, vy: 2, spread: .5, a: .85 * min(1, b.t), col: [1, .4 + random() * .3, .08] }); } if (random() < .2) X.puff(b.x, b.y + 1.5, b.z, { life: 2.4, size: .7, grow: 1.8, vy: 1.4, a: .25, col: [.1, .1, .1] });
     for (const e of [...X.foes]) if (dist(e, b) < b.r) { e.burnT = (e.burnT || 0) + dt; if (e.burnT > .5) { e.burnT = 0; X.hitFoe(e, 15, 0, 0, 'fire'); } } if (!X.hero.car && dist(X.hero, b) < b.r * .8) { b.h = (b.h || 0) + dt; if (b.h > .6) { b.h = 0; X.hurt(6); } }
     for (const n of [...d.nodes]) if (dist(n, b) < b.r + 1.2) { n.hp -= dt * (d.res > 1 ? 24 : 12) * 18 / (n.r + 6); if (!n.wave) { n.wave = 1; ui.msg('Грибница зовёт на помощь!', 'bad'); X.snd('groan'); for (let i = 0; i < 4 + min(4, floor(S.day / 4)); i++) { const a = random() * 6.28; const e = X.spawn(n.x + sin(a) * 14, n.z + cos(a) * 14, i % 3 ? 'zombie_m' : 'zombie_f'); e.seen = 12; } } if (n.hp <= 0) nodeDead(n); } }
 }
-export const lights = L => { for (const b of burn) L.push({ x: b.x, y: b.y + 1.4, z: b.z, power: 70, range: 13, always: 1, flick: 1, prio: 500 }); for (const n of d?.nodes || []) if (dist(n, X.hero) < 34) L.push({ x: n.x, y: W.heightAt(n.x, n.z) + 2.6, z: n.z, power: 15, range: 9, color: '#b4d873' }); };
+export const lights = L => { for (const b of burn) L.push({ x: b.x, y: b.y + 1.4, z: b.z, power: 70, range: 13, always: 1, flick: 1, prio: 500 }); for (const n of d?.nodes || []) if (dist(n, X.hero) < 34) L.push({ x: n.x, y: W.heightAt(n.x, n.z) + 2.6, z: n.z, power: n.tame ? 24 : 15, range: 9, color: n.tame ? '#ffb765' : '#b4d873' }); };
 
 // ---------- пеплопад и заражение ----------
 export const stage = () => { let i = 0; while (D.STAGES[i + 1] && d.inf >= D.STAGES[i + 1][0]) i++; return i; };
@@ -80,7 +95,7 @@ function war() {
   if (!own.length) { grab(a); return ui.msg(`${F[a].n} занимает: ${take.name}`); } const need = { can: 6, scrap: 6 }, G = R.town().jobs.guard;
   ui.dialog('Война соседей', `${F[a].n} нападает. ${F[v].n} просит помощи: под ударом ${take.name}.`, [['Послать припасы', () => { if (!R.pay(need)) { grab(a); S.rel[v] -= 3; return ui.msg('Нужно: ' + R.costText(need), 'bad'); } S.rel[v] = min(100, S.rel[v] + 12); S.rel[a] = max(-100, S.rel[a] - 6); random() < .6 ? ui.msg('Атака отбита с твоей помощью', 'good') : (grab(a), ui.msg('Здание потеряно, но помощь запомнят')); }], ...(G > 1 ? [['Послать охрану', () => { S.rel[v] = min(100, S.rel[v] + 20); S.rel[a] = max(-100, S.rel[a] - 14); if (random() < .3) { const f = S.folk.find(f => f.job === 'guard'); leave(f); ui.msg(`${f.n} не возвращается из боя`, 'bad'); } else ui.msg('Победа! О твоей охране говорят по всему краю', 'good'); R.xp(50); }]] : []), ['Не вмешиваться', () => { S.rel[v] = max(-100, S.rel[v] - 5); if (random() < .65) grab(a); }]]);
 }
-export function dawn() { grow(); adapt(); folkDawn(); war(); }
+export function dawn() { tollDawn(); grow(); adapt(); folkDawn(); war(); }
 
 // ---------- поезд ----------
 const T = { g: null, gaps: [], cars: [] }, RZ = W.RAIL_Z;
@@ -108,12 +123,12 @@ export function finish(k) {
   if (d.res < 5 || d.end) return; d.end = k; if (k !== 'sym') d.nodes = []; const rel = { cure: { zar: 25, vok: 25, gar: 20 }, sym: { zar: -40, vok: -40, gar: -40 }, burn: { zar: -35, vok: -5, gar: 60 } }[k]; for (const f in rel) S.rel[f] = clamp(S.rel[f] + rel[f], -100, 100); d.inf = k === 'sym' ? 60 : 0; if (k === 'burn') for (const n of W.nodes.values()) if (n.kind === 'tree' && !n.gone && random() < .33) { W.hideNode(n); S.gone[n.id] = 1e6; } sync(); R.H.sync(); R.check(); R.save(); ui.dialog(D.ENDS[k][0], { cure: 'Белый туман трое суток стоял над тайгой. Потом запели птицы. Мертвецы ложатся в траву один за другим, а люди впервые открывают окна. Край твой, и ему нужен город.', sym: 'Нити под кожей затихли. Ты слышишь лес целиком, каждую тропу, каждого, кто по ней идёт. Они больше не враги. Осталось объяснить это живым.', burn: 'Зарево видели за сто километров. К утру от грибницы осталась чёрная земля. Лес вырастет снова, а вот простят ли тебя, неизвестно.' }[k], [['Дальше']], k);
 }
 export const density = b => b * (d.end === 'cure' ? .35 : d.end === 'burn' ? .5 : 1) * (d.now ? 1.35 : 1), mark = () => [...d.tips.map(t => ({ ...t, c: '#e3a54d' })), ...(d.ghost ? [{ ...d.ghost, c: '#fff' }] : [])];
-export const questPos = id => id === 'myc' ? d.nodes.map(n => [n.x, n.z, dist(n, X.hero)]).sort((a, b) => a[2] - b[2])[0] : null;
+export const questPos = id => id === 'myc' ? wild().map(n => [n.x, n.z, dist(n, X.hero)]).sort((a, b) => a[2] - b[2])[0] : null;
 
 // ---------- действия рядом ----------
 export function near(cand, f) {
   const h = X.hero; if (atTrain()) cand(1.1, { t: 'Поезд', do: () => ui.open('train') }); W.RAIL_GAPS.forEach((g, i) => { if (!d.rail[i] && abs(h.z - RZ) < 4.5 && h.x > g[0] - 7 && h.x < g[1] + 7) cand(.6, { t: 'Чинить путь', x: h.x, z: RZ, do: () => { if (!R.pay(D.RAILFIX)) return ui.msg('Нужно: ' + R.costText(D.RAILFIX), 'bad'); X.busy(1.4, 'Build', h.x, RZ); X.after(1.2, () => { d.rail[i] = 1; X.snd('chop'); makeTrain(); ui.msg('Участок пути восстановлен', 'good'); R.xp(40); }); } }); });
-  for (const n of d.nodes) if (dist(n, h) < 8) cand(1.2, { t: R.count('flask') ? 'Поджечь узел' : 'Нужна огнесмесь', x: n.x, z: n.z, do: () => R.count('flask') ? throwFire(n) : ui.msg('Огнесмесь: топливо и ткань, вкладка «Крафт»', 'bad') });
+  for (const n of d.nodes) if (dist(n, h) < 8) if (n.tame || d.res > 0 && X.zoneAt(n.x, n.z) === 'me') cand(1.2, { t: n.tame ? 'Приручённый узел' : 'Узел грибницы', x: n.x, z: n.z, do: () => pact(n) }); else cand(1.2, { t: R.count('flask') ? 'Поджечь узел' : 'Нужна огнесмесь', x: n.x, z: n.z, do: () => R.count('flask') ? throwFire(n) : ui.msg('Огнесмесь: топливо и ткань, вкладка «Крафт»', 'bad') });
   for (const t of d.tips) if (t.on && dist(t, h) < (t.b ? 6 : 2.6)) { const clear = !X.foes.some(e => dist(e, h) < 12); if (t.k === 'cache') cand(.2, { t: 'Вскрыть тайник', x: t.x, z: t.z, do: () => { X.busy(1, 'Gather', t.x, t.z); tipEnd(t); X.after(.9, () => { R.give([...R.roll(D.LOOT.arms, 1.5), ...R.roll(D.LOOT.crate, 1.2), ['tokens', 12]]); R.xp(30); }); } }); if (/captive|brother/.test(t.k) && W.buildingAt(h.x, h.z)?.id === t.b) cand(.2, { t: clear ? 'Освободить' : 'Сначала добей всех', do: () => { if (!clear) return; tipEnd(t); const p = R.newcomers(1); if (t.k === 'brother') { p[0].sec = null; S.morale = min(100, S.morale + 10); } R.xp(50); ui.dialog(p[0].n, t.k === 'brother' ? `Ты от ${t.n}? Значит, живы… Я иду с тобой.` : 'Я уже и не ждал никого. Возьмёшь к себе?', [['Пойдём', () => R.join(p)], ['Дальше сам']]); } }); }
 }
 export function tick(dt) { air(dt); fires(dt); sense(dt); tips(); }
