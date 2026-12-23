@@ -24,9 +24,9 @@ export async function loadTextures() {
 
 // ---------- набор моделей ----------
 export const KIT = {};
-export const loadKit = () => loadPack('kit').then(() => loadPack('kit2')).then(() => loadPack('kit3')).then(() => loadPack('kit4')).then(() => loadPack('kit5'));
-async function loadPack(dir) {
-  const [meta, buf] = await Promise.all([fetch(dir + '/kit.json').then(r => r.json()), fetch(dir + '/kit.bin.gz').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
+/** Наборы качаются разом, а раскладываются по порядку: одноимённые детали поздних заменяют ранние */
+export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5'].map(d => Promise.all([fetch(d + '/kit.json').then(r => r.json()), fetch(d + '/kit.bin.gz').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]))) unpack(await p); };
+function unpack([meta, buf]) {
   for (const [name, m] of Object.entries(meta.parts)) {
     const g = new THREE.BufferGeometry(), S = 20, v = new DataView(buf, m.vo, m.v * S), P = new Float32Array(m.v * 3), uv = new Float32Array(m.v * 2);
     for (let i = 0; i < m.v; i++) {
