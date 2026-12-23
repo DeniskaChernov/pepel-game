@@ -173,3 +173,7 @@ body:has(#zone.go) :is(#chip,#boss){visibility:hidden}
 #start{z-index:5}
 @media (max-height:310px){.dlg.art .pic{height:62px}.dlg.art{padding-bottom:12px}}
 .ph{display:grid;place-items:center;font-style:normal;color:var(--dim);font-size:22px}.row.wr{flex-wrap:wrap}.row.wr>div:first-child{flex:1 1 100%}.row.wr .step{width:100%}.row.wr .step .btn{flex:1}
+
+/* Кнопки разговора всегда под рукой: текст длиннее экрана уходит под них */
+.dlg>div:last-child{position:sticky;bottom:-18px;margin:4px 0 -18px;padding:12px 0 18px;background:linear-gradient(#171c1f00,#171c1f 12px)}
+@media (max-height:310px){.dlg>div:last-child{padding-bottom:12px;bottom:-12px;margin-bottom:-12px}.dlg{padding-bottom:12px}}
