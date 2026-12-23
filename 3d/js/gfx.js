@@ -24,7 +24,7 @@ export async function loadTextures() {
 
 // ---------- набор моделей ----------
 export const KIT = {};
-export const loadKit = () => loadPack('kit').then(() => loadPack('kit2')).then(() => loadPack('kit3')).then(() => loadPack('kit4'));
+export const loadKit = () => loadPack('kit').then(() => loadPack('kit2')).then(() => loadPack('kit3')).then(() => loadPack('kit4')).then(() => loadPack('kit5'));
 async function loadPack(dir) {
   const [meta, buf] = await Promise.all([fetch(dir + '/kit.json').then(r => r.json()), fetch(dir + '/kit.bin.gz').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
   for (const [name, m] of Object.entries(meta.parts)) {

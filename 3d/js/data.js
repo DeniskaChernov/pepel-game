@@ -197,6 +197,8 @@ Object.assign(BUILD, {
 });
 Object.assign(GROUPS, { 'Производство': ['field', 'mill', 'sawmill', 'kiln', 'smelter', 'weaver', 'still', 'market'], 'Красота': ['flowers', 'bench', 'lamp', 'statue', 'fountain', 'arch'] }); GROUPS['Оборона'].push('mine', 'flame');
 UPG[1] = { wood: 20, brick: 10, metal: 4, parts: 4 };
+Object.assign(ITEMS, { meat: { n: 'Дичь', w: .5, p: 4, t: 'Сырую не едят: пожарь или засоли у костра' }, hide: { n: 'Шкура', w: .4, p: 6, t: 'Идёт на ткань и тёплую одежду' }, roast: { n: 'Жаркое', w: .4, p: 10, eat: { hp: 38, hun: 52 } }, fur: { n: 'Волчья шуба', w: 2.4, p: 95, gear: 'body', arm: .16, cozy: 1, t: 'Урон меньше на 16%, голод приходит медленнее' } });
+RECIPES.push({ id: 'roast', cost: { meat: 1, wood: 1 }, at: 'fire' }, { id: 'can', n: 2, cost: { meat: 2, wood: 1 }, at: 'fire' }, { id: 'cloth', n: 2, cost: { hide: 1 }, at: 'bench' }, { id: 'fur', cost: { hide: 7, cloth: 2 }, at: 'bench', lvl: 2 });
 /** Свой эфир: название, что даёт, что слышно утром */
 export const AIR = [['Тишина', 'Никто в крае не знает, где вы', []],
   ['Музыка', 'Настроение +6', ['Старый вальс, и на рынке кто-то танцует', 'Песня про дорогу. Подпевает вся столовая', 'Гитара из общежития, прямо в эфир']],
