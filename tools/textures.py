@@ -30,7 +30,7 @@ rows, cols = 16, 8; ry = Y * rows; rw = ry.astype(int); rx = X * cols + (rw % 2)
 e = np.minimum(np.minimum(wx, 1 - wx) * 2, np.minimum(wy, 1 - wy)) + wob; b = ss(.05, .13, e); t = R.random((rows, cols))[rw, cl]
 c = mx(flat('a9a196') * (.75 + .4 * g)[..., None], hx('8f5a45') * (.7 + .55 * t[..., None]) * (.8 + .4 * g[..., None]), b); c = mx(c, '4a4038', ss(.55, .8, f) * .45); add('brick', c, b * .7 + g * .25, 1.6)
 # штукатурка с облезшими местами
-p = ss(.60, .625, fb(5, 6, 11)); c = flat('d9d4c8') * (.84 + .26 * fb(8, 5, 12))[..., None]; c = mx(c, c * .6, cracks(5, 13, .015)); brk = L[1][1]; c = mx(c, brk * 1.0, p); c = mx(c, c * .62, ss(.55, .85, fb(3, 5, 14, fy=9)) * .6); add('plaster', c, (1 - p) * .8 + g * .12 - cracks(5, 13, .015) * .4, 1.5)
+p = ss(.69, .705, fb(5, 6, 11)); c = flat('d9d4c8') * (.9 + .16 * fb(8, 5, 12))[..., None]; c = mx(c, c * .6, cracks(5, 13, .015)); brk = L[1][1]; c = mx(c, brk * 1.0, p); c = mx(c, c * .72, ss(.6, .9, fb(3, 5, 14, fy=9)) * .5); add('plaster', c, (1 - p) * .8 + g * .12 - cracks(5, 13, .015) * .4, 1.5)
 # доски пола
 n = 8; rx = X * n; k = rx.astype(int); w = rx % 1; off = R.random(n)[k]; seam = ss(.0, .035, np.minimum(w, 1 - w)); yy = (Y + off) * 2; endj = ss(0, .012, np.minimum(yy % 1, 1 - yy % 1)); gr = fb(64, 4, 21, fy=4, y=(Y + off) % 1); t = R.random((n, 3))[k, yy.astype(int) % 3]
 c = flat('8d6c4b') * (.62 + .45 * t + .5 * (gr - .5))[..., None]; c = mx(c, '3a2a1c', 1 - seam * endj); c = mx(c, '4b3d30', ss(.5, .8, f) * .5); add('planks', c, seam * endj * .8 + gr * .3, 1.4)

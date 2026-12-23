@@ -23,7 +23,8 @@ export function addPlaced(p) {
 export function hitPlaced(o, d) { if (!placed.includes(o) || PAVED[o.p.id]) return; o.p.hp -= d; X.chips(o.x, o.y + .8, o.z, [.45, .32, .2]); X.snd('chop', .5); if (o.p.hp <= 0) { removePlaced(o); ui.msg(`Разрушено: ${D.BUILD[o.p.id].n}`, 'bad'); } }
 export function removePlaced(o) { placed.splice(placed.indexOf(o), 1); S.put.splice(S.put.indexOf(o.p), 1); o.mesh.removeFromParent(); o.cs.forEach(W.removeCollider); if (PAVED[o.p.id]) W.pave(S.put.filter(p => PAVED[p.id]), 1); X.sync(); }
 /** Расчистка под стройку: деревья и камни на месте идут в дело */
-function clearNodes(x, z, r, ok) { for (const q of W.nodes.values()) if (!q.gone && abs(q.x - x) < r && abs(q.z - z) < r && (ok ? ok(q) : hypot(q.x - x, q.z - z) < r)) { if (q.kind === 'tree') { R.add('wood', 2); felled++; } else if (q.kind === 'rock') R.add('stone', 2); W.hideNode(q); S.gone[q.id] = 1e6; } } let felled = 0;
+let crew = 0; const got = (k, n) => crew ? S.stock[k] = (S.stock[k] || 0) + n : R.add(k, n);   // бригада сносит материал на склад, герой кладёт в сумку
+function clearNodes(x, z, r, ok) { for (const q of W.nodes.values()) if (!q.gone && abs(q.x - x) < r && abs(q.z - z) < r && (ok ? ok(q) : hypot(q.x - x, q.z - z) < r)) { if (q.kind === 'tree') { got('wood', 2); felled++; } else if (q.kind === 'rock') got('stone', 2); W.hideNode(q); S.gone[q.id] = 1e6; } } let felled = 0;
 export function addHouse(n, cut) {
   const b = new W.Building(n), k = b.m; let y = 0; for (const [a, c] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = b.toWorld(a * k.w / 2, c * k.d / 2, {}); y += W.heightAt(q.x, q.z) / 5; } b.y = y + .02; W.addPad(b); b.obj.position.y = b.y; b.obj.updateMatrixWorld(true); W.buildings.push(b); myDyn.push(b); X.scene.add(b.obj);
   if (cut) clearNodes(b.x, b.z, b.R + 1, q => W.buildingAt(q.x, q.z, 1.2) === b);
@@ -69,6 +70,22 @@ export function ok() {
   for (const q of L) { if (D.HOUSES[id]) { const n = [K ? K.n[0] : 'my' + Date.now().toString(36), id, f(q.x), f(q.z), round(q.a * 180 / PI / 15) * 15, 'me', ...(K ? K.n.slice(6) : [])]; S.built.push(n); if (!K) S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i) }; addHouse(n, 1); } else { const p = { hp: D.BUILD[id].hp, ...K?.p, id, x: f(q.x), z: f(q.z), a: f(q.a) }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, isLine(id) ? 2.1 : half(id) + .7); if (id === 'flowers' || /well|field|farm/.test(id)) p.w = 0; } for (let i = 0; i < (D.HOUSES[id] ? 26 : 5); i++) X.puff(q.x + (Math.random() - .5) * half(id) * 1.4, W.heightAt(q.x, q.z) + .3, q.z + (Math.random() - .5) * half(id) * 1.4, { life: 1, size: .4, grow: 1.1, vy: .9, spread: 1.4, a: .3, col: [.6, .54, .46] }); }
   if (PAVED[id]) W.pave(L.map(q => ({ ...q, id }))); X.grass(); if (!K) R.xp(6 + 4 * L.length); ui.msg(K ? 'Перенесено' : (L.length > 1 ? `Построено: ${L.length}` : 'Построено') + (felled ? `, срублено деревьев: ${felled}` : ''), 'good'); felled = 0; X.sync(); R.check(); if (K || !R.has(R.buildCost(id)) || !(isLine(id) || D.BUILD[id]?.cheer || /barricade|spikes|sandbags|mine/.test(id))) return stop();
   if (isLine(id)) { const q = L[L.length - 1], e = { x: q.x + cos(q.a) * 1.5, z: q.z - sin(q.a) * 1.5 }; Object.assign(ghost, { from: e, x: e.x + cos(q.a) * 3, z: e.z - sin(q.a) * 3, held: 1 }); } update(1);
+}
+/** Дорожка от крыльца нового дома к улице перед ратушей: сперва переулок, потом сама улица */
+function lane(c, a, q, d) {
+  const x = q.x + sin(q.a) * d - c.x, z = q.z + cos(q.a) * d - c.z, u = x * cos(a) - z * sin(a), v = x * sin(a) + z * cos(a), V = 10.5, L = [], line = (n, f) => { for (let i = 0; i <= n; i++) L.push(f(n ? i / n : 0)); }, S0 = 2.4;
+  line(round(abs(v - V) / S0), t => [u, v + (V - v) * t, PI / 2]); line(round(abs(u) / S0), t => [u * (1 - t), V, 0]); ghost.id = 'path'; const R0 = [];
+  for (const [i, j, r] of L) { const p = { hp: D.BUILD.path.hp, id: 'path', x: +(c.x + i * cos(a) + j * sin(a)).toFixed(2), z: +(c.z - i * sin(a) + j * cos(a)).toFixed(2), a: a + r }; if (X.zoneAt(p.x, p.z) !== 'me' || why(p) || placed.some(o => !PAVED[o.p.id] && dist(o, p) < o.half + 1)) continue; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, 1.4); R0.push(p); }
+  ghost.id = null; if (R0.length) W.pave(R0);
+}
+/** Премьер строит сам, на своей земле, вокруг ратуши: дома лицом к площади, огороды и цеха дальше, вышки по краю. Проход к крыльцу свободен */
+const RING = { well: 12, tent: 17, flowers: 9, lantern: 11, bench: 9, storage: 20, farm: 24, field: 30, tower: 36, market: 16 };
+export function auto(id) {
+  if (mode()) return 0; S = R.S; const hs = C.hall(), c = hs && W.buildings.find(b => b.id === hs[0]) || placed.find(o => o.p.id === 'flag'); if (!c) return 0; const H = D.HOUSES[id], a = c.a || 0, h = half(id), st = min(h * 2 + 1.2, H ? 9 : 99), r0 = RING[id] || 27, L = [], N = Math.ceil(66 / st); ghost.id = id;
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) if (hs && j > 0 && j * st < 26 && abs(i * st) < h + 3) continue; else L.push([i * st, j * st]); const far = p => abs(hypot(...p) - r0); L.sort((p, q) => far(p) - far(q));
+  const spot = L.map(([u, v]) => ({ x: +(c.x + u * cos(a) + v * sin(a)).toFixed(2), z: +(c.z - u * sin(a) + v * cos(a)).toFixed(2), a: H ? a + round(atan2(-u, -v) / (PI / 2)) * PI / 2 : a })).find(q => X.zoneAt(q.x, q.z) === 'me' && !why(q) && W.ground(q.x, q.z).road < .2 && !W.buildings.some(b => dist(b, q) < b.R + h + (H ? -1 : 1.5))); ghost.id = null; if (!spot) return 0; crew = 1;
+  if (H) { const n = ['my' + Date.now().toString(36) + S.built.length, id, spot.x, spot.z, round(spot.a * 180 / PI / 15) * 15, 'me']; S.built.push(n); S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i) }; addHouse(n, 1); if (hs) lane(c, a, spot, KIT[id].d / 2 + 1.2); } else { const p = { hp: D.BUILD[id].hp, id, ...spot }; if (/well|farm|field/.test(id)) p.w = 0; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, h + .7); }
+  crew = felled = 0; X.grass(); X.sync(); R.check(); return 1;
 }
 export const rotate = d => { ghost.a += (isLine(ghost.id) ? PI / 4 : PI / 12) * d; if (isLine(ghost.id) && ghost.from) { const L = max(3, dist(ghost, ghost.from)), a = round(-atan2(ghost.z - ghost.from.z, ghost.x - ghost.from.x) / (PI / 4)) * PI / 4 + PI / 4 * d; ghost.x = ghost.from.x + cos(a) * L; ghost.z = ghost.from.z - sin(a) * L; } update(1); };
 export function grid() { ghost.grid = ghost.grid ? 0 : 1; localStorage.setItem('pepel3d-grid', ghost.grid); bar(); update(1); }
