@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>Пепел 3D</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#14110f;color:#efe4d0;font:14px/1.4 "Trebuchet MS",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+#fps{position:absolute;left:max(8px,env(safe-area-inset-left));top:6px;background:#000a;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:700}
+#joy{position:absolute;left:0;bottom:0;width:45%;height:70%;pointer-events:auto}
+#look{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
+#knob{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#efe4d055;border:3px solid #efe4d0aa;display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#14110f;z-index:5;text-align:center}
+#load h1{margin:0;font-size:48px;color:#e2553b;letter-spacing:2px}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="hud"><div id="joy"><i id="knob"></i></div><div id="look"></div><div id="fps"></div></div>
+<div id="load"><div><h1>Пепел 3D</h1><p id="loadMsg">Загрузка…</p></div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
