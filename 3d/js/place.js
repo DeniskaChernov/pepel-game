@@ -1,0 +1,93 @@
+// Стройка: призрак под пальцем, линии стен и дорог, стыковка, сетка, правка поставленного (снос, перенос, цвет), дома на ровной площадке.
+import * as THREE from 'three';
+import { KIT, part, mat, worldMat } from './gfx.js';
+import * as W from './world.js';
+import * as D from './data.js';
+import * as R from './game.js';
+import * as C from './city.js';
+import * as ui from './ui.js';
+
+const { sin, cos, PI, max, min, abs, hypot, round, atan2 } = Math, $ = i => document.getElementById(i), dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
+export const placed = [], myDyn = [], ghost = { id: null, a: 0, x: 0, z: 0, held: 0, list: [], grid: +(localStorage.getItem('pepel3d-grid') ?? 1) }, PAVED = { road: 1, path: 1, plaza: 1 }, COLORS = ['#ffffff', '#f2d2a8', '#bcd8b4', '#a9c8e2', '#eab0a0', '#cfc0ea', '#8f9aa2'];
+let X, S = null, edit = null, okM, badM; export function init(ctx) { X = ctx; }
+export const isLine = id => !!(D.BUILD[id]?.line || PAVED[id]), LEN = 3;
+const half = id => { const k = KIT[id]; return !k ? 1 : k.w ? hypot(k.w, k.d) / 2 : k.box ? hypot(k.box[0], k.box[1]) / 2 * .85 : k.arch ? 3.8 : k.r || .5; };
+
+// ---------- что уже стоит ----------
+const tinted = {}; const matOf = p => { const lit = /generator|tower|stall|lamp|lantern|kiln|smelter|still|market|flame|statue|fountain|booth/.test(p.id); return p.tint ? tinted[p.tint + lit] ||= worldMat({ tint: p.tint, lit: lit ? 1 : 0 }) : mat(lit ? 'lit' : 'prop'); };
+export function addPlaced(p) {
+  const k = KIT[p.id] || {}, y = W.heightAt(p.x, p.z), o = { p, x: p.x, z: p.z, y, half: k.box ? max(k.box[0], k.box[1]) / 2 : k.r || .3, cs: [] }; if (PAVED[p.id]) { o.half = .2; o.mesh = new THREE.Group(); placed.push(o); return o; }
+  const m = o.mesh = new THREE.Group(); m.add(part(p.id, matOf(p))); m.position.set(p.x, y, p.z); m.rotation.y = p.a; if (k.spin) { o.spin = part(k.spin[0], matOf(p)); o.spin.position.set(...k.spin.slice(1)); m.add(o.spin); } if (p.id === 'turret') { o.top = part('turret_top', mat('prop')); o.top.position.y = .95; m.add(o.top); } X.scene.add(m);
+  const at = (dx, q) => W.addCollider({ x: p.x + dx * cos(p.a), z: p.z - dx * sin(p.a), ...q }); if (k.gate) o.cs = [at(0, { w: 3, d: .3, a: p.a, gate: 1 })]; else if (k.arch) o.cs = [at(-3.5, { r: .55 }), at(3.5, { r: .55 })]; else if (!k.flat) o.cs = [at(0, k.box ? { w: k.box[0], d: k.box[1], a: p.a } : { r: k.r || .4 })]; placed.push(o); return o;
+}
+export function hitPlaced(o, d) { if (!placed.includes(o) || PAVED[o.p.id]) return; o.p.hp -= d; X.chips(o.x, o.y + .8, o.z, [.45, .32, .2]); X.snd('chop', .5); if (o.p.hp <= 0) { removePlaced(o); ui.msg(`Разрушено: ${D.BUILD[o.p.id].n}`, 'bad'); } }
+export function removePlaced(o) { placed.splice(placed.indexOf(o), 1); S.put.splice(S.put.indexOf(o.p), 1); o.mesh.removeFromParent(); o.cs.forEach(W.removeCollider); if (PAVED[o.p.id]) W.pave(S.put.filter(p => PAVED[p.id]), 1); X.sync(); }
+/** Расчистка под стройку: деревья и камни на месте идут в дело */
+function clearNodes(x, z, r, ok) { for (const q of W.nodes.values()) if (!q.gone && abs(q.x - x) < r && abs(q.z - z) < r && (ok ? ok(q) : hypot(q.x - x, q.z - z) < r)) { if (q.kind === 'tree') { R.add('wood', 2); felled++; } else if (q.kind === 'rock') R.add('stone', 2); W.hideNode(q); S.gone[q.id] = 1e6; } } let felled = 0;
+export function addHouse(n, cut) {
+  const b = new W.Building(n), k = b.m; let y = 0; for (const [a, c] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = b.toWorld(a * k.w / 2, c * k.d / 2, {}); y += W.heightAt(q.x, q.z) / 5; } b.y = y + .02; W.addPad(b); b.obj.position.y = b.y; b.obj.updateMatrixWorld(true); W.buildings.push(b); myDyn.push(b); X.scene.add(b.obj);
+  if (cut) clearNodes(b.x, b.z, b.R + 1, q => W.buildingAt(q.x, q.z, 1.2) === b);
+}
+export function enter() { S = R.S; for (const n of S.built) addHouse(n); for (const p of S.put) addPlaced(p); W.pave(S.put.filter(p => PAVED[p.id])); }
+
+// ---------- призрак ----------
+/** Фасад к ближайшей дороге, если она рядом */
+function faceRoad(x, z) { let b = null, q = 26; for (const r of W.roads) for (const p of r.p) { const d = hypot(p[0] - x, p[1] - z); if (d < q) { q = d; b = p; } } return b ? round(atan2(b[0] - x, b[1] - z) / (PI / 12)) * PI / 12 : null; }
+export function place(id) {
+  stop(); S = R.S; okM ||= worldMat({ see: false, tint: '#7fe0b0' }); badM ||= worldMat({ see: false, tint: '#e0503c' }); okM.userData.u.uGhost.value = badM.userData.u.uGhost.value = 1; const h = X.hero, r0 = half(id) + 1.8; Object.assign(ghost, { id, held: 0, from: null, a: round((h.a + PI) / (PI / 12)) * PI / 12, x: h.x + sin(h.a) * r0, z: h.z + cos(h.a) * r0 });
+  if (isLine(id)) ghost.a = round((h.a + PI) / (PI / 4)) * PI / 4; if (D.HOUSES[id]) ghost.a = faceRoad(ghost.x, ghost.z) ?? ghost.a; bar(); update(1);
+}
+export function startEdit() { stop(); S = R.S; edit = { o: null }; ui.close(); bar(); }
+export const mode = () => ghost.id ? 'place' : edit ? 'edit' : null;
+export function stop() { for (const g of ghost.list) g.m.removeFromParent(); ghost.list = []; ghost.id = null; if (edit?.o) glow(edit.o, 0); edit = null; $('place').hidden = true; }
+const glow = (o, on) => { const m = o.obj ? o.mat : null; if (m) m.userData.u.uTint.value.set(on ? '#9ff0e6' : o.tint || '#ffffff'); else o.mesh?.children.forEach(c => c.scale.setScalar(on ? 1.05 : 1)); };
+function snap(q, id) {
+  if (isLine(id) && !PAVED[id]) { let b = null, d = 1.3; for (const o of placed) if (isLine(o.p.id) && !PAVED[o.p.id]) for (const s of [1, -1]) { const e = { x: o.x + cos(o.p.a) * 1.5 * s, z: o.z - sin(o.p.a) * 1.5 * s }, k = dist(e, q); if (k < d) { d = k; b = e; } } if (b) return { ...b, end: 1 }; }
+  if (PAVED[id]) { let b = null, d = 2; for (const o of placed) if (PAVED[o.p.id]) for (const s of [1, -1]) { const e = { x: o.x + cos(o.p.a) * 1.5 * s, z: o.z - sin(o.p.a) * 1.5 * s }, k = dist(e, q); if (k < d) { d = k; b = e; } } if (b) return { ...b, end: 1 }; } return ghost.grid ? { x: round(q.x), z: round(q.z) } : q;
+}
+/** Куски линии от from до q: длина куска 3 м, направление кратно 15° */
+function pieces() {
+  const id = ghost.id; if (!isLine(id) || !ghost.from) { const q = !ghost.held && isLine(id) ? ghost : snap(ghost, D.HOUSES[id] ? 'house' : 'one'); return [{ x: q.x, z: q.z, a: ghost.a }]; }
+  const A = ghost.from, B = snap(ghost, id), dx = B.x - A.x, dz = B.z - A.z, L = hypot(dx, dz), n = max(1, min(24, round(L / LEN))); let dir = L < .6 ? -ghost.a : atan2(dz, dx); if (ghost.grid && !B.end) dir = round(dir / (PI / 12)) * PI / 12; const st = B.end ? max(2.4, min(3.4, L / n)) : LEN; return Array.from({ length: n }, (_, i) => ({ x: A.x + cos(dir) * st * (i + .5), z: A.z + sin(dir) * st * (i + .5), a: -dir }));
+}
+function why(q) {
+  const id = ghost.id, H = D.HOUSES[id], B = D.BUILD[id], tq = (H || B).tech, k = KIT[id], own = X.zoneAt(q.x, q.z); if (tq && !C.tech(tq)) return 'Нужна технология: ' + D.TECH[tq].n; if (own && own !== 'me') return 'Чужая земля'; if ((H || B.zone) && own !== 'me') return 'Нужна своя земля: поставь флаг'; if (W.inLake(q.x, q.z)) return 'Здесь вода'; if (max(abs(q.x), abs(q.z)) > W.HALF - 14) return 'Край карты'; const rad = half(id);
+  if (W.buildings.some(b => dist(b, q) < (H ? b.R + rad - 2.4 : 0)) || W.buildingAt(q.x, q.z, PAVED[id] ? 0 : .5)) return 'Мешает здание'; if (H ? rad > 0 && placed.some(p => !PAVED[p.p.id] && dist(p, q) < rad + p.half * .7) : PAVED[id] ? placed.some(p => PAVED[p.p.id] && dist(p, q) < 1.2) : placed.some(p => !PAVED[p.p.id] && dist(p, q) < (isLine(id) && isLine(p.p.id) ? 1.4 : isLine(id) || isLine(p.p.id) ? max(half(p.p.id), rad) * .8 + .2 : rad + half(p.p.id)))) return 'Мешает постройка';
+  if (H) { let lo = 99, hi = -99, road = 0; for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const px = q.x + (a * k.w * cos(q.a) + b * k.d * sin(q.a)) / 2, pz = q.z + (-a * k.w * sin(q.a) + b * k.d * cos(q.a)) / 2, h = W.heightAt(px, pz); road = max(road, W.ground(px, pz).road); lo = min(lo, h); hi = max(hi, h); } if (road > .3) return 'На дороге нельзя'; if (W.inLake(q.x + k.w / 2, q.z + k.d / 2) || W.inLake(q.x - k.w / 2, q.z - k.d / 2)) return 'Здесь вода'; if (hi - lo > 3.4) return 'Слишком крутой склон'; } else if (!PAVED[id] && !isLine(id) && !B.line && half(id) > 1 && W.ground(q.x, q.z).road > .6 && id !== 'arch' && id !== 'barricade') return 'На дороге нельзя'; return '';
+}
+export function update(force) {
+  if (!ghost.id) return; const h = X.hero; if (!ghost.held && !ghost.from) { const r0 = half(ghost.id) + 1.8; ghost.x = h.x + sin(h.a) * r0; ghost.z = h.z + cos(h.a) * r0; }
+  const L = pieces(), id = ghost.id; while (ghost.list.length > L.length) ghost.list.pop().m.removeFromParent(); while (ghost.list.length < L.length) { const m = new THREE.Group(); const n = PAVED[id] ? 'road' : id; m.add(part(n, okM, { cast: false })); for (const s of ['_roof']) if (KIT[n + s]) m.add(part(n + s, okM, { cast: false })); if (KIT[n].spin) { const v = part(KIT[n].spin[0], okM, { cast: false }); v.position.set(...KIT[n].spin.slice(1)); m.add(v); } X.scene.add(m); ghost.list.push({ m }); }
+  const key = L.map(q => q.x.toFixed(2) + q.z.toFixed(2) + q.a.toFixed(2)).join(); ghost.t = (ghost.t || 0) - 1; if (key === ghost.key && !force && ghost.t > 0) return; ghost.key = key; ghost.t = 15; let left = 24; const cost = R.buildCost(id); while (left && !R.has(times(cost, left))) left--;
+  let good = 0, err = ''; L.forEach((q, i) => { const g = ghost.list[i], e = why(q) || (good >= left ? 'Не хватает материалов' : ''); g.q = q; g.ok = !e; if (e) err = e; else good++; g.m.position.set(q.x, W.heightAt(q.x, q.z) + (PAVED[id] ? .02 : 0), q.z); g.m.rotation.y = q.a; g.m.scale.set(1, 1, id === 'path' ? .5 : 1); g.m.traverse(c => { if (c.isMesh) c.material = e ? badM : okM; }); });
+  ghost.good = good; ghost.err = err; const i = $('p-info'), n = max(1, good), t = `<b>${ui.name(id)}${L.length > 1 ? ` ×${good}` : ''}</b> ${err && !good ? `<s>${err}</s>` : ui.cost(times(cost, n))}`; if (i.innerHTML !== t) i.innerHTML = t; $('p-ok').disabled = !good;
+}
+const times = (c, n) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v * n]));
+export function ok() {
+  if (!ghost.id) return; update(1); const id = ghost.id, L = ghost.list.filter(g => g.ok).map(g => g.q); if (!L.length) return ui.msg(ghost.err || 'Здесь нельзя', 'bad'); if (!R.pay(times(R.buildCost(id), L.length))) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop'); const f = v => +v.toFixed(2);
+  for (const q of L) { if (D.HOUSES[id]) { const n = ['my' + Date.now().toString(36), id, f(q.x), f(q.z), round(q.a * 180 / PI / 15) * 15, 'me']; S.built.push(n); S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i) }; addHouse(n, 1); } else { const p = { id, x: f(q.x), z: f(q.z), a: f(q.a), hp: D.BUILD[id].hp }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, isLine(id) ? 2.1 : half(id) + .7); if (id === 'flowers' || /well|field|farm/.test(id)) p.w = 0; } for (let i = 0; i < (D.HOUSES[id] ? 26 : 5); i++) X.puff(q.x + (Math.random() - .5) * half(id) * 1.4, W.heightAt(q.x, q.z) + .3, q.z + (Math.random() - .5) * half(id) * 1.4, { life: 1, size: .4, grow: 1.1, vy: .9, spread: 1.4, a: .3, col: [.6, .54, .46] }); }
+  if (PAVED[id]) W.pave(L.map(q => ({ ...q, id }))); X.grass(); R.xp(6 + 4 * L.length); ui.msg((L.length > 1 ? `Построено: ${L.length}` : 'Построено') + (felled ? `, срублено деревьев: ${felled}` : ''), 'good'); felled = 0; X.sync(); R.check(); if (!R.has(R.buildCost(id)) || !(isLine(id) || D.BUILD[id]?.cheer || /barricade|spikes|sandbags|mine/.test(id))) return stop();
+  if (isLine(id)) { const q = L[L.length - 1], e = { x: q.x + cos(q.a) * 1.5, z: q.z - sin(q.a) * 1.5 }; Object.assign(ghost, { from: e, x: e.x + cos(q.a) * 3, z: e.z - sin(q.a) * 3, held: 1 }); } update(1);
+}
+export const rotate = d => { ghost.a += (isLine(ghost.id) ? PI / 4 : PI / 12) * d; if (isLine(ghost.id) && ghost.from) { const L = max(3, dist(ghost, ghost.from)), a = round(-atan2(ghost.z - ghost.from.z, ghost.x - ghost.from.x) / (PI / 4)) * PI / 4 + PI / 4 * d; ghost.x = ghost.from.x + cos(a) * L; ghost.z = ghost.from.z - sin(a) * L; } update(1); };
+export function grid() { ghost.grid = ghost.grid ? 0 : 1; localStorage.setItem('pepel3d-grid', ghost.grid); bar(); update(1); }
+
+// ---------- палец по земле ----------
+/** Нажатие и протяжка. p — точка земли, phase: 0 начало, 1 движение, 2 конец */
+export function touch(p, phase) {
+  if (!p) return; const far = dist(p, X.hero) > 34; if (edit) { if (phase === 0) pickAt(p); return; } if (!ghost.id || far) return; if (isLine(ghost.id)) { if (phase === 0) { ghost.from = snap(p, ghost.id); } } ghost.held = 1; ghost.x = p.x; ghost.z = p.z; if (D.HOUSES[ghost.id] && phase === 0) ghost.a = faceRoad(p.x, p.z) ?? ghost.a; update(1);
+}
+function pickAt(p) { if (edit.o) glow(edit.o, 0); let b = null, d = 2.2; for (const o of placed) { const k = dist(o, p) - o.half * .7; if (k < d) { d = k; b = o; } } const h = W.buildingAt(p.x, p.z, .6); if (h && S.b[h.id]?.o === 'me' && (!b || d > .6)) b = h; edit.o = b; if (b) glow(b, 1); bar(); }
+/** Вырубить лес вокруг героя на своей земле */
+export function clearing() { const h = X.hero; if (X.zoneAt(h.x, h.z) !== 'me') return ui.msg('Расчищать можно только свою землю', 'bad'); felled = 0; clearNodes(h.x, h.z, 11, q => (q.kind === 'tree' || q.kind === 'rock') && dist(q, h) < 11 && X.zoneAt(q.x, q.z) === 'me'); h.A.do('Swing'); X.snd('chop'); X.grass(); S.h.st = 0; ui.msg(felled ? `Поляна готова, срублено деревьев: ${felled}` : 'Рубить тут нечего', felled ? 'good' : ''); felled = 0; }
+const idOf = o => o.obj ? o.type : o.p.id, back = o => Object.fromEntries(Object.entries(R.buildCost(idOf(o))).map(([k, n]) => [k, Math.floor(n * .5)]).filter(q => q[1]));
+export const canMove = o => !o.obj || myDyn.includes(o);
+export function demolish(full) {
+  const o = edit?.o; if (!o) return; if (!canMove(o)) return ui.msg('Это здание стояло тут до тебя: снести нельзя', 'bad'); const id = idOf(o); for (const [k, n] of Object.entries(full ? R.buildCost(id) : back(o))) R.add(k, n); X.snd('crash', .5); for (let i = 0; i < 14; i++) X.puff(o.x, W.heightAt(o.x, o.z) + .5, o.z, { life: 1, size: .5, grow: 1, vy: 1, spread: 3, a: .35, col: [.5, .45, .4] });
+  if (o.obj) { o.obj.removeFromParent(); W.buildings.splice(W.buildings.indexOf(o), 1); myDyn.splice(myDyn.indexOf(o), 1); S.built = S.built.filter(n => n[0] !== o.id); delete S.b[o.id]; W.dropPad(o); X.sync(); } else removePlaced(o); X.grass(); edit.o = null; if (full) place(id); else { ui.msg('Снесено, половина материалов у тебя', 'good'); bar(); }
+}
+export function paint() { const o = edit?.o; if (!o) return; const s = o.obj ? S.b[o.id] : o.p, i = (COLORS.indexOf(s.tint || '#ffffff') + 1) % COLORS.length; s.tint = i ? COLORS[i] : undefined; if (o.obj) { o.tint = s.tint; o.refresh(); } else o.mesh.children[0].material = matOf(o.p); X.snd('item'); }
+function bar() {
+  const b = $('place'); b.hidden = false; const B = (a, t, c = '', off) => `<button data-a="${a}" ${a === 'p-ok' ? 'id="p-ok"' : ''} class="${c}" ${off ? 'disabled' : ''}>${t}</button>`; if (edit) { const o = edit.o; b.innerHTML = `<p id="p-info">${o ? `<b>${o.obj ? o.name : ui.name(o.p.id)}</b> ${canMove(o) ? 'вернётся: ' + (R.costText(back(o)) || 'ничего') : 'можно перекрасить'}` : 'Нажми на постройку, которую хочешь изменить'}</p>${o ? `${B('p-del', 'Снести', 'bad', !canMove(o))}${B('p-move', 'Перенести', '', !canMove(o) || o.obj && S.b[o.id].l > 1)}${B('p-tint', 'Цвет', '', PAVED[o.p?.id])}` : ''}${o ? '' : B('p-wood', 'Расчистить поляну')}${B('p-no', 'Готово', 'pri')}`; return; }
+  b.innerHTML = `<p id="p-info"></p>${B('p-rot:-1', '↺')}${B('p-rot:1', '↻')}${B('p-grid', ghost.grid ? 'Сетка' : 'Свободно', ghost.grid ? 'on' : '')}${B('p-ok', 'Поставить', 'pri')}${B('p-no', 'Отмена')}`; $('p-rot-hint')?.remove();
+}

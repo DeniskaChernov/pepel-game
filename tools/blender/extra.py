@@ -67,4 +67,7 @@ def small():
     b.meta = dict(noground=1); b.done('w_mask')
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 fungus('myc', 3, True); fungus('myc_s', 8, False); loco(); wagon(); broken(); small()
-a = sys.argv[sys.argv.index('--') + 1:]; bake_and_save(a[0], 'fast' in a)
+import town; town.town()
+a = sys.argv[sys.argv.index('--') + 1:]; 
+if 'nobake' in a: sys.exit(print('tris', sum(len(f) - 2 for _, b in kit.OUT for f in b.f), sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)[:24]))
+bake_and_save(a[0], 'fast' in a)

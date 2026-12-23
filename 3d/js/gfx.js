@@ -5,7 +5,7 @@ export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug'
 export const U = {                                    // общие юниформы всех материалов мира
   uCol: { value: null }, uNrm: { value: null }, uLeaf: { value: null }, uTime: { value: 0 }, uNight: { value: 0 },
   uHero: { value: new THREE.Vector3() },              // xy — экран (px), z — глубина героя
-  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 },
+  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
 };
 
 export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = url; });
@@ -24,7 +24,7 @@ export async function loadTextures() {
 
 // ---------- набор моделей ----------
 export const KIT = {};
-export const loadKit = () => loadPack('kit').then(() => loadPack('kit2'));
+export const loadKit = () => loadPack('kit').then(() => loadPack('kit2')).then(() => loadPack('kit3')).then(() => loadPack('kit4'));
 async function loadPack(dir) {
   const [meta, buf] = await Promise.all([fetch(dir + '/kit.json').then(r => r.json()), fetch(dir + '/kit.bin.gz').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
   for (const [name, m] of Object.entries(meta.parts)) {
@@ -52,7 +52,10 @@ const HOLE = `
   }
   #endif
   #ifdef CUT_WALLS
-  if (uCut > .5 && vWorld.y > uHeroPos.y + .85 && dot(vWorld.xz - uHeroPos.xz, uCamDir) > .55 ) discard;
+  if (uCut > 1.5) {                                         // осмотр: ближние к камере стены срезаны по линии фасада
+    vec2 p = vWorld.xz - uBox.xy, l = vec2(p.x * uBoxR.y - p.y * uBoxR.x, p.x * uBoxR.x + p.y * uBoxR.y), c = vec2(uCamDir.x * uBoxR.y - uCamDir.y * uBoxR.x, uCamDir.x * uBoxR.x + uCamDir.y * uBoxR.y);
+    if (vWorld.y > uHeroPos.y + .42 && (l.x * sign(c.x) > uBox.z || l.y * sign(c.y) > uBox.w)) discard;
+  } else if (uCut > .5 && vWorld.y > uHeroPos.y + .85 && dot(vWorld.xz - uHeroPos.xz, uCamDir) > .55 ) discard;
   #endif`;
 export function worldMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
@@ -83,7 +86,7 @@ export function worldMat(o = {}) {
       vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR; uniform vec4 uBox;
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
