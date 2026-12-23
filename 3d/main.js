@@ -1,6 +1,8 @@
 // «Пепел 3D» — веха M0: сцена, свет, рельеф, лес, камера от третьего лица, управление.
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -94,20 +96,53 @@ function mergeGeos(list) {
 }
 const trees = forest();
 
-// ---------- игрок (временная фигура до загрузки моделей Quaternius) ----------
-const player = new THREE.Group();
-{
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe0b08a, roughness: .7 }), cloth = new THREE.MeshStandardMaterial({ color: 0xc25a2a, roughness: .8 }), pants = new THREE.MeshStandardMaterial({ color: 0x2f3b52, roughness: .9 });
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.28, .55, 4, 10), cloth); body.position.y = 1.15;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), skin); head.position.y = 1.72;
-  const legs = [-.13, .13].map(x => { const l = new THREE.Mesh(new THREE.CapsuleGeometry(.1, .55, 4, 8), pants); l.position.set(x, .45, 0); return l; });
-  for (const o of [body, head, ...legs]) { o.castShadow = true; player.add(o); }
-  player.userData.legs = legs;
+// ---------- персонажи из Blender (tools/blender/human.py) ----------
+const loader = new GLTFLoader();
+const load = url => new Promise((ok, fail) => loader.load(url, ok, undefined, fail));
+const [heroG, zombG] = await Promise.all([load('models/survivor.glb'), load('models/zombie.glb')]);
+class Actor {
+  constructor(gltf) {
+    this.obj = SkeletonUtils.clone(gltf.scene);
+    this.obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+    this.mix = new THREE.AnimationMixer(this.obj); this.acts = {};
+    for (const c of gltf.animations) this.acts[c.name] = this.mix.clipAction(c);
+    for (const n of ['Attack', 'Shoot', 'Hit', 'Death']) if (this.acts[n]) { this.acts[n].setLoop(THREE.LoopOnce); this.acts[n].clampWhenFinished = true; }
+    this.cur = null; this.lock = 0; this.play('Idle'); scene.add(this.obj);
+  }
+  play(n, fade = .2) {
+    const a = this.acts[n]; if (!a || this.cur === a) return;
+    a.reset().play(); if (this.cur) a.crossFadeFrom(this.cur, fade, false); this.cur = a;
+    if (a.loop === THREE.LoopOnce) this.lock = a.getClip().duration * .9;
+  }
+  update(dt) { this.lock -= dt; this.mix.update(dt); }
 }
-scene.add(player);
+const hero = new Actor(heroG), player = hero.obj;
+hero.hp = 100;
+
+// зомби бродят по лесу вокруг поляны
+const zombies = [];
+for (let n = 0; n < 8; n++) {
+  const z = new Actor(zombG), a = n / 8 * 6.28 + hash(n, 40), r = 18 + hash(n, 41) * 25;
+  z.obj.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); z.hp = 60; z.cd = 0; z.speed = .9 + hash(n, 42) * .5;
+  z.acts.Walk && (z.acts.Walk.timeScale = z.speed); zombies.push(z);
+}
+function strike() {
+  if (hero.lock > 0 || hero.hp <= 0) return;
+  hero.play('Attack', .08);
+  setTimeout(() => {   // удар приходится на середину замаха
+    const f = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+    for (const z of zombies) {
+      if (z.hp <= 0) continue;
+      const d = z.obj.position.clone().sub(player.position); d.y = 0; const L = d.length();
+      if (L < 1.9 && d.normalize().dot(f) > .3) { z.hp -= 25; z.lock = 0; z.play(z.hp > 0 ? 'Hit' : 'Death', .05); if (z.hp <= 0) z.dead = 0; }
+    }
+  }, 280);
+}
+$('atk').addEventListener('pointerdown', e => { e.stopPropagation(); strike(); });
+addEventListener('keydown', e => { if (e.code === 'Space') strike(); });
 
 // ---------- управление ----------
-const joy = { x: 0, y: 0 }, keys = {}; let yaw = Math.PI * .75, pitch = .25, dist = 6;
+const joy = { x: 0, y: 0 }, keys = {}; let yaw = Math.PI * .75, pitch = .3, dist = 4.6;
 const knob = $('knob'); let jid = null, jo = null, lid = null, lo = null;
 $('joy').addEventListener('pointerdown', e => { jid = e.pointerId; jo = { x: e.clientX, y: e.clientY }; e.target.setPointerCapture(jid); knob.style.display = 'block'; knob.style.left = jo.x + 'px'; knob.style.top = jo.y + 'px'; });
 $('joy').addEventListener('pointermove', e => { if (e.pointerId !== jid) return; let dx = e.clientX - jo.x, dy = e.clientY - jo.y; const d = Math.hypot(dx, dy); if (d > 55) { dx *= 55 / d; dy *= 55 / d; } joy.x = dx / 55; joy.y = dy / 55; knob.style.left = jo.x + dx + 'px'; knob.style.top = jo.y + dy + 'px'; });
@@ -120,29 +155,45 @@ addEventListener('keydown', e => keys[e.code] = true); addEventListener('keyup',
 addEventListener('wheel', e => { dist = clamp(dist + e.deltaY * .005, 3, 14); });
 
 // ---------- цикл ----------
-const clock = new THREE.Clock(), vel = new THREE.Vector3(); let walk = 0, fpsT = 0, frames = 0;
+const clock = new THREE.Clock(); let fpsT = 0, frames = 0;
 function treeBlock(x, z) { for (const t of trees) { const dx = x - t.x, dz = z - t.z; if (dx * dx + dz * dz < (.35 * t.s + .3) ** 2) return true; } return false; }
+const turn = (o, target, k) => { let d = target - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, k); };
 function tick(_, fixed) {
   const dt = fixed || Math.min(.05, clock.getDelta());
   let ix = joy.x + ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)), iz = joy.y + ((keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0));
-  const m = Math.min(1, Math.hypot(ix, iz));
+  const m = hero.hp > 0 ? Math.min(1, Math.hypot(ix, iz)) : 0;
   if (m > .1) {
     // вход джойстика относительно камеры
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), k = 1 / Math.max(1, Math.hypot(ix, iz));
     const dx = (-fz * ix - fx * iz) * k, dz = (fx * ix - fz * iz) * k;   // вправо * ix + вперёд * (-iz)
-    const sp = (keys.ShiftLeft ? 7 : 4.2) * m * dt, nx = player.position.x + dx * sp, nz = player.position.z + dz * sp;
+    const run = m > .75 || keys.ShiftLeft, slow = hero.lock > 0 ? .35 : 1;
+    const sp = (run ? 5.5 : 2.2) * m * dt * slow, nx = player.position.x + dx * sp, nz = player.position.z + dz * sp;
     if (!treeBlock(nx, player.position.z)) player.position.x = nx;
     if (!treeBlock(player.position.x, nz)) player.position.z = nz;
-    const target = Math.atan2(dx, dz); let d = target - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rotation.y += d * Math.min(1, dt * 12);
-    walk += dt * 9 * m;
-  } else walk *= .9;
-  const [l1, l2] = player.userData.legs; l1.rotation.x = Math.sin(walk) * .6 * Math.min(1, m * 2); l2.rotation.x = -l1.rotation.x;
+    turn(player, Math.atan2(dx, dz), dt * 12);
+    if (hero.lock <= 0) { hero.play(run ? 'Run' : 'Walk'); hero.cur.timeScale = run ? 1 : .6 + m * .6; }
+  } else if (hero.lock <= 0 && hero.hp > 0) hero.play('Idle', .3);
   player.position.x = clamp(player.position.x, -SIZE / 2 + 2, SIZE / 2 - 2); player.position.z = clamp(player.position.z, -SIZE / 2 + 2, SIZE / 2 - 2);
   player.position.y = heightAt(player.position.x, player.position.z);
+  hero.update(dt);
+  // зомби: бродят, замечают, идут, бьют
+  for (const z of zombies) {
+    const o = z.obj, d = player.position.clone().sub(o.position); d.y = 0; const L = d.length();
+    z.cd -= dt; z.update(dt);
+    if (z.hp <= 0) { z.dead += dt; if (z.dead > 6) o.position.y -= dt * .3; continue; }
+    if (z.lock > 0) { o.position.y = heightAt(o.position.x, o.position.z); continue; }
+    if (L < 16 && hero.hp > 0) {
+      turn(o, Math.atan2(d.x, d.z), dt * 4);
+      if (L > 1.1) { const s = .8 * z.speed * dt / L; const nx = o.position.x + d.x * s, nz = o.position.z + d.z * s; if (!treeBlock(nx, o.position.z)) o.position.x = nx; if (!treeBlock(o.position.x, nz)) o.position.z = nz; z.play('Walk'); }
+      else if (z.cd <= 0) { z.cd = 1.6; z.play('Attack', .1); setTimeout(() => { if (z.hp > 0 && player.position.distanceTo(o.position) < 1.5 && hero.hp > 0) { hero.hp -= 12; hero.play(hero.hp > 0 ? 'Hit' : 'Death', .05); $('hpF').style.transform = `scaleX(${Math.max(0, hero.hp) / 100})`; } }, 450); }
+      else z.play('Idle');
+    } else z.play('Idle', .5);
+    o.position.y = heightAt(o.position.x, o.position.z);
+  }
   // камера сзади-сверху, плавно
   const p = player.position, want = new THREE.Vector3(p.x + Math.sin(yaw) * Math.cos(pitch) * dist, p.y + 1.4 + Math.sin(pitch) * dist, p.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   want.y = Math.max(want.y, heightAt(want.x, want.z) + .5);
-  camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(p.x, p.y + 1.9, p.z);
+  camera.position.lerp(want, Math.min(1, dt * 10)); camera.lookAt(p.x, p.y + 1.6, p.z);
   // тень следует за игроком
   sun.position.copy(p).addScaledVector(sunDir, 60); sun.target.position.copy(p);
   renderer.render(scene, camera);
@@ -151,4 +202,4 @@ function tick(_, fixed) {
 camera.position.set(6, 6, 6);
 renderer.setAnimationLoop(tick);
 $('load').remove();
-window.__p3d = { scene, player, renderer, step: (n = 30) => { for (let k = 0; k < n; k++) tick(0, 1 / 30); } };   // для автотестов в фоновой вкладке
+window.__p3d = { scene, player, hero, zombies, strike, renderer, step: (n = 30) => { for (let k = 0; k < n; k++) tick(0, 1 / 30); } };   // для автотестов в фоновой вкладке

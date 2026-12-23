@@ -14,6 +14,9 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #joy{position:absolute;left:0;bottom:0;width:45%;height:70%;pointer-events:auto}
 #look{position:absolute;right:0;top:0;width:55%;height:100%;pointer-events:auto}
 #knob{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#efe4d055;border:3px solid #efe4d0aa;display:none}
+#hp{position:absolute;left:50%;top:10px;width:220px;height:12px;margin-left:-110px;background:#000a;border-radius:6px;overflow:hidden}#hpF{display:block;height:100%;background:linear-gradient(#e2553b,#a8301f);transform-origin:left}
+#atk{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:#e2553b;color:#fff;font:700 15px sans-serif;box-shadow:0 4px 0 #7a2416;pointer-events:auto;touch-action:manipulation}
+#atk:active{transform:translateY(3px);box-shadow:0 1px 0 #7a2416}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#14110f;z-index:5;text-align:center}
 #load h1{margin:0;font-size:48px;color:#e2553b;letter-spacing:2px}
 </style>
@@ -25,7 +28,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 </script>
 </head>
 <body>
-<div id="hud"><div id="joy"><i id="knob"></i></div><div id="look"></div><div id="fps"></div></div>
+<div id="hud"><div id="joy"><i id="knob"></i></div><div id="look"></div><div id="fps"></div><div id="hp"><i id="hpF"></i></div><button id="atk">Удар</button></div>
 <div id="load"><div><h1>Пепел 3D</h1><p id="loadMsg">Загрузка…</p></div></div>
 <script type="module" src="main.js"></script>
 </body>
