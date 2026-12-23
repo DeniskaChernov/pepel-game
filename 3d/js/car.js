@@ -9,7 +9,7 @@ import * as deep from './deep.js';
 import * as ui from './ui.js';
 
 const { sin, cos, PI, max, min, abs, hypot, random, atan2, sign, round } = Math, clamp = (v, a, b) => max(a, min(b, v)), wrap = a => atan2(sin(a), cos(a)), dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
-let X, S; export const rigs = []; export let car = null;      // car — машина под рукой: та, в которой едут, или ближайшая
+let X, S; export const rigs = [], still = []; export let car = null;      // car — машина под рукой: та, в которой едут, или ближайшая
 export function init(ctx) { X = ctx; }
 export const def = s => D.CARS[s.t], has = (s, k) => !!s.up?.[k];
 export const stat = s => { const q = def(s), e = has(s, 'engine') ? 1.18 : 1; return { v: q.v * e * (has(s, 'plate') ? .94 : 1), off: q.off * e * (has(s, 'wheels') ? 1.33 : 1), hard: q.hard * (has(s, 'plate') ? .55 : 1), use: q.use, bag: q.bag + (has(s, 'rack') ? 45 : 0), tank: has(s, 'tank') ? 70 : 40, ram: (has(s, 'ram') ? 1.5 : 1) * (s.t === 'truck' || s.t === 'armor' ? 1.4 : 1) }; };
@@ -27,7 +27,7 @@ function drop(q) { q.g.removeFromParent(); q.m.dispose(); rigs.splice(rigs.index
 export function refit(s) { const q = rigs.find(q => q.s === s); if (q) drop(q); rigs.push(rig(s)); pickCar(); }
 export function enter() { S = R.S; for (const q of [...rigs]) drop(q); for (const s of S.cars) rigs.push(rig(s)); pickCar(); }
 function pickCar() { const h = X.hero; car = h.car ? rigs.find(q => q.s === h.car) : rigs.reduce((a, q) => !a || dist(q.s, h) < dist(a.s, h) ? q : a, null); }
-function pose(q, lean = 0) {
+export function pose(q, lean = 0) {
   const c = q.s, L = q.k.L * .3, Q = q.k.W * .42, y = (dz, dx = 0) => X.floorY(c.x + sin(c.a) * dz + cos(c.a) * dx, c.z + cos(c.a) * dz - sin(c.a) * dx), f = y(L), b = y(-L), l = y(0, Q), r = y(0, -Q); q.g.position.set(c.x, (f + b) / 2, c.z); q.g.rotation.set(-atan2(f - b, L * 2), c.a, atan2(l - r, Q * 2) - lean * (q.k.moto ? .5 : 0), 'YXZ');
   q.body.rotation.z = q.k.moto ? 0 : lean * .07; q.m.userData.u.uDamage.value = max(0, .85 - c.hp / 110); for (const w of q.wheels) if (w.front) w.w.rotation.y = q.st * .5;
 }
@@ -37,7 +37,7 @@ export const seat = () => ({ moto: .3, buggy: -.05, tractor: .62 })[car.s.t] ?? 
 export function leave() { const c = car.s, h = X.hero, q = car.k.W / 2 + .8; h.car = null; h.x = c.x + cos(c.a) * q; h.z = c.z - sin(c.a) * q; h.a = c.a; car.v = 0; h.A.obj.visible = true; W.collide(h, .3, 'me'); X.motor(false); X.hold(); }
 export function horn() { X.snd('horn'); X.hero.noise = max(X.hero.noise, 60); for (const e of X.foes) if (dist(e, X.hero) < 60) e.seen = 9; }
 /** Герой не проходит сквозь стоящие машины */
-export function block(h) { for (const q of rigs) { const c = q.s; if (c === h.car || abs(h.x - c.x) > 5 || abs(h.z - c.z) > 5) continue; const w = q.k.W / 2 + .3, l = q.k.L / 2 + .25, dx = h.x - c.x, dz = h.z - c.z, lz = dx * sin(c.a) + dz * cos(c.a), lx = dx * cos(c.a) - dz * sin(c.a); if (abs(lx) < w && abs(lz) < l) { const k = w - abs(lx) < l - abs(lz) ? [sign(lx || 1) * w, lz] : [lx, sign(lz || 1) * l]; h.x = c.x + k[0] * cos(c.a) + k[1] * sin(c.a); h.z = c.z - k[0] * sin(c.a) + k[1] * cos(c.a); } } }
+export function block(h) { for (const q of [...rigs, ...still]) { const c = q.s; if (c === h.car || abs(h.x - c.x) > 5 || abs(h.z - c.z) > 5) continue; const w = q.k.W / 2 + .3, l = q.k.L / 2 + .25, dx = h.x - c.x, dz = h.z - c.z, lz = dx * sin(c.a) + dz * cos(c.a), lx = dx * cos(c.a) - dz * sin(c.a); if (abs(lx) < w && abs(lz) < l) { const k = w - abs(lx) < l - abs(lz) ? [sign(lx || 1) * w, lz] : [lx, sign(lz || 1) * l]; h.x = c.x + k[0] * cos(c.a) + k[1] * sin(c.a); h.z = c.z - k[0] * sin(c.a) + k[1] * cos(c.a); } } }
 
 export function drive(dt, wx, wz, m, auto) {   // auto: автопилот сам решает, когда сдать назад
   const q = car, c = q.s, T = stat(c), G = W.ground(c.x, c.z), road = max(G.road, G.slab * .8, G.dirt * .7) > .35, top = road ? T.v : T.off; let st = 0;

@@ -83,7 +83,7 @@ export function town() {
 /** Друг: с ним часто говорят и помнят, что он любит. Работает за двоих с пятой частью */
 export const pal = f => (f.fr || 0) >= 60;
 /** Из чего складывается настроение: [что, сколько] */
-export const moodParts = T => [['Спокойный быт', 52], ['Церковь', val('church')], ['Твоё лидерство', S.sk.leader * 5], ['Еда', S.hungry ? -30 : (S.stock.bread || 0) >= 1 ? 15 : 10], ['Вода', S.dry ? -22 : 6], ['Жильё', T.beds < T.pop ? -18 : 6], ['Кровати и уют', C.fmoodBed()], ['Друзья', min(8, S.folk.filter(pal).length * 2)], ['Память о празднике', S.day - (S.d.fair ?? -99) < 4 ? 8 : 0], ['Чувство защиты', min(12, T.def / 3)], ['Электричество', T.power ? 6 : 0], ['Законы', [0, -7, -16][S.d.laws.food] + [0, -6][S.d.laws.night] + [0, -10, 8][S.d.laws.work]], ['Зарплата', D.WAGE[S.d.wage][2]], ['Грибница рядом', C.tech('edible') ? 0 : -S.d.sick * 5], ['Красота, налоги и лавки', T.mood]];
+export const moodParts = T => [['Спокойный быт', 52], ['Церковь', val('church')], ['Твоё лидерство', S.sk.leader * 5], ['Еда', S.hungry ? -30 : (S.stock.bread || 0) >= 1 ? 15 : 10], ['Вода', S.dry ? -22 : 6], ['Жильё', T.beds < T.pop ? -18 : 6], ['Кровати и уют', C.fmoodBed()], ['Друзья', min(8, S.folk.filter(pal).length * 2)], ['Музыка в эфире', S.d.air === 1 ? 6 : 0], ['Автобус ходит', S.d.bus.run ? 4 : 0], ['Память о празднике', S.day - (S.d.fair ?? -99) < 4 ? 8 : 0], ['Чувство защиты', min(12, T.def / 3)], ['Электричество', T.power ? 6 : 0], ['Законы', [0, -7, -16][S.d.laws.food] + [0, -6][S.d.laws.night] + [0, -10, 8][S.d.laws.work]], ['Зарплата', D.WAGE[S.d.wage][2]], ['Грибница рядом', C.tech('edible') ? 0 : -S.d.sick * 5], ['Красота, налоги и лавки', T.mood]];
 export const hasBase = () => mine().length > 0 || num('flag') > 0;
 function hour() {
   C.hour(); if (!hasBase()) return; const T = town(), st = S.stock; for (const [k, v] of Object.entries(T.day)) if (v) st[k] = max(0, v < 0 ? (st[k] || 0) + v / 24 : clamp((st[k] || 0) + v / 24, 0, max(T.cap, st[k] || 0)));
@@ -93,7 +93,7 @@ function hour() {
 }
 function dawn() {
   for (const k in S.px) S.px[k] = 1 + (S.px[k] - 1) * .75; for (const r of S.routes) { const f = C.who(r), q = S.d.vol[r] || 1; if (Object.entries(f.want).every(([k, n]) => (S.stock[k] || 0) >= n * q)) { for (const [k, n] of Object.entries(f.want)) S.stock[k] -= n * q; for (const [k, n] of Object.entries(f.give)) S.stock[k] = (S.stock[k] || 0) + round(n * q * tradeMul()); S.d.know += (f.kn || 0) * q; S.rel[r] = min(100, S.rel[r] + 2); say(`Караван: ${f.n} привезла товар`, 'good'); } else say(`Каравану (${f.n}) нечего взять со склада`, 'bad'); }
-  for (const b of Object.values(S.b)) if (b.o === 'me') b.c = max(5, b.c - (C.tech('mason') ? .5 : 1)); C.dawn(); if (hasBase()) { const T = town(); if (T.beds > T.pop && S.morale > 35 && random() < (C.tech('voice') ? 1 : [.75, .95, .4][S.d.laws.sick])) H.event('join', newcomers(min(T.beds - T.pop, 1 + (random() < .4) + (S.day > 8 && random() < .4)))); }
+  for (const b of Object.values(S.b)) if (b.o === 'me') b.c = max(5, b.c - (C.tech('mason') ? .5 : 1)); C.dawn(); if (hasBase()) { const T = town(); if (T.beds > T.pop && S.morale > 35 && random() < (C.tech('voice') || S.d.air === 2 ? 1 : [.75, .95, .4][S.d.laws.sick])) H.event('join', newcomers(min(T.beds - T.pop, 1 + (S.d.air === 2) + (random() < .4) + (S.day > 8 && random() < .4)))); }
   H.event('dawn'); save();
 }
 /** Выручка караванов: поезд, дороги, уложенное полотно */

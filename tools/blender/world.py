@@ -7,7 +7,7 @@ import kit
 from kit import *
 import buildings as BL
 from buildings import Bld, text
-from props import tire, grip, leaf, rubble
+from props import tire, grip, leaf, rubble, Car, arches
 import town as T
 from more import bag
 R = random.Random(33); WOOD, OAK, DARK, STEEL, IRON = T.WOOD, T.OAK, T.DARK, T.STEEL, T.IRON
@@ -308,6 +308,26 @@ def cars():
         with b.at(s_ * .86, .72, -.8): tire(b, .72, .4)
         with b.at(s_ * .62, .42, 1.35): tire(b, .42, .26)
     b.meta = dict(L=3.7, W=2.1, H=2.4, wz=[], wr=.72, wx=.86); b.done('car_tractor')
+    # автобус: округлый кузов, окна и полосы облегают его поверхность
+    c = Car('bus', 'e8e0cc'); W_ = 1.2; V = [(sg * w, y, z) for z, w, t in ((3.55, 1.12, 2.62), (-3.5, 1.16, 2.7)) for sg, y in ((1, .42), (1, t), (-1, t), (-1, .42))]
+    o = obj(V, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]); m = o.modifiers.new('rnd', 'BEVEL'); m.width = .34; m.segments = 5; bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.ops.object.modifier_apply(modifier='rnd')
+    import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 1.12, 0), plane_no=(0, 1, 0)); bm.to_mesh(o.data); bm.free()     # граница двух красок
+    arches(o, (2.25, -1.95), .52, W_); c.surf(o, None, lambda p_, n_: '2f6f7a' if p_[1] < 1.12 else 'e8e0cc'); b = c.b
+    c.patch((0, 1.95, 5), (.98, 0, 0), (0, .46, 0), (0, 0, -1), GLASS, '26323a', n=8); c.patch((0, 1.95, -5), (.8, 0, 0), (0, .36, 0), (0, 0, 1), GLASS, '26323a', n=8); c.strip([(0, 1.5, 5), (0, 2.4, 5)], (0, 0, -1), .05, 'e8e0cc', 'paint', .014)
+    for sg in (1, -1):
+        for k, z in enumerate((2.3, 1.32, .34, -.64, -1.62, -2.6)):
+            if sg < 0 and k in (0, 4): c.patch((sg * 3, 1.5, z), (0, 0, .4), (0, .92, 0), (-sg, 0, 0), GLASS, '2c3a42', n=6); [c.strip([(sg * 3, .6, z + q_), (sg * 3, 2.42, z + q_)], (-sg, 0, 0), .05, '2a2c2e', 'paint', .012) for q_ in (-.42, 0, .42)]
+            else: c.patch((sg * 3, 1.86, z), (0, 0, .43), (0, .36, 0), (-sg, 0, 0), GLASS, '26323a', n=4); c.strip([(sg * 3, 2.08, z - .4), (sg * 3, 2.08, z + .4)], (-sg, 0, 0), .025, 'c8c4b8', 'paint', .012)
+        c.strip([(sg * 3, 1.12, 3.3), (sg * 3, 1.12, -3.25)], (-sg, 0, 0), .06, 'd8a038', 'paint', .01, 20); c.strip([(sg * 3, 1.02, 3.3), (sg * 3, 1.02, -3.25)], (-sg, 0, 0), .025, 'f0e8d4', 'paint', .01, 20)
+        c.patch((sg * .82, .86, 5), (.17, 0, 0), (0, .13, 0), (0, 0, -1), LAMP, 'fff2d0', .02); c.patch((sg * .86, .95, -5), (.1, 0, 0), (0, .15, 0), (0, 0, 1), RED, 'c0201a', .02)
+        b.tube([(sg * 1.05, 2.3, 3.4), (sg * 1.32, 2.32, 3.62), (sg * 1.36, 2.1, 3.62)], .018, 6, 'paint', DARK); b.box((sg * 1.36 - .1, 1.72, 3.6), (sg * 1.36 + .1, 2.12, 3.66), 'paint', DARK, .03, bottom=True)
+        for z in (2.25, -1.95): b.cyl((sg * 1.02, .48, z), (sg * .7, .48, z), .1, seg=8, layer='rust', col='3a3d40')
+    c.patch((0, .86, 5), (.5, 0, 0), (0, .12, 0), (0, 0, -1), 'plain', '1a1b1c', n=6); [c.strip([(-.48, .86 + y, 5), (.48, .86 + y, 5)], (0, 0, -1), .014, 'b0b4b4', off=.016) for y in (-.07, 0, .07)]
+    for z0, z1 in ((3.5, 3.72), (-3.68, -3.46)): b.box((-1.12, .4, z0), (1.12, .62, z1), 'rust', 'b8bcbc', .06, bottom=True)
+    b.box((-.62, 2.5, 3.42), (.62, 2.74, 3.56), 'paint', '22262a', .03, bottom=True); text(b, '7 РАССВЕТ', 0, 2.62, 3.57, .16, LAMP, 'ffb040', .004)
+    b.box((-.45, 2.68, -.6), (.45, 2.86, .5), 'paint', 'd8d0bc', .05, bottom=True); [b.cyl((x, 2.95, z), (x, 2.95, z + 1.5), .025, seg=6, layer='rust', col='5a5e60') for x in (-.8, .8) for z in (-2.7,)]; [b.cyl((-.8, 2.95, z), (.8, 2.95, z), .022, seg=6, layer='rust', col='5a5e60') for z in (-2.7, -2.2, -1.7, -1.2)]; [b.cyl((x, 2.66, z), (x, 2.95, z), .02, seg=6, layer='rust', col='5a5e60') for x in (-.8, .8) for z in (-2.7, -1.2)]
+    b.box((-.7, 2.96, -2.6), (-.05, 3.3, -1.9), 'planks', '8a6a48', .03, bottom=True); b.box((.05, 2.96, -2.5), (.7, 3.22, -1.4), 'fabric', '5f7048', .09, bottom=True)
+    b.tube([(.45, .32, -2.4), (.45, .3, -3.62)], .04, 7, 'rust', '6a5a50'); b.box((-1., .3, -3.2), (1., .5, 3.2), 'plain', '161718', .02, 3, bottom=True); c.fin(7.2, 2.4, 2.9, [2.25, -1.95], .47, 1.)
     # доработки: ставятся по размерам машины. Начало координат — середина бампера, крыши, борта
     b = B(); b.box((-.95, .25, 0), (.95, .8, .1), 'rust', '6a6e70', .03, bottom=True); [b.cyl((x, .28 + .1 * (i % 2), .08), (x, .34 + .1 * (i % 2), .52), .05, .008, 7, 'rust', 'a8acac') for i, x in enumerate(np.arange(-.84, .9, .24))]; [b.cyl((x, .3, .05), (x, 1.05, .02), .04, seg=8, layer='rust', col='5a5e60') for x in (-.6, .6)]; b.cyl((-.6, 1.05, .02), (.6, 1.05, .02), .04, seg=8, layer='rust', col='5a5e60'); b.meta = dict(noground=1); b.done('m_ram')
     b = B(); [b.cyl((x, .1, -.8), (x, .1, .8), .025, seg=6, layer='paint', col=DARK) for x in (-.6, -.3, 0, .3, .6)]; [b.cyl((-.62, .1 + k * .14, z), (.62, .1 + k * .14, z), .025, seg=6, layer='paint', col=DARK) for z in (-.8, .8) for k in (0, 1)]; [b.cyl((x, .24, -.8), (x, .24, .8), .022, seg=6, layer='paint', col=DARK) for x in (-.62, .62)]; b.box((-.5, .13, -.65), (.1, .4, .1), 'planks', '8a6a48', .02, bottom=True); b.box((.15, .13, -.6), (.5, .5, -.2), 'paint', 'a93a2c', .05, bottom=True); b.box((-.45, .13, .2), (.5, .38, .7), 'fabric', '6a7050', .1, .3, bottom=True); [b.cyl((x, .3, .82), (x, .3, .88), .08, seg=12, layer=LAMP, col='fff0d0') for x in (-.45, -.15, .15, .45)]; b.meta = dict(noground=1); b.done('m_rack')

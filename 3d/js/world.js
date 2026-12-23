@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { NOTES } from './data.js';
 import { KIT, U, part, mat, worldMat, depthLeaf } from './gfx.js';
 
-import { SIZE, HALF, SPAWN, ROADS, TRAILS, SITES, FIRES, LAKES, WATER_Y, DECO, PARK, AREAS, RAIL_GAPS, RAIL_END, inTown, rng } from './plan.js';
+import { SIZE, HALF, SPAWN, ROADS, TRAILS, SITES, FIRES, LAKES, WATER_Y, DECO, BUS, PARK, AREAS, RAIL_GAPS, RAIL_END, inTown, rng } from './plan.js';
 export * from './plan.js';
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1); return a + (b - a) * f + (c - a) * g + (a - b - c + d) * f * g; };
@@ -224,7 +224,7 @@ function populate() {
     }
   }
   const fix = (n, x, z, deg = 0, o = {}) => { occ.push([x, z, 2.4]); return put(n, x, z, { a: deg * Math.PI / 180, ...o }); };
-  fix('busstop', 72, 27.2, 180); fix('busstop', -90, 38, 170); fix('billboard', -128, 28, 150); fix('billboard', 24, 34, 200); fix('sign_road', -40, 16, -80); fix('watertower', 22, -20); fix('sign_stop', 93.6, 12.5, 90); fix('sign_stop', 172, 12.5, 90);
+  for (const [, x, z, a] of BUS) fix('busstop', x, z, a); fix('billboard', -128, 28, 150); fix('billboard', 24, 34, 200); fix('sign_road', -40, 16, -80); fix('watertower', 22, -20); fix('sign_stop', 93.6, 12.5, 90); fix('sign_stop', 172, 12.5, 90);
   for (const [x, z, a] of [[128, 120, 0], [135, 120, 4], [128, 122.8, 0], [172, 128, 90], [172, 121, 88], [130, 156, 12]]) fix('container', x, z, a, { col: pick(['#b8482c', '#3f6a94', '#c8862e', '#6a7a5a']), kind: 'crate', hp: 1 });
   for (const [x, z] of FIRES) fix('fire', x, z, 0, { mat: 'lit' });
   for (const [x, z, a] of [[30, 16, 90], [30, 20, 84], [30, 24.5, 96], [214, 17, 90], [214, 22, 85]]) fix('jersey', x, z, a);

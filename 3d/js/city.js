@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
-export const fresh = () => ({ know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
+export const fresh = () => ({ know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
 export const tech = id => R.S.d.tech.includes(id), who = id => D.FACTIONS[id] || D.CONTACTS[id];
 const mul = c => Object.fromEntries(Object.entries(c[0]).map(([k, n]) => [k, max(1, ceil(n * c[1]))]));
 
@@ -119,7 +119,9 @@ export function works(pow = 1) {
 export function hour() { const d = R.S.d; d.know += know() / 24; for (const t of [...d.trips]) if (now() >= t.until) back(t); }
 export function dawn() {
   const S = R.S, d = S.d, st = S.stock; premier(); st.ammo9 = max(0, (st.ammo9 || 0) - R.num('turret') * 4); trade(); const pay = ceil(payroll()); if (pay) { if ((st.tokens || 0) >= pay) st.tokens -= pay; else { S.morale = max(0, S.morale - 5); d.wage = 0; say('Нечем платить людям: зарплаты отменены', 'bad'); } }
-  const up = off('dip') + (tech('voice') ? 1 : 0); if (up) for (const id of [...Object.keys(D.FACTIONS), ...d.con]) S.rel[id] = min(100, S.rel[id] + up); for (const id of d.union) for (const [k, n] of Object.entries(who(id).give)) st[k] = (st[k] || 0) + ceil(n / 2);
+  if (d.air) { if (!hall()) d.air = 0; else if (!R.town().power && (st.fuel || 0) < 1) { d.air = 0; say('Передатчик замолчал: нет ни тока, ни топлива', 'bad'); } else { if (!R.town().power) st.fuel--; const L = D.AIR[d.air][2]; say(`В эфире: ${L[S.day % L.length]}`); } }
+  if (d.air === 4) d.know += 2;
+  const up = (d.air === 4) - (d.air === 3) + off('dip') + (tech('voice') ? 1 : 0); if (up) for (const id of [...Object.keys(D.FACTIONS), ...d.con]) S.rel[id] = max(-100, min(100, S.rel[id] + up)); for (const id of d.union) for (const [k, n] of Object.entries(who(id).give)) st[k] = (st[k] || 0) + ceil(n / 2);
 }
 
 /** Управлять городом можно из ратуши, а с радиосвязью, телефоном в доме или будкой — издалека */
