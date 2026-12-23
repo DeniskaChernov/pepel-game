@@ -9,3 +9,5 @@ window.rich = () => { P.G.begin({ name: 'Тест', model: 'hero_m', origin: 'hu
 window.arena = (x, z, w = 'machete', day = 9, h = 13, t = 11) => { P.S.d.evn = 1e9; P.S.raid = day + 9; P.S.day = day; go(x, z, h, t); P.R.add(w); P.S.wpn = w; P.G.hold(); P.hero.cd = P.hero.busy = 0; for (const e of [...P.foes]) { e.A.dispose(); } P.foes.length = 0; P.step(2); };
 /** Поставить машину рядом: тип, доработки */
 window.ride = (t, up = {}, col = '') => { const h = P.hero, s = { t, x: h.x, z: h.z + 4, a: 2.4, hp: 100, fuel: 30, col, up }; P.S.cars.push(s); P.Car.refit(s); h.x = s.x; h.z = s.z; P.Car.step(0); P.Car.sit(); return s; };
+/** Кадр заставки: список кадров, номер, доля времени, скрыть надписи */
+window.shot = (L, i = 0, f = .4, bare = 0) => { P.Cine.play([L[i]]); P.step(Math.round(L[i].t * 30 * f)); document.getAnimations().forEach(a => { try { a.finish(); } catch { } }); for (const e of document.querySelectorAll('#cine>*')) e.style.visibility = bare ? 'hidden' : ''; document.getElementById('cineF').style.opacity = 0; return P.info().calls + ' ' + P.info().triangles; };

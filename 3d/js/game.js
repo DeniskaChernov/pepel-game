@@ -113,4 +113,4 @@ export const costText = c => Object.entries(c).map(([k, n]) => `${D.ITEMS[k].n.t
 
 // ---------- задания ----------
 const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, hall: () => C.hall(), tech: () => S.d.tech.length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= 2, route: () => S.routes.length, free: () => false, myc: () => S.d.burnt > 0, cure: () => S.d.end };
-export function check() { let q; while ((q = D.QUESTS[S.q]) && (D.NOTES[q.id] ? S.notes.includes(q.id) : DONE[q.id]())) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(); } }
+export function check() { let q; while ((q = D.QUESTS[S.q]) && (D.NOTES[q.id] ? S.notes.includes(q.id) : DONE[q.id]())) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(q.id, D.QUESTS[S.q]?.id); } }

@@ -6,6 +6,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
 import * as deep from './deep.js';
+import * as tales from './tales.js';
 import * as ui from './ui.js';
 
 const { sin, cos, PI, max, min, hypot, floor, random, round, abs, atan2 } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v)), wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
@@ -44,7 +45,7 @@ export function died(e) {
 /** Поведение особых. true — ход уже сделан */
 export function special(e, dt, dh) {
   if (e.kind === 'scream' && dh < 15 && e.seen > 0 && (e.sc = (e.sc || 0) - dt) <= 0) { e.sc = 15; e.A.do('ZScream', { full: true }); X.snd('scream'); for (const f of X.foes) if (dist(f, e) < 42) f.seen = 14; ui.msg('Крикун зовёт остальных!', 'bad'); X.after(1.2, () => { if (e.hp > 0) for (let i = 0; i < 2; i++) { const a = random() * 6.28; X.spawn(e.x + sin(a) * 20, e.z + cos(a) * 20, 'zombie_f', null, 'runner').seen = 10; } }); return true; }
-  if (!e.boss) return false; if (dh < 26 && !bossOn) { bossOn = e; ui.banner(['Главарь', e.V.n, e.V.t, '#e0503c']); } if (dh > 60 && bossOn === e) bossOn = null; if (e.dash) return dash(e, dt); if (e.stun > 0) { e.stun -= dt; e.A.move('ZIdle'); return true; } if (dh > 22 || e.A.lock > 0 && e.A.fullLock) return e.A.lock > 0; if ((e.mv -= dt) > 0) return false;
+  if (!e.boss) return false; if (dh < 26 && !bossOn) { bossOn = e; if (!e.met && !X.hero.car && !tales.mute.on) { e.met = 1; tales.bossIn(e); } else ui.banner(['Главарь', e.V.n, e.V.t, '#e0503c']); } if (dh > 60 && bossOn === e) bossOn = null; if (e.dash) return dash(e, dt); if (e.stun > 0) { e.stun -= dt; e.A.move('ZIdle'); return true; } if (dh > 22 || e.A.lock > 0 && e.A.fullLock) return e.A.lock > 0; if ((e.mv -= dt) > 0) return false;
   const k = pick(e.V.moves), h = X.hero, rage = e.hp < e.max * .4; e.mv = (rage ? 2.2 : 3.8) + random() * 1.6; e.a = atan2(h.x - e.x, h.z - e.z); const see = () => e.hp > 0;
   if (k === 'charge') { const a = e.a, L = 13; warn(e.x, e.z, L, .85, () => { if (see()) { e.dash = { a, l: L, hit: 0 }; X.snd('groan'); } }, 2.4, a); e.stun = .85; e.A.do('ZScream', { full: true, speed: 1.6 }); }
   else if (k === 'slam') { e.stun = 1; e.A.do('ZAttack', { full: true, speed: .8 }); warn(e.x, e.z, 4.6, .95, () => { if (!see()) return; ring(e.x, e.z, 4.6); if (dist(h, e) < 4.8) X.hurt(e.k.dmg * 1.25); }); }
@@ -77,7 +78,7 @@ export const EVENTS = {
   fire() { const L = R.mine().map(s => X.building(s[0])).filter(b => b && S.b[b.id].c > 30); if (!L.length || R.town().def > 160) return EVENTS.story(); const b = pick(L); act('fire', b.x, b.z, 6, { b: b.id, hp: 5 }); ui.msg(`Горит ${b.name}! Нужна вода`, 'bad'); X.snd('siren'); },
   trade() { const p = away(26, 60); if (!p) return; act('trade', p.x, p.z, 9); ui.msg('Неподалёку встал бродячий торговец', 'good'); },
   horde() { const h = X.hero, a = random() * 6.28, n = 9 + min(12, S.day), to = { x: h.x - sin(a) * 60, z: h.z - cos(a) * 60 }; for (let i = 0; i < n; i++) { const p = free(h.x + sin(a) * 40, h.z + cos(a) * 40, 8); if (p) { const e = X.spawn(p.x, p.z, random() < .4 ? 'zombie_f' : 'zombie_m'); e.go = { x: to.x + random() * 6, z: to.z + random() * 6 }; e.st = 'roam'; e.t = 60; } } ui.msg(`Мимо идёт стая: ${n}. Замри или уходи в сторону`, 'bad'); X.snd('groan'); },
-  story() { const L = D.STORIES.map((_, i) => i).filter(i => !d.told.includes(i)); if (!L.length) { d.told = []; return EVENTS.trade(); } const i = pick(L), q = D.STORIES[i]; d.told.push(i); ui.dialog(q.n, q.t, q.a.map(([b, t, f]) => [f?.pay ? `${b} (${R.costText(f.pay)})` : b, () => fate(q.n, t, f || {})])); },
+  story() { const L = D.STORIES.map((_, i) => i).filter(i => !d.told.includes(i)); if (!L.length) { d.told = []; return EVENTS.trade(); } const i = pick(L), q = D.STORIES[i]; d.told.push(i); ui.dialog(q.n, q.t, q.a.map(([b, t, f]) => [f?.pay ? `${b} (${R.costText(f.pay)})` : b, () => fate(q.n, t, f || {})]), 'road'); },
 };
 function fate(n, t, f) {
   if (f.pay && !R.pay(f.pay)) return ui.msg('Этого у тебя нет', 'bad'); if (f.p && random() > f.p) return f.no ? fate(n, f.no.t, f.no) : 0; if (f.give) R.give(f.give); if (f.mor) S.morale = clamp(S.morale + f.mor, 0, 100); if (f.know) d.know += f.know; if (f.xp) R.xp(f.xp); if (f.heal) S.h.hp = min(R.maxHp(), S.h.hp + f.heal); if (f.hurt) X.hurt(f.hurt); if (f.quiet) X.hero.quiet = 120; if (f.time) R.time(f.time); for (const k in f.rel || {}) S.rel[k] = clamp(S.rel[k] + f.rel[k], -100, 100);
