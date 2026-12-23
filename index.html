@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Пепел</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div id="hpbar"><i id="hpfill"></i><span id="hptxt">100</span></div>
+    <div id="res"></div>
+    <div id="clock"></div>
+  </div>
+  <div id="quest"><b id="qtitle"></b><span id="qtext"></span></div>
+  <div id="toast"></div>
+  <div id="prog" hidden><i id="progfill"></i></div>
+  <div id="joy"><i id="knob"></i></div>
+  <div id="btns">
+    <button id="bAtk" class="big">Удар</button>
+    <button id="bAct">Действие</button>
+    <button id="bBuild">Строить</button>
+    <button id="bMenu" class="small">Меню</button>
+  </div>
+  <div id="buildbar" hidden></div>
+  <div id="place" hidden>
+    <button id="bRot" class="small">Сдвиг</button>
+    <button id="bOk">Поставить</button>
+    <button id="bNo">Отмена</button>
+  </div>
+</div>
+
+<div id="title" class="screen">
+  <div class="card">
+    <h1>Пепел</h1>
+    <p class="lead">Сорок дней назад город Северск пал за одну ночь. Радио молчит, дороги забиты брошенными машинами, а мёртвые не спят.</p>
+    <p>Ты один из немногих, кто ещё дышит. Найди укрытие, собери людей и построй то, что переживёт мертвецов.</p>
+    <div class="row">
+      <button id="bContinue" hidden>Продолжить</button>
+      <button id="bNew">Новая игра</button>
+    </div>
+    <p class="hint">Играть лучше горизонтально. Слева джойстик, справа кнопки. На компьютере: WASD, пробел, E, B.</p>
+  </div>
+</div>
+
+<div id="dialog" class="screen" hidden>
+  <div class="card">
+    <h2 id="dTitle"></h2>
+    <p id="dText"></p>
+    <div class="row" id="dBtns"></div>
+  </div>
+</div>
+
+<div id="rotate" class="screen"><div class="card"><h2>Поверни телефон</h2><p>Игра идёт в горизонтальном режиме.</p></div></div>
+
+<script src="game.js"></script>
+</body>
+</html>

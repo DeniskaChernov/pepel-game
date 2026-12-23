@@ -1,0 +1,3 @@
+Графика: Kenney (www.kenney.nl) — Isometric City, Isometric Buildings, Isometric Landscape, Isometric Vehicles.
+Лицензия CC0 1.0 (общественное достояние). Скачано с opengameart.org.
+Персонажи, зомби, деревья, баррикады и костёр нарисованы кодом в game.js.
