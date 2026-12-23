@@ -180,3 +180,17 @@ export class Sky {
   }
 }
 const _v = new THREE.Vector3();
+
+/** Пятна света на земле и ореолы у фонарей: настоящих ламп всего пять, а светиться должна вся улица. Пятно умножает цвет земли, а не красит её. */
+export class Glow {
+  constructor(scene, n = 64) {
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1], 3)); g.setIndex([0, 2, 1, 0, 3, 2]); this.n = n;
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('aP', this.a); g.setAttribute('aC', this.c); this.g = g;
+    const mk = halo => { const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: halo ? THREE.OneFactor : THREE.DstColorFactor, blendDst: THREE.OneFactor, uniforms: { uNight: U.uNight },
+      vertexShader: `attribute vec4 aP, aC; varying vec2 q; varying vec4 c; uniform float uNight; void main() { q = position.xz; c = vec4(aC.rgb, 1.) * uNight; ${halo ? 'vec4 v = viewMatrix * vec4(aP.x, aP.y + aC.a, aP.z, 1.); v.xy += position.xz * vec2(1., -1.) * 1.1; v.z += .6; gl_Position = projectionMatrix * v;' : 'gl_Position = projectionMatrix * viewMatrix * vec4(aP.x + position.x * aP.w, aP.y + .1, aP.z + position.z * aP.w, 1.);'} }`,
+      fragmentShader: `varying vec2 q; varying vec4 c; void main() { float d = 1. - min(1., length(q)); gl_FragColor = vec4(c.rgb * ${halo ? '(d * d * d * .55 + smoothstep(.86, 1., d) * .6)' : 'd * d * (3. - 2. * d)'}, 1.); }` })); m.frustumCulled = false; m.renderOrder = halo ? 6 : 1; scene.add(m); return m; }; this.m = [mk(0), mk(1)];
+  }
+  /** list: [{x, y — земля, z, r — радиус пятна, h — высота лампы, col, k — яркость}] */
+  set(list) { const k = Math.min(this.n, list.length); for (let i = 0; i < k; i++) { const l = list[i], c = _c.set(l.col || '#ffb868').convertLinearToSRGB(); this.a.setXYZW(i, l.x, l.y, l.z, l.r); this.c.setXYZW(i, c.r * l.k, c.g * l.k, c.b * l.k, l.h); } this.a.needsUpdate = this.c.needsUpdate = true; this.g.instanceCount = k; for (const m of this.m) m.visible = k > 0 && U.uNight.value > .05; }
+}
+const _c = new THREE.Color();
