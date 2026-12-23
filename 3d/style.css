@@ -75,7 +75,7 @@ h1,h2,h3,p{margin:0}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:8px;align-content:start}
 .row{background:var(--card);border-radius:8px;padding:9px 11px;display:grid;grid-template-columns:52px 1fr auto;gap:4px 11px;align-items:center}.row img,.row svg{width:52px;height:52px;object-fit:contain}.row b{font-weight:600}.row p{font-size:12px;color:var(--dim)}.row .btn{min-height:38px;padding:0 12px;font-size:13px}.row.np{grid-template-columns:1fr auto}
 .cost{font-size:12px}.cost s{text-decoration:none;color:#f0a095}.cost span{color:#c4d99f}
-.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-bottom:12px}.nums div{background:var(--card);border-radius:7px;padding:8px 11px}.nums b{display:block;font-size:19px;font-weight:600}.nums span{font-size:12px;color:var(--dim)}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:6px;margin-bottom:12px}.nums div{background:var(--card);border-radius:7px;padding:8px 11px}.nums b{display:block;font-size:19px;font-weight:600}.nums span{font-size:12px;color:var(--dim)}
 h3.t{font-size:14px;font-weight:600;margin:12px 0 7px}
 .step{display:flex;align-items:center;gap:6px}.step button{width:38px;height:36px;border-radius:6px;background:#2c3439;text-align:center;font-size:18px}.step b{min-width:22px;text-align:center}
 .pips{display:flex;gap:4px;margin-top:6px}.pips i{width:20px;height:6px;border-radius:2px;background:#0007}.pips .f{background:var(--amb)}
@@ -171,3 +171,5 @@ body:has(#zone.go) :is(#chip,#boss){visibility:hidden}
 .dlg.art{padding-top:0;width:min(560px,94vw)}.dlg.art .pic{display:block;width:calc(100% + 40px);margin:0 -20px 14px;height:min(30vh,190px);object-fit:cover;border-radius:10px 10px 0 0;-webkit-mask:linear-gradient(#000 62%,#0000);mask:linear-gradient(#000 62%,#0000)}
 .pn{min-height:78px;padding-left:176px!important;position:relative}.pn img{position:absolute;left:10px;top:10px;width:152px;height:58px;object-fit:cover;border-radius:5px}
 #start{z-index:5}
+@media (max-height:310px){.dlg.art .pic{height:62px}.dlg.art{padding-bottom:12px}}
+.ph{display:grid;place-items:center;font-style:normal;color:var(--dim);font-size:22px}.row.wr{flex-wrap:wrap}.row.wr>div:first-child{flex:1 1 100%}.row.wr .step{width:100%}.row.wr .step .btn{flex:1}
