@@ -47,7 +47,7 @@ export function step(dt) {
     if (b.st === 'run') { want = b.K.v; turn(b, b.to, dt); if (b.t < 0) { b.st = 'idle'; b.t = 2; b.act = 0; } }
     else if (b.st === 'hunt') {
       if (b.t < 0 || safe || X.fires.some(q => hypot(q.x - b.x, q.z - b.z) < 9)) { scare(b, h.x, h.z, 5); continue; } const i = near(b, 30).indexOf(b), side = (i % 2 ? 1 : -1) * (i > 0 ? .7 : 0) * min(1, d / 9); turn(b, atan2(h.x - b.x, h.z - b.z) + side, dt, 7); want = d < 1.5 ? 0 : b.K.v * (d > 9 ? .82 : 1);
-      if (d < 1.75 && b.cd <= 0) { b.cd = 1.35; b.lunge = 1; X.after(.18, () => { if (b.hp > 0 && dist(b, h) < 2.2) X.hurt(b.K.bite); }); } }
+      if (d < 1.75 && b.cd <= 0) { b.cd = 1.35; b.lunge = 1; X.after(.18, () => { if (b.hp > 0 && dist(b, h) < 2.2 && W.clear(b.x, b.z, h.x, h.z, 1)) X.hurt(b.K.bite); }); } }
     else { if (b.t < 0) { b.act = random() < .6 ? 1 : 0; b.t = 3 + random() * 5; if (!b.act) b.to = b.a + (random() - .5) * 2.4; } if (!b.act && b.t > 1.5) { want = 1.1; turn(b, b.to ?? b.a, dt, 2); } }
     b.v += (want - b.v) * min(1, dt * 5); if (b.v > .05) { const ox = b.x, oz = b.z; b.x += sin(b.a) * b.v * dt; b.z += cos(b.a) * b.v * dt; W.collide(b, b.r); if (W.inLake(b.x, b.z)) { b.x = ox; b.z = oz; b.to = b.a = b.a + 2; } else if (hypot(b.x - ox, b.z - oz) < b.v * dt * .4) b.to = b.a + 1.3; }
     // походка: рысью ноги идут накрест, вскачь передние и задние парами

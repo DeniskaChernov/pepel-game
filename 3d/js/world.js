@@ -92,9 +92,9 @@ function padded(p, x, z, h) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz
 const CELL = 8, grid = new Map(), key = (i, j) => i * 4096 + j;
 export function addCollider(c) {   // {x,z,r} или {x,z,w,d,a}
   const R = c.r || Math.hypot(c.w, c.d) / 2; c.R = R; c.cells = []; if (c.w) { c.s = Math.sin(c.a || 0); c.k = Math.cos(c.a || 0); }
-  for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) { const k = key(i + 512, j + 512); (grid.get(k) || grid.set(k, []).get(k)).push(c); c.cells.push(k); } return c;
+  for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) { const k = key(i + 512, j + 512); (grid.get(k) || grid.set(k, []).get(k)).push(c); c.cells.push(k); } if (c.wall) walls.add(c); return c;
 }
-export function removeCollider(c) { for (const k of c.cells || []) { const a = grid.get(k), i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } c.cells = []; }
+export function removeCollider(c) { walls.delete(c); for (const k of c.cells || []) { const a = grid.get(k), i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } c.cells = []; }
 export const buildings = [];
 const pushBox = (o, r, x0, z0, x1, z1) => { const cx = Math.max(x0, Math.min(o.x, x1)), cz = Math.max(z0, Math.min(o.z, z1)); let dx = o.x - cx, dz = o.z - cz, d = dx * dx + dz * dz; if (d >= r * r) return false; if (d > 1e-8) { d = Math.sqrt(d); o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const a = o.x - x0, b = x1 - o.x, c = o.z - z0, e = z1 - o.z, m = Math.min(a, b, c, e); if (m === a) o.x = x0 - r; else if (m === b) o.x = x1 + r; else if (m === c) o.z = z0 - r; else o.z = z1 + r; } return true; };
 const _l = { x: 0, z: 0 };
@@ -108,11 +108,23 @@ export function collide(p, r, skip) {
     for (const b of buildings) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w[0], w[1], w[2], w[3])) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
   }
   if (under(p.z)) { const b = buildings.reduce((a, q) => q.type === 'subway' && (!a || Math.abs(q.x - p.x) < Math.abs(a.x - p.x)) ? q : a, null); if (b) { p.x = Math.max(b.x - b.m.w / 2 - 1.6, Math.min(b.x + b.m.w / 2 + 1.6, p.x)); p.z = Math.max(b.z - b.m.d / 2 + .5, Math.min(b.z + b.m.d / 2 - .5, p.z)); } return hit; }
-  const lim = HALF - 8; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z)); return hit;
+  const lim = HALF - 8; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
+  // рывок, толчок или редкий кадр не должны проносить сквозь тонкую стену
+  if (p.cx !== undefined) { const m = (p.x - p.cx) ** 2 + (p.z - p.cz) ** 2; if (m > 1e-4 && m < 6 && cast(p.cx, p.cz, p.x, p.z, 1, skip === 'me') < 1) { p.x = p.cx; p.z = p.cz; hit = true; } } p.cx = p.x; p.cz = p.z; return hit;
 }
-/** Есть ли прямая видимость (для выстрелов и слуха). */
-export function clear(ax, az, bx, bz) { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / .45), q = {}, near = segNear(ax, az, bx, bz); if (!near.length) return true; for (let i = 1; i < n; i++) { q.x = ax + (bx - ax) * i / n; q.z = az + (bz - az) * i / n; for (const b of near) { if ((q.x - b.x) ** 2 + (q.z - b.z) ** 2 > b.R * b.R) continue; b.toLocal(q.x, q.z, _l); for (const w of b.m.walls) if ((w[2] - w[0] < .4 || w[3] - w[1] < .4) && _l.x > w[0] && _l.x < w[2] && _l.z > w[1] && _l.z < w[3]) return false; } } return true; }
-const segNear = (ax, az, bx, bz) => { const mx = (ax + bx) / 2, mz = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az) / 2; return buildings.filter(b => (b.x - mx) ** 2 + (b.z - mz) ** 2 < (b.R + L) ** 2); };
+/** Где отрезок упрётся в стену: доля пути 0…1 (1 — чисто). low: 1 — и низкие заборы, 0 — высокие стены, -1 — только здания (свои бьют через бойницы) */
+export function cast(ax, az, bx, bz, low = 0, me) {
+  let t = 1; const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2, A = _a, D = _d;
+  for (const b of buildings) { if ((b.x - mx) ** 2 + (b.z - mz) ** 2 > (b.R + L) ** 2) continue; b.toLocal(ax, az, A); D.x = dx * b.k - dz * b.s; D.z = dx * b.s + dz * b.k; for (const w of b.m.walls) if (w[2] - w[0] < .42 || w[3] - w[1] < .42) t = Math.min(t, slab(A, D, w[0], w[1], w[2], w[3])); }
+  if (low >= 0) for (const c of walls) { if (c.wall < 2 && !low || c.gate && me || (c.x - mx) ** 2 + (c.z - mz) ** 2 > (c.R + L) ** 2) continue; const x = ax - c.x, z = az - c.z; A.x = x * c.k - z * c.s; A.z = x * c.s + z * c.k; D.x = dx * c.k - dz * c.s; D.z = dx * c.s + dz * c.k; t = Math.min(t, slab(A, D, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2)); }
+  return t;
+}
+const _a = {}, _d = {}, walls = new Set(), slab = (A, D, x0, z0, x1, z1) => {
+  let a = 0, b = 1; if (Math.abs(D.x) < 1e-9) { if (A.x < x0 || A.x > x1) return 1; } else { const p = (x0 - A.x) / D.x, q = (x1 - A.x) / D.x; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
+  if (Math.abs(D.z) < 1e-9) { if (A.z < z0 || A.z > z1) return 1; } else { const p = (z0 - A.z) / D.z, q = (z1 - A.z) / D.z; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); } return a <= b ? a : 1;
+};
+/** Есть ли прямая видимость: для выстрелов, ударов и слуха */
+export const clear = (ax, az, bx, bz, low, me) => cast(ax, az, bx, bz, low, me) === 1;
 export const buildingAt = (x, z, pad = 0) => buildings.find(b => { b.toLocal(x, z, _l); return Math.abs(_l.x) < b.m.w / 2 + pad && Math.abs(_l.z) < b.m.d / 2 + pad; });
 
 // ---------- здание ----------
