@@ -3,6 +3,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
+import * as River from './river.js';
 
 const { min, max, round, floor, random } = Math, K = Object.keys(D.KIN), clamp = (v, a = 0, b = 100) => max(a, min(b, v));
 export const fresh = () => ({ s: Object.fromEntries(K.map(k => [k, 55])), fav: {}, due: null, at: 0 });
@@ -18,6 +19,7 @@ export function parts(k, T = R.town()) {
   if (k === 'work') { add(['Работают за еду', 'Платят', 'Платят щедро'][d.wage], [-9, 8, 18][d.wage]); add(L.work === 1 ? 'Усиленный труд' : 'Выходные', [0, -16, 12][L.work]); add(T.power ? 'Ток в цехах' : 'Цеха без тока', T.power ? 6 : -6); add('Своё производство', min(9, C.shops().filter(w => w.k > 0).length * 3)); add('Военное положение', gov('martial') ? -12 : 0); add('Тяжёлый налог', d.tax === 2 ? -9 : 0); }
   if (k === 'arms') { const ok = T.def >= min(140, 12 + S.day * 3); add(ok ? 'Стены держат' : 'Стены смешные', ok ? 12 : -13); add('Граница закрыта', round((d.rim || 0) * 12)); add((S.stock.ammo9 || 0) >= 20 ? 'Патроны есть' : 'Патронов нет', (S.stock.ammo9 || 0) >= 20 ? 6 : -7); add('Комендантский час', L.night ? 6 : 0); add('Военное положение', gov('martial') ? 14 : 0); add('Торгаши у власти', gov('trade') ? -7 : 0); }
   if (k === 'new') { add(T.beds > T.pop ? 'Есть свободные койки' : 'Спят по двое', T.beds > T.pop ? 9 : T.beds < T.pop ? -18 : -4); add(L.sick === 2 ? 'Гонят людей' : 'Двери открыты', [0, 12, -20][L.sick]); add(['Паёк поровну', 'Паёк по труду', 'Впроголодь'][L.food], [6, -6, -16][L.food]); add('Весело', S.morale > 65 ? 8 : S.morale < 35 ? -8 : 0); add('Военное положение', gov('martial') ? -12 : 0); }
+  for (const q of K) { const n = River.quarter(q); if (n) add(q === k ? 'Своя улица' : 'Чужая улица', q === k ? min(15, n * 3) : -min(6, n)); }
   add('Свои в совете', min(16, posts * 8)); add('Свежая память', round(st().fav[k] || 0)); return P.filter(p => p[0]);
 }
 export const goal = (k, T) => clamp(parts(k, T).reduce((a, p) => a + p[1], 0));

@@ -5,7 +5,7 @@ import { SITES, REG, FAR, SPAWN } from './world.js';
 import { STATES } from './lands.js';
 import * as C from './city.js';
 import * as Ward from './ward.js';
-import * as Clans from './clans.js'; import * as Care from './care.js'; import * as Trade from './trade.js';
+import * as Clans from './clans.js'; import * as Care from './care.js'; import * as Trade from './trade.js'; import * as River from './river.js';
 
 export let S = null;
 export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() {}, squad: () => 0 };     // сообщения наружу (заполняет main.js)
@@ -116,8 +116,8 @@ const cel = k => mine().filter(s => S.b[s[0]].cel?.k === k).length;   // под�
 export const val = (k, f = (b, v) => v) => mine().reduce((a, s) => { const b = S.b[s[0]]; return kind(s[1]) === k ? a + f(b, D.KINDS[k].v[b.l - 1]) * (1 + (b.up || 0) * D.FLOOR_UP) * (spec(s[0])?.v || 1) * (b.c < 30 ? .4 : 1) : a; }, 0), num = id => S.put.filter(p => p.id === id).length;
 /** Ток: генератор тянет восемь нагрузок, цеха и больницы весят вдвое. Сеть работает без генератора */
 export function power() {
-  const grid = !!C.tech('grid'), g = S.put.filter(p => p.id === 'generator' && !p.off).length, reg = baseReg(), load = mine().filter(s => regOf(s[0]) === reg).reduce((a, s) => a + (/factory|lab|clinic/.test(kind(s[1])) ? 2 : 1), 0) + num('turret'), cap = g * 8, burn = grid || !g ? 0 : round(max(.6, load * .3) * 10) / 10;
-  const why = grid ? '' : !g ? 'Генератора нет' : (S.stock.fuel || 0) <= 0 ? 'Нет топлива на складе' : load > cap ? 'Перегрузка: нужен ещё генератор' : ''; return { on: !why, why, grid, load, cap, burn };
+  const grid = !!C.tech('grid'), g = S.put.filter(p => p.id === 'generator' && !p.off).length, reg = baseReg(), load = mine().filter(s => regOf(s[0]) === reg).reduce((a, s) => a + (/factory|lab|clinic/.test(kind(s[1])) ? 2 : 1), 0) + num('turret'), dam = River.watts(), cap = g * 8 + dam, rest = max(0, load - dam), burn = grid || !g || !rest ? 0 : round(max(.6, rest * .3) * 10) / 10;
+  const why = grid ? '' : !g && !dam ? 'Генератора нет' : rest && g && (S.stock.fuel || 0) <= 0 ? 'Нет топлива на складе' : load > cap ? 'Перегрузка: нужен ещё генератор' : ''; return { on: !why, why, grid, load, cap, burn };
 }
 /** Что курс посёлка делает с выработкой за день */
 const COURSE_FX = { war: { can: 1.1 }, gold: { tokens: 1.35 }, mind: { parts: 1.2, can: .9 }, bread: { can: 1.25, scrap: .9, stone: .9 }, iron: { wood: 1.25, stone: 1.25, scrap: 1.25 } };
@@ -152,7 +152,7 @@ function dawn() {
   H.event('dawn'); save();
 }
 /** Выручка караванов: поезд, дороги, уложенное полотно */
-export const tradeMul = () => Care.trade() * Trade.trade() * (course('gold') ? 1.2 : 1) * (S.d.train.ok ? 1.5 : 1) * (C.tech('roads') ? 1.25 : 1) * (1 + min(.4, num('road') * .02)) * (S.d.dip.res?.k === 'trade' ? 1.25 : 1) * (1 + bf('trade') / 100);
+export const tradeMul = () => Care.trade() * Trade.trade() * River.bumps() * (course('gold') ? 1.2 : 1) * (S.d.train.ok ? 1.5 : 1) * (C.tech('roads') ? 1.25 : 1) * (1 + min(.4, num('road') * .02)) * (S.d.dip.res?.k === 'trade' ? 1.25 : 1) * (1 + bf('trade') / 100);
 /** Выигрыш за игры: чем чаще побеждаешь за день, тем меньше охотников ставить против тебя */
 export const purse = n => { const w = S.d.win?.[0] === S.day ? S.d.win[1] : 0; S.d.win = [S.day, w + 1]; n = max(1, round(n * max(.2, .75 ** w))); add('tokens', n); return n; };
 export const newcomers = n => { const used = new Set((S?.folk || []).map(f => f.n)); return Array.from({ length: n }, () => { const nm = pick(D.NAMES.filter(q => !used.has(q)).concat(used.size < D.NAMES.length ? [] : D.NAMES)); used.add(nm); const f = D.isFem(nm); return { n: nm, m: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : 'hair_short', hairColor: pick(D.LOOK.hair), skin: pick(D.LOOK.skin), jacket: pick(D.LOOK.jacket), pants: pick(D.LOOK.pants) }, job: 'free', pro: pick(Object.keys(D.PROS)), sec: random() < .7 ? random() < [.18, .45, .05][S.d.laws.sick] ? 'sick' : pick(['brother', 'deserter', 'thief', 'teacher']) : null, day: S.day }; }); };

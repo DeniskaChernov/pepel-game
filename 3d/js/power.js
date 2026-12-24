@@ -8,7 +8,7 @@ import * as ui from './ui.js';
 
 export const REACH = 45;
 const { hypot, sin, cos, max, floor } = Math, WIRED = /^(turret|lamp|tower|booth|market)$/; let X, net = null, state = null; export function init(ctx) { X = ctx; }
-const gens = () => X.placed.filter(o => o.p.id === 'generator' && !o.p.off);
+const gens = () => X.placed.filter(o => o.p.id === 'generator' && !o.p.off || o.p.id === 'dam');
 /** Доходит ли ток до точки */
 export const at = (x, z) => { state ||= R.power(); return state.on && (state.grid || gens().some(g => hypot(g.x - x, g.z - z) < REACH)); };
 /** После любой перемены: свет в домах, фонари и провода */

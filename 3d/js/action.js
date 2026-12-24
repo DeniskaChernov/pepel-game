@@ -9,6 +9,7 @@ import * as C from './city.js';
 import * as deep from './deep.js';
 import * as tales from './tales.js';
 import * as Capers from './capers.js';
+import * as Wild from './wild.js';
 import * as ui from './ui.js';
 import * as Blaze from './blaze.js';
 import * as Dead from './dead.js';
@@ -105,7 +106,7 @@ function fate(n, t, f) {
   if (f.spawn) for (let i = 0; i < f.spawn; i++) { const p = free(X.hero.x, X.hero.z, 14); if (p && dist(p, X.hero) > 4) X.spawn(p.x, p.z, i % 2 ? 'zombie_m' : 'zombie_f').seen = 10; } const eff = [f.mor && `настроение ${f.mor > 0 ? '+' : ''}${f.mor}`, f.know && `знания +${f.know}`, f.heal && `здоровье +${f.heal}`].filter(Boolean).join(', '); ui.dialog(n, t + (eff ? `\n\n${eff[0].toUpperCase() + eff.slice(1)}.` : ''), [['Дальше', () => f.join && R.join(R.newcomers(1))]]);
 }
 function schedule() { if (W.cell.on) return;
-  if (!d.evn) d.evn = now() + 7; if (now() < d.evn || Drama.rest() || Drama.wave() || raidOn || bossOn || X.hero.ride || ui.isOpen()) return; d.evn = now() + 7 + random() * 9; const base = R.hasBase(), W8 = { story: 3, drop: 2, trade: 1.5, pack: S.day > 2 ? 1.6 : 0, river: S.day > 5 ? .9 : 0, ...More.weights(S), ...Capers.weights(S), horde: S.day > 1 ? 2 : 0, ambush: S.day > 1 ? 2 : 0, post: base && S.day > 3 ? 1.6 : 0, fire: base && S.day > 4 ? Blaze.weight() : 0 }; const past = d.lastEv ||= []; for (const k of past) if (k !== 'echo') W8[k] = 0; let q = random() * Object.values(W8).reduce((a, b) => a + b); for (const [k, v] of Object.entries(W8)) if (v && (q -= v) <= 0) return past.unshift(k), past.splice(4), (EVENTS[k] || Capers.EVENTS[k])();
+  if (!d.evn) d.evn = now() + 7; if (now() < d.evn || Drama.rest() || Drama.wave() || raidOn || bossOn || X.hero.ride || ui.isOpen()) return; d.evn = now() + 7 + random() * 9; const base = R.hasBase(), W8 = { story: 3, drop: 2, trade: 1.5, pack: S.day > 2 ? 1.6 : 0, river: S.day > 5 ? .9 : 0, ...More.weights(S), ...Capers.weights(S), ...Wild.weights(S), horde: S.day > 1 ? 2 : 0, ambush: S.day > 1 ? 2 : 0, post: base && S.day > 3 ? 1.6 : 0, fire: base && S.day > 4 ? Blaze.weight() : 0 }; const past = d.lastEv ||= []; for (const k of past) if (k !== 'echo') W8[k] = 0; let q = random() * Object.values(W8).reduce((a, b) => a + b); for (const [k, v] of Object.entries(W8)) if (v && (q -= v) <= 0) return past.unshift(k), past.splice(4), (EVENTS[k] || Wild.EVENTS[k] || Capers.EVENTS[k])();
 }
 function acts(dt) {
   for (const a of [...d.acts]) {

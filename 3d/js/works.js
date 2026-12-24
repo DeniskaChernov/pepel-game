@@ -56,11 +56,21 @@ export function flow() {
 function drink(o) { const c = o.p; if ((c.w || 0) > now()) return ui.msg('Бак набирается. Капает так медленно, что слышно каждую', ''); c.w = now() + 8; R.S.h.thi = 100; R.give([['water', 5]]); X.snd('drip'); ui.msg(d.wet ? `Домов с краном: ${d.wet}` : 'Дотяни трубы до домов: в каждом появится кран', ''); }
 
 // ---------- дом на дереве ----------
-const perch = o => ({ x: o.x + sin(o.p.a) * 1.46, z: o.z + cos(o.p.a) * 1.46 });
-function climb(o) { up = { o, off: 0 }; Object.assign(X.hero, perch(o), { a: o.p.a, hy: 3.6 }); up.z0 = X.view.want; X.view.want = max(X.view.want, 21); X.snd('step'); ui.msg('Здесь не достанут. Чтобы слезть, просто иди', ''); }
+const high9 = o => o.p.id === 'catwalk' ? 3 : 3.6, perch = o => o.p.id === 'catwalk' ? { x: o.x, z: o.z } : ({ x: o.x + sin(o.p.a) * 1.46, z: o.z + cos(o.p.a) * 1.46 });
+function climb(o) { up = { o, off: 0 }; Object.assign(X.hero, perch(o), { a: o.p.a, hy: high9(o) }); up.z0 = X.view.want; X.view.want = max(X.view.want, 21); X.snd('step'); ui.msg('Здесь не достанут. Чтобы слезть, просто иди', ''); }
 export function down() { if (!up) return; const h = X.hero, f = foot(up.o); h.hy = 0; h.x = f.x; h.z = f.z; X.view.want = up.z0; up = null; }
 function sit(dt) {
-  if (!up) return; const h = X.hero, o = up.o, p = perch(o); if (!X.placed.includes(o) || R.S.h.hp <= 0) return down(); up.off = hypot(h.x - p.x, h.z - p.z) > .01 ? up.off + dt : max(0, up.off - dt); if (up.off > .35) return down(); h.x = p.x; h.z = p.z; h.hy = o.y + 3.6 - X.floorY(p.x, p.z);
+  if (!up) return; if (up.to) { const h = X.hero, r = up.to, q = r.q; r.t += dt / r.T; if (!X.placed.includes(q) || R.S.h.hp <= 0) return down(); const t = min(1, r.t), s = min(.5, dist(r.a, q) * .02) * 4 * t * (1 - t); h.x = r.a.x + (q.x - r.a.x) * t; h.z = r.a.z + (q.z - r.a.z) * t; h.hy = r.y + (q.y - r.y) * t + 3 - s - X.floorY(h.x, h.z); h.A.move('Walk', 1.2); if (t >= 1) { up.o = q; up.to = null; } return; } const h = X.hero, o = up.o, p = perch(o); if (!X.placed.includes(o) || R.S.h.hp <= 0) return down(); up.off = hypot(h.x - p.x, h.z - p.z) > .01 ? up.off + dt : max(0, up.off - dt); if (up.off > .35) return down(); h.x = p.x; h.z = p.z; h.hy = o.y + high9(o) - X.floorY(p.x, p.z);
+}
+
+/** Мостки: помост держит доски к двум ближайшим в 26 м, по ним ходят над толпой */
+let planks = [], pkey = ''; const pals = o => of('catwalk').filter(q => q !== o && dist(q, o) < 26).sort((a, b) => dist(a, o) - dist(b, o)).slice(0, 2), linked = o => of('catwalk').filter(q => q !== o && (pals(o).includes(q) || pals(q).includes(o)));
+const next = o => { const h = X.hero; return linked(o).sort((a, b) => turn(h, a) - turn(h, b))[0]; }, turn = (h, q) => abs(((atan2(q.x - h.x, q.z - h.z) - h.a) % 6.283 + 9.425) % 6.283 - PI);
+function stroll(q) { up.to = { q, t: 0, a: perch(up.o), y: up.o.y, T: max(.8, dist(up.o, q) / 3.4) }; X.hero.a = atan2(q.x - up.o.x, q.z - up.o.z); }
+function lay9() {
+  const Z = of('catwalk'), k = Z.map(o => o.x + ':' + o.z).join(); if (k === pkey) return; pkey = k; for (const m of planks) { m.removeFromParent(); m.geometry.dispose(); } planks = [];
+  Z.forEach((a, i) => linked(a).forEach(b => { if (Z.indexOf(b) < i) return; const L = dist(a, b), A = atan2(b.x - a.x, b.z - a.z), n = ceil(L / .34); const m = new THREE.InstancedMesh(new THREE.BoxGeometry(1.05, .05, .29), lay9.m ||= new THREE.MeshStandardMaterial({ color: '#7d6246', roughness: .92 }), n + 2), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1); for (let j = 0; j < n; j++) { const t = (j + .5) / n, s = min(.5, L * .02) * 4 * t * (1 - t); M.compose(V.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t + 2.96 - s, a.z + (b.z - a.z) * t), Q.setFromEuler(new THREE.Euler(0, A + sin(j * 9.1) * .05, 0)), S1.set(.92 + sin(j * 5.3) * .08, 1, 1)); m.setMatrixAt(j, M); }
+    const Y = atan2(b.y - a.y, L); for (const s of [-1, 1]) { M.compose(V.set((a.x + b.x) / 2 + cos(A) * .5 * s, (a.y + b.y) / 2 + 3.8, (a.z + b.z) / 2 - sin(A) * .5 * s), Q.setFromEuler(new THREE.Euler(-Y, A, 0, 'YXZ')), S1.set(.045, .9, L / .29)); m.setMatrixAt(n + (s > 0 ? 1 : 0), M); } m.castShadow = m.receiveShadow = true; m.frustumCulled = false; X.scene.add(m); planks.push(m); }));
 }
 function nest() {
   const h = X.hero, n = X.foes.filter(e => !e.man && dist(e, h) < 60).length, b = W.buildings.filter(b => !b.owner && dist(b, h) < 140).sort((a, b) => dist(a, h) - dist(b, h))[0];
@@ -85,11 +95,11 @@ export function site(q = pick(D.SITE.filter(q => q.k !== d.last))) {
 }
 export function dawn() { if (!d || !R.S.d.town) return; const n = of('wonder').filter(o => o.p.s === 3).length; if (n) { mood(4); R.S.stock.tokens = (R.S.stock.tokens || 0) + 10; } if (R.S.folk.length > 2 && R.S.day - (d.site || 0) > 3 && random() < .4) X.after(5, () => site()); }
 
-const USE = { tunnel: ['В подземный ход', dive], zip: ['Прокатиться', board], pumptower: ['Набрать воды', drink], treehouse: ['Залезть', climb] };
+const USE = { tunnel: ['В подземный ход', dive], zip: ['Прокатиться', board], pumptower: ['Набрать воды', drink], treehouse: ['Залезть', climb], catwalk: ['Залезть', climb] };
 export function cand(c, f) {
-  if (!d) return; const h = X.hero; if (h.car || h.ride || ride) return; if (up) return c(-20, { t: 'Штаб', x: h.x, z: h.z, do: nest });
+  if (!d) return; const h = X.hero; if (h.car || h.ride || ride) return; if (up?.o.p.id === 'catwalk') { const q = next(up.o); return q && c(-20, { t: 'По доскам', x: q.x, z: q.z, do: () => stroll(q) }); } if (up) return c(-20, { t: 'Штаб', x: h.x, z: h.z, do: nest });
   for (const o of X.placed) { if (abs(o.x - f.x) > 9 || dist(o, f) > o.half + 1.6) continue; const s = dist(o, f) - o.half + .3; if (o.p.id === 'wonder') c(s, { t: (o.p.s || 0) < 3 ? 'Строить чудо' : 'Пить чай', x: o.x, z: o.z, do: () => raise(o) }); const u = USE[o.p.id]; if (u) c(s, { t: u[0], x: o.x, z: o.z, do: () => chased() && o.p.id === 'pumptower' ? ui.msg('Не до воды!', 'bad') : u[1](o) }); }
 }
 export const busy = () => ride || up;
-export function step(dt) { if (!d) return; glide(dt); sit(dt); if ((tick -= dt) < 0) { tick = .12; moats(); } if ((slow -= dt) < 0) { slow = 1.5; rig(); wonders(); const n = flow(); if (n !== d.wet) { if (n > (d.wet || 0)) ui.msg(`Вода дошла. Домов с краном: ${n}`, 'good'); d.wet = n; } } }
+export function step(dt) { if (!d) return; glide(dt); sit(dt); if ((tick -= dt) < 0) { tick = .12; moats(); } if ((slow -= dt) < 0) { slow = 1.5; rig(), lay9(); wonders(); const n = flow(); if (n !== d.wet) { if (n > (d.wet || 0)) ui.msg(`Вода дошла. Домов с краном: ${n}`, 'good'); d.wet = n; } } }
 export function enter() { d = R.S.d.wk = { site: 0, last: '', wet: 0, ...R.S.d.wk }; ride = up = null; key = '-'; slow = 0; const h = X.hero; h.hy = 0; if (W.inLake(h.x, h.z) && !W.ice.on) { const o = of('zip').sort((a, b) => dist(a, h) - dist(b, h))[0]; if (o) Object.assign(h, foot(o)); } }

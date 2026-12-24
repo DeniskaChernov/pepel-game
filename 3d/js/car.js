@@ -5,6 +5,8 @@ import { KIT, part, mat, worldMat } from './gfx.js';
 import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js';
+import * as Wild from './wild.js';
+import * as River from './river.js';
 import * as C from './city.js';
 import * as deep from './deep.js';
 import * as ui from './ui.js';
@@ -21,7 +23,7 @@ export const boxW = s => Object.entries(s.box || {}).reduce((a, [k, n]) => a + D
 export function model(s) {
   const n = 'car_' + s.t, k = KIT[n], m = worldMat({ car: 1, lit: 1, see: false, tint: s.col || '#ffffff' }), g = new THREE.Group(), q = { s, k, m, g, v: 0, st: 0, dir: s.a, wheels: [], body: new THREE.Group() }; g.add(q.body); q.body.add(part(n, m)); const big = k.wr > .43 && KIT.wheel_big;
   for (const wz of k.wz) for (const e of k.wx ? [1, -1] : [1]) { const w = part(big ? 'wheel_big' : 'wheel', mat('held')); w.position.set(e * k.wx, k.wr, wz); w.scale.setScalar(k.wr / (big ? .46 : .31)); if (e < 0) w.rotation.z = PI; w.rotation.order = 'YXZ'; g.add(w); q.wheels.push({ w, front: wz > 0, s: e }); }
-  const top = k.lo[1] + k.sz[1] - .1, add = (id, x, y, z, ry = 0) => { const p = part(id, mat('held')); p.position.set(x, y, z); p.rotation.y = ry; q.body.add(p); return p; }; if (has(s, 'ram')) add('m_ram', 0, 0, k.L / 2 - .12); if (has(s, 'plate')) { add('m_plate', k.W / 2 - .02, 0, 0); add('m_plate', -k.W / 2 + .02, 0, 0, PI); } if (has(s, 'rack')) add('m_rack', 0, top, -.25); for (const [m, dx] of [['heavy', -.02], ['cage', 0]]) if (has(s, m) && KIT['m_' + m]) { add('m_' + m, k.W / 2 + dx, 0, 0); add('m_' + m, -k.W / 2 - dx, 0, 0, PI); } for (const m of TOP) if (has(s, m) && KIT['m_' + m]) q.gun = add('m_' + m, 0, top, -.2);
+  const top = k.lo[1] + k.sz[1] - .1, add = (id, x, y, z, ry = 0) => { const p = part(id, mat('held')); p.position.set(x, y, z); p.rotation.y = ry; q.body.add(p); return p; }; if (has(s, 'ram')) add('m_ram', 0, 0, k.L / 2 - .12); if (has(s, 'loud') && !has(s, 'gun')) add('m_loud', 0, top, -.9); if (has(s, 'plate')) { add('m_plate', k.W / 2 - .02, 0, 0); add('m_plate', -k.W / 2 + .02, 0, 0, PI); } if (has(s, 'rack')) add('m_rack', 0, top, -.25); for (const [m, dx] of [['heavy', -.02], ['cage', 0]]) if (has(s, m) && KIT['m_' + m]) { add('m_' + m, k.W / 2 + dx, 0, 0); add('m_' + m, -k.W / 2 - dx, 0, 0, PI); } for (const m of TOP) if (has(s, m) && KIT['m_' + m]) q.gun = add('m_' + m, 0, top, -.2);
   if (has(s, 'flame') && KIT.m_flame) add('m_flame', 0, .42, k.L / 2 - .35); if (has(s, 'lights') && KIT.m_lights) add('m_lights', 0, top + .06, .45); if (has(s, 'blade') && KIT.m_blade) for (const w of q.wheels) { const p = part('m_blade', mat('held')); p.position.x = .12; w.w.add(p); }
   return q;
 }
@@ -38,12 +40,12 @@ export function hurt(d) { if (!car) return; car.s.hp = max(0, car.s.hp - d * sta
 export function sit() { const c = car.s, h = X.hero; if (c.hp < 40 || c.fuel <= 0) return ui.open('car', S.cars.indexOf(c)); h.car = c; car.dir = c.a; car.v = 0; h.A.obj.visible = !!def(c).open; h.A.hold(''); ui.msg(`${def(c).n}: джойстик задаёт газ и направление`); }
 export const seat = () => ({ moto: .3, buggy: -.05, tractor: .62 })[car.s.t] ?? 0;
 export function leave() { const c = car.s, h = X.hero, q = car.k.W / 2 + .8; h.car = null; h.x = c.x + cos(c.a) * q; h.z = c.z - sin(c.a) * q; h.a = c.a; car.v = 0; h.A.obj.visible = true; W.collide(h, .3, 'me'); X.motor(false); X.hold(); }
-export function horn() { X.snd('horn'); X.hero.noise = max(X.hero.noise, 60); for (const e of X.foes) if (dist(e, X.hero) < 60) e.seen = 9; }
+export function horn() { if (Wild.tune()) return; X.snd('horn'); X.hero.noise = max(X.hero.noise, 60); for (const e of X.foes) if (dist(e, X.hero) < 60) e.seen = 9; }
 /** Герой не проходит сквозь стоящие машины */
 export function block(h) { for (const q of [...rigs, ...still]) { const c = q.s; if (c === h.car || abs(h.x - c.x) > q.k.L || abs(h.z - c.z) > q.k.L) continue; const w = q.k.W / 2 + .3, l = q.k.L / 2 + .25, dx = h.x - c.x, dz = h.z - c.z, lz = dx * sin(c.a) + dz * cos(c.a), lx = dx * cos(c.a) - dz * sin(c.a); if (abs(lx) < w && abs(lz) < l) { const k = w - abs(lx) < l - abs(lz) ? [sign(lx || 1) * w, lz] : [lx, sign(lz || 1) * l]; h.x = c.x + k[0] * cos(c.a) + k[1] * sin(c.a); h.z = c.z - k[0] * sin(c.a) + k[1] * cos(c.a); } } }
 
 export function drive(dt, wx, wz, m, auto) {   // auto: автопилот сам решает, когда сдать назад
-  const q = car, c = q.s, T = stat(c), G = W.ground(c.x, c.z), road = max(G.road, G.slab * .8, G.dirt * .7) > .35, top = road ? T.v : T.off; let st = 0;
+  const q = car, c = q.s, T = stat(c), G = W.ground(c.x, c.z), road = max(G.road, G.slab * .8, G.dirt * .7) > .35, top = road ? T.v * River.bumps() : T.off; let st = 0;
   if (m > .15 && c.fuel > 0) { const want = atan2(wx, wz), df = wrap(want - c.a), back = auto ? auto.rev > 0 : abs(df) > 2.3 && q.v < 3; st = back && !auto ? clamp(-wrap(df + PI), -1, 1) : clamp(df * 1.6, -1, 1); const goal = back ? -4 : top * m * (abs(df) > 1.1 ? auto ? .3 : .55 : 1); q.v += clamp(goal - q.v, -13 * dt, T.v * .43 * dt); c.fuel = max(0, c.fuel - abs(q.v) * dt * .0022 * T.use); if (!c.fuel) ui.msg('Бак пуст', 'bad'); } else q.v *= 1 - min(1, 1.6 * dt);
   { const V = def(c); if (V.heal) R.S.h.hp = min(R.maxHp(), R.S.h.hp + V.heal * dt); if (V.tune && (q.tune = (q.tune || 0) - dt) < 0) { q.tune = 5; X.snd('tune', .5); X.hero.noise = max(X.hero.noise, 46); for (const e of X.foes) if (dist(e, c) < 46) e.seen = max(e.seen || 0, 5); } }
   q.st += (st - q.st) * min(1, dt * 9); c.a += q.st * dt * clamp(abs(q.v) / 4, 0, 1) * (q.k.L > 5.2 ? 1.5 : 1.95) * sign(q.v || 1);

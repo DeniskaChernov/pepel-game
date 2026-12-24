@@ -29,6 +29,7 @@ export function put(id, cx, cz, r, o = {}) {
   obj.push(q); return q;
 }
 /** Убрать дворовое: сезон сменился, расставим заново */
+export function clearOut(o) { const i = obj.indexOf(o); if (i < 0) return; o.m.removeFromParent(); o.cs.forEach(W.removeCollider); obj.splice(i, 1); }
 export function unyard() { for (const o of obj.filter(o => o.yard)) { o.m.removeFromParent(); o.cs.forEach(W.removeCollider); obj.splice(obj.indexOf(o), 1); } }
 function clear() { for (const o of obj) { o.m.removeFromParent(); o.cs.forEach(W.removeCollider); } obj.length = 0; }
 export const at = id => obj.find(o => o.id === id), places = () => obj;
