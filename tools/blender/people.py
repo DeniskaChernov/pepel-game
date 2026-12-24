@@ -230,6 +230,18 @@ def build(name, S):
         if st == 'long':
             hr = take(h, 'hair_long', grp('helper-hair') & (co[:, 2] > neckZ - .10) & ~((co[:, 1] < H[1] + .045) & (co[:, 2] < H[2] + .052))); hr.vertex_groups.clear(); hr.vertex_groups.new(name='head').add(list(range(len(hr.data.vertices))), 1, 'REPLACE'); modifier(hr, 'SOLIDIFY', thickness=.004, offset=1, use_rim_only=True)
             pieces.append(('hair_long', hr, 1700, 3, lambda o: strands(o, S['hairc'], 'down', .006), .02))
+        if st in ('crop', 'mohawk'):
+            m = body & (sc > (.25 if st == 'crop' else .1)); m &= (np.abs(co[:, 0]) < .03) if st == 'mohawk' else True
+            hr = take(h, 'hair_' + st, m); p = coords(hr); n = normals(hr); q = p - H; bm = bmesh.new(); bm.from_mesh(hr.data); edge = np.array([v.is_boundary for v in bm.verts]); bm.free()
+            vol = .0045 + .004 * ss(.05, .1, q[:, 2]) if st == 'crop' else .02 + .042 * ss(.04, .11, q[:, 2]) * ss(.032, .012, np.abs(q[:, 0])) + (noise(p, 60, 8) - .5) * .018; vol = np.where(edge, -.001, vol)
+            setco(hr, p + n * vol[:, None]); modifier(hr, 'SMOOTH', factor=.3, iterations=1); pieces.append(('hair_' + st, hr, 650, 3, lambda o, k=.002 if st == 'crop' else .009: strands(o, S['hairc'], 'back', k), .02))
+        if st == 'bob':
+            hr = take(h, 'hair_bob', grp('helper-hair') & (co[:, 2] > H[2] - .095) & ~((co[:, 1] < H[1] + .045) & (co[:, 2] < H[2] + .052))); hr.vertex_groups.clear(); hr.vertex_groups.new(name='head').add(list(range(len(hr.data.vertices))), 1, 'REPLACE')
+            p = coords(hr); q = p - H; w = ss(.05, -.08, q[:, 2]); p[:, 0] *= 1 + .1 * w; p[:, 1] += .012 * w * ss(0, .1, q[:, 1]); setco(hr, p); modifier(hr, 'SOLIDIFY', thickness=.004, offset=1, use_rim_only=True); pieces.append(('hair_bob', hr, 1000, 3, lambda o: strands(o, S['hairc'], 'down', .007), .02))
+        if st == 'beard':
+            q = co - H; ax = np.abs(q[:, 0]); lip = weight(h, 'lips'); m = body & (wh > .3) & (q[:, 2] > -.128) & (q[:, 1] < .06 + .55 * (q[:, 2] + .06)) & (lip < .05) & ((q[:, 2] < -.066 + .034 * ss(.03, .062, ax)) | ((np.abs(q[:, 2] + .058) < .011) & (ax < .04) & (q[:, 1] < .0)))
+            hr = take(h, 'beard', m); p = coords(hr); n = normals(hr); q = p - H; bm = bmesh.new(); bm.from_mesh(hr.data); edge = np.array([v.is_boundary for v in bm.verts]); bm.free()
+            vol = .006 + .016 * ss(-.06, -.1, q[:, 2]) * ss(.03, -.02, q[:, 1]) + (noise(p, 70, 9) - .5) * .002; vol = np.where(edge, -.0005, vol); setco(hr, p + n * vol[:, None] + np.c_[np.zeros(len(p)), np.zeros(len(p)), -.6 * np.maximum(vol - .008, 0)]); modifier(hr, 'SMOOTH', factor=.4, iterations=2); pieces.append(('beard', hr, 900, 3, lambda o: strands(o, S['hairc'], 'back', .006), .02))
         if st == 'hat':
             q = co - H; hr = take(h, 'hair_hat', body & (wh > .5) & (q[:, 2] > .035 + .35 * np.clip(-q[:, 1] - .0, -1, 0) * 0 - .25 * np.clip(q[:, 1], 0, .2)) ); p = coords(hr); n = normals(hr); q = p - H
             setco(hr, p + n * (.012 + .012 * ss(.07, .12, q[:, 2]))[:, None]); modifier(hr, 'SMOOTH', factor=.5, iterations=8); modifier(hr, 'SOLIDIFY', thickness=.008, offset=0, use_rim_only=True)
@@ -258,7 +270,7 @@ def build(name, S):
     for o in lo.values(): o.select_set(True)
     bpy.context.view_layer.objects.active = lo['skin']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.002); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     for nm, o in lo.items():
-        k = {'skin': 1.35, 'eyes': 1.6}.get(nm, 1.1 if nm.startswith('hair') else 1.); u = np.empty(len(o.data.loops) * 2); o.data.uv_layers[0].data.foreach_get('uv', u); o.data.uv_layers[0].data.foreach_set('uv', u * k)
+        k = {'skin': 1.35, 'eyes': 1.6}.get(nm, (1.1 if nm in ('hair_short', 'hair_long') else .75) if nm.startswith('hair') or nm == 'beard' else 1.); u = np.empty(len(o.data.loops) * 2); o.data.uv_layers[0].data.foreach_get('uv', u); o.data.uv_layers[0].data.foreach_set('uv', u * k)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
     # ---------- запекание ----------
     sc_ = bpy.context.scene; sc_.render.engine = 'CYCLES'; sc_.cycles.device = 'CPU'; sc_.cycles.samples = 1; sc_.render.bake.margin = 6
@@ -310,8 +322,8 @@ def preview(name, rig):
 
 E = 'expression/units/caucasian/'
 CAST = {
-    'hero_m': dict(macro=dict(gender=1, age=.5, muscle=.68, weight=.48, height=.55, proportions=.75), skin='c48e6c', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='2b1d13', stubble=.55, hair=['short', 'hat'], iris='4d6472'),
-    'hero_f': dict(macro=dict(gender=0, age=.45, muscle=.6, weight=.42, height=.55, proportions=.8, cupsize=.4), skin='cf9b7b', lips='b0625a', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='3a281b', hair=['long', 'hat'], iris='52633f', loose=.8, dirt=.22),
+    'hero_m': dict(macro=dict(gender=1, age=.5, muscle=.68, weight=.48, height=.55, proportions=.75), skin='c48e6c', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='2b1d13', stubble=.55, hair=['short', 'hat', 'crop', 'mohawk', 'long', 'beard'], iris='4d6472'),
+    'hero_f': dict(macro=dict(gender=0, age=.45, muscle=.6, weight=.42, height=.55, proportions=.8, cupsize=.4), skin='cf9b7b', lips='b0625a', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='3a281b', hair=['long', 'hat', 'short', 'bob'], iris='52633f', loose=.8, dirt=.22),
     'trader': dict(macro=dict(gender=1, age=.82, muscle=.5, weight=.72, height=.5, proportions=.4), skin='b98062', jacket='5d6245', pants='4a4438', boots='2f251c', hairc='8b8781', brow='77716a', stubble=1.5, hair=['short'], iris='5b6b74', jhem=-.03, scalp=.4),
     'zombie_m': dict(zombie=1, macro=dict(gender=1, age=.6, muscle=.42, weight=.28, height=.6, proportions=.4), skin='8f927b', jacket='6b7078', pants='4a4a4e', boots='332a22', hairc='3a332b', hair=['short'], sleeve=1.35, sleeve2=.75, leg2=1.45, dirt=.75, jstyle='shirt', collar=0, tris=.62, scalp=.5),
     'zombie_f': dict(zombie=1, macro=dict(gender=0, age=.55, muscle=.4, weight=.3, height=.5, proportions=.4), skin='9a9785', jacket='7d4a44', pants='4b5568', boots=None, hairc='4a3a2c', hair=['long'], sleeve=.7, sleeve2=1.2, leg=1.5, dirt=.75, jstyle='shirt', collar=0, tris=.62, loose=.7),

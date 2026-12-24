@@ -48,7 +48,7 @@ export function badge() { const e = $('mail'), n = R.S ? list().length : 0; if (
 /** Открыть первое письмо */
 export function open() {
   const m = list()[0]; if (!m) return; if (m.id === 'course') return course(); const q = MAIL.find(q => q.id === m.id); if (!q) { list().shift(); return badge(); } const w = WHO[q.from], st = STATES[w.k] || D.FACTIONS[w.k];
-  ui.letter({ face: face(q.from), from: w.n, sub: st && st.n !== w.n ? st.n : '', col: st?.c?.length > 3 ? st.c : '#e3a54d', t: q.t, x: q.x, a: q.a.map(([b, s, f]) => [b, s + (f.cost ? `. Отдать: ${R.costText(f.cost)}` : ''), () => answer(m, q, w, f), f.cost && !R.has(f.cost)]) });
+  ui.letter({ face: face(q.from), from: w.n, sub: st && st.n !== w.n ? st.n : '', col: st?.c?.length > 3 ? st.c : '#ffc233', t: q.t, x: q.x, a: q.a.map(([b, s, f]) => [b, s + (f.cost ? `. Отдать: ${R.costText(f.cost)}` : ''), () => answer(m, q, w, f), f.cost && !R.has(f.cost)]) });
 }
 function answer(m, q, w, f) {
   const S = R.S, d = S.d; if (f.cost && !R.pay(f.cost)) return ui.msg('Не хватает припасов', 'bad'); list().splice(list().indexOf(m), 1); d.mailOld.push(q.id); const out = [], cheat = f.risk && random() > f.risk;
@@ -59,7 +59,7 @@ function answer(m, q, w, f) {
 /** Карточки курса */
 export function course() {
   const d = R.S.d, wait = d.course ? max(0, (d.courseDay || 0) + 14 - R.S.day) : 0;
-  ui.cards('Куда ведём посёлок?', wait ? `Курс можно сменить через ${wait} дн.` : 'Курс выбирают на две недели. Он меняет весь посёлок.', Object.entries(COURSE).map(([k, q]) => ({ k, face: face(q.who), n: q.n, t: q.t, plus: q.plus, minus: q.minus, on: d.course === k })), wait ? null : k => { d.course = k; d.courseDay = R.S.day; d.mail = d.mail.filter(q => q.id !== 'course'); badge(); ui.banner(['Новый курс', COURSE[k].n, COURSE[k].plus[0], '#e3a54d']); R.save(); });
+  ui.cards('Куда ведём посёлок?', wait ? `Курс можно сменить через ${wait} дн.` : 'Курс выбирают на две недели. Он меняет весь посёлок.', Object.entries(COURSE).map(([k, q]) => ({ k, face: face(q.who), n: q.n, t: q.t, plus: q.plus, minus: q.minus, on: d.course === k })), wait ? null : k => { d.course = k; d.courseDay = R.S.day; d.mail = d.mail.filter(q => q.id !== 'course'); badge(); ui.banner(['Новый курс', COURSE[k].n, COURSE[k].plus[0], '#ffc233']); R.save(); });
 }
 /** Для самопроверки: все отправители и предметы существуют */
 export const check = () => MAIL.every(q => WHO[q.from] && q.a.every(([, , f]) => Object.keys({ ...f.cost, ...f.give }).every(k => D.ITEMS[k]))) && Object.values(COURSE).every(q => WHO[q.who]);

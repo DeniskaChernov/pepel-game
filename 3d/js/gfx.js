@@ -6,7 +6,7 @@ export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug'
 export const U = {                                    // общие юниформы всех материалов мира
   uCol: { value: null }, uNrm: { value: null }, uLeaf: { value: null }, uTime: { value: 0 }, uNight: { value: 0 },
   uHero: { value: new THREE.Vector3() },              // xy — экран (px), z — глубина героя
-  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uBuild: { value: new THREE.Vector4() }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
+  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uBuild: { value: new THREE.Vector4() }, uOwn: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -1e4, 0)) }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
 };
 
 export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = ver(url); });
@@ -35,7 +35,7 @@ let got = 0; export async function grab(url, n = 0) {
     return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
 }
-export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
@@ -78,8 +78,8 @@ const HOLE = `
 /** Цвет места: в мрачных углах краски гаснут и холодеют, в светлых теплеют. Поле настроения из plan.js, одна маленькая текстура */
 { const N = 160, a = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = Math.round(127.5 + 127.5 * mood(((i + .5) / N - .5) * SIZE, ((j + .5) / N - .5) * SIZE)); const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.uMood = { value: t }; }
 export const GRADE = (p, u = '') => `#include <opaque_fragment>
-  { ${u} float md = texture2D(uMood, ${p}.xz / ${SIZE}. + .5).r * 2. - 1., gl = max(0., -md), sn = max(0., md), lu = dot(gl_FragColor.rgb, vec3(.3, .58, .12)); vec3 cc = gl_FragColor.rgb; cc = mix(cc, lu * vec3(.78, .96, 1.06), gl * .36) * (1. - .12 * gl); cc = mix(vec3(lu), cc, 1. + .26 * sn) * mix(vec3(1.), vec3(1.07, 1.04, .94), sn); cc = max(cc, 0.);
-    if (uBuild.w > .01) { float bd = smoothstep(uBuild.z, uBuild.z + 22., length(${p}.xz - uBuild.xy) + 3. * sin(${p}.x * .13) * cos(${p}.z * .11)) * uBuild.w; float bl = dot(cc, vec3(.3, .58, .12)); cc = mix(cc, vec3(bl) * vec3(.74, .95, 1.2), ((1. - smoothstep(.0, .22, cc.r - cc.b)) * .55 + .16) * (1. - smoothstep(.12, .3, abs(cc.g - cc.r))) * uBuild.w); cc = mix(cc, vec3(.016, .026, .038) + bl * vec3(.2, .27, .33), bd * .86); }
+  { ${u} float md = texture2D(uMood, ${p}.xz / ${SIZE}. + .5).r * 2. - 1., gl = max(0., -md), sn = max(0., md), lu = dot(gl_FragColor.rgb, vec3(.3, .58, .12)); vec3 cc = gl_FragColor.rgb; cc = mix(cc, lu * vec3(.86, .97, 1.04), gl * .26) * (1. - .06 * gl); cc *= mix(vec3(.93, .99, 1.1), vec3(1.045, 1.01, .94), smoothstep(.03, .5, lu)); cc = mix(vec3(lu), cc, 1. + .26 * sn) * mix(vec3(1.), vec3(1.07, 1.04, .94), sn); cc = max(cc, 0.);
+    if (uBuild.w > .01) { float od = 1e3; for (int i = 0; i < 8; i++) od = min(od, length(${p}.xz - uOwn[i].xy) - uOwn[i].z); float bd = smoothstep(-1., 13., od + 2.5 * sin(${p}.x * .23) * cos(${p}.z * .19)) * uBuild.w; float bl = dot(cc, vec3(.3, .58, .12)); cc = mix(cc, vec3(bl) * vec3(.74, .95, 1.2), ((1. - smoothstep(.0, .22, cc.r - cc.b)) * .55 + .16) * (1. - smoothstep(.12, .3, abs(cc.g - cc.r))) * uBuild.w * uNight); float fg = .5 + .25 * sin(${p}.x * .09 + uTime * .11 + 1.7 * sin(${p}.z * .06)) + .25 * sin(${p}.z * .13 - uTime * .08 + 1.4 * sin(${p}.x * .05)); cc = mix(cc, mix(vec3(.05, .078, .108), vec3(.125, .165, .205), fg) * mix(3., 1., uNight) + bl * vec3(.2, .26, .3), bd * mix(.95, .72, smoothstep(2., 11., ${p}.y - uHeroPos.y))); }
     gl_FragColor.rgb = cc; }`;
 export function worldMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
@@ -110,7 +110,7 @@ export function worldMat(o = {}) {
       vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform sampler2D uMood; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost, uTop; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox, uBuild;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform sampler2D uMood; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost, uTop; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox, uBuild, uOwn[8];
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
@@ -194,7 +194,7 @@ export function part(name, material = mat('prop'), { cast = true, receive = true
 // ---------- свет и время суток ----------
 const KEY = [   // час, солнце, небо, земля, туман, яркость солнца, яркость неба, ночь
   [0, '#a6bbea', '#6a7ea8', '#2f3444', '#101828', 1.25, 2.3, 1], [4.6, '#a6bbea', '#6a7ea8', '#2f3444', '#141d30', 1.2, 2.3, 1], [6.2, '#ffb27a', '#949dc4', '#54473e', '#6b6a78', 2., 2.2, .55],
-  [8.5, '#ffe2b8', '#b4c6de', '#6e6250', '#9fadb4', 3.3, 2.3, 0], [13, '#fff0d8', '#bfd0e4', '#776a54', '#a9b6ba', 3.7, 2.4, 0], [17.2, '#ffd29a', '#b0b8d2', '#6c5c49', '#a89e94', 3.3, 2.2, 0], [19.6, '#ff9458', '#8b8cb8', '#554845', '#5d4f58', 2.4, 2.4, .6], [21, '#a6bbea', '#7f92ba', '#454a5a', '#182034', 1.7, 3.1, 1], [24, '#a6bbea', '#7a8db6', '#404556', '#121a2a', 1.75, 3.1, 1],
+  [8.5, '#ffdcaa', '#a9c0e0', '#665b4c', '#a3b3bc', 4.6, 1.75, 0], [13, '#fff0d4', '#b4cae6', '#74674f', '#b0bfc4', 5.2, 1.8, 0], [17.2, '#ffc98a', '#a6b2d4', '#65563f', '#b0a294', 4.7, 1.65, 0], [19.6, '#ff9458', '#8b8cb8', '#554845', '#5d4f58', 2.4, 2.4, .6], [21, '#a6bbea', '#7f92ba', '#454a5a', '#182034', 1.7, 3.1, 1], [24, '#a6bbea', '#7a8db6', '#404556', '#121a2a', 1.75, 3.1, 1],
 ].map(k => [k[0], ...k.slice(1, 5).map(c => new THREE.Color(c)), ...k.slice(5)]);
 export class Sky {
   constructor(scene, shadow = 2048) {
@@ -205,7 +205,7 @@ export class Sky {
   /** hour 0..24, c — центр кадра, span — полуширина кадра */
   update(hour, c, span, rain = 0) {
     let i = 0; while (KEY[i + 1][0] < hour) i++; const a = KEY[i], b = KEY[i + 1], t = (hour - a[0]) / (b[0] - a[0]), f = k => a[k] + (b[k] - a[k]) * t;
-    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * 1.25; U.uNight.value = this.night = f(7); { const m = this.mood || 0, g = max(0, -m), s = max(0, m), w = this.night; this.sun.intensity *= 1.1 - g * .26 + s * .1; this.hemi.intensity *= .88 - g * .1 + s * .14; this.sun.color.lerp(_g.set(m < 0 ? '#c4d4dc' : '#ffdf9e'), m < 0 ? g * .55 * (1 - w) : s * .3 * (1 - w)); this.fog.color.lerp(_g.set(m < 0 ? '#3d4a4e' : '#d6cba6'), m < 0 ? g * .6 * (1 - w * .7) : s * .3 * (1 - w)); this.scene.background.copy(this.fog.color); }
+    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * 1.25; U.uNight.value = this.night = f(7); { const m = this.mood || 0, g = max(0, -m), s = max(0, m), w = this.night; this.sun.intensity *= 1.1 - g * .16 + s * .06; this.hemi.intensity *= .88 - g * .1 + s * .14; this.sun.color.lerp(_g.set(m < 0 ? '#c4d4dc' : '#ffdf9e'), m < 0 ? g * .55 * (1 - w) : s * .3 * (1 - w)); this.fog.color.lerp(_g.set(m < 0 ? '#3d4a4e' : '#d6cba6'), m < 0 ? g * .6 * (1 - w * .7) : s * .3 * (1 - w)); this.scene.background.copy(this.fog.color); }
     const day = this.night < .8, ang = day ? (hour - 13) / 12 * Math.PI : -.5, d = _v.set(Math.sin(ang) * .85 - .25, Math.max(.42, Math.cos(ang) * .95), .28).normalize();
     const cam = this.sun.shadow.camera, r = Math.min(46, span * 1.12 + 5); if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.updateProjectionMatrix(); }
     const g = r * 2 / this.sun.shadow.mapSize.x * 4; this.sun.target.position.set(Math.round(c.x / g) * g, c.y, Math.round(c.z / g) * g); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 70); this.sun.target.updateMatrixWorld();

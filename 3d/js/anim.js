@@ -141,9 +141,22 @@ const matCache = {};
 function skinMat(name, M) { return matCache[name] ||= new THREE.MeshStandardMaterial({ map: M.map, normalMap: M.nrm, vertexColors: true, roughness: .82, metalness: 0 }); }
 
 /** Одна сетка из частей модели. look: {имяЧасти: цвет}, части с false пропускаются. */
-function body(name, look) {
+const HAIRS = { hero_m: ['hair_short', 'hair_crop', 'hair_short', 'hair_long', 'hair_crop'], hero_f: ['hair_long', 'hair_bob', 'hair_short', 'hair_bob', 'hair_long'] }, hash = s => { let h = 7; for (const c of s) h = h * 31 + c.charCodeAt(0) | 0; return h >>> 0; }, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+/** Кто не выбирал внешность сам, получает лицо, причёску и бороду по цвету одежды: у одного человека они всегда одни и те же */
+const person = (name, l) => { if (l.face !== undefined || !HAIRS[name]) return l; const h = hash([l.hairColor, l.skin, l.jacket, l.pants].join()), own = /short|long/.test(l.hair); return { ...l, face: 1 + h % 97, hair: own ? HAIRS[name][(h >> 7) % 5] : l.hair, beard: name === 'hero_m' && (h >> 11) % 5 < 2 }; };
+/** Черты лица: face — номер, 0 — как вылеплено. Двигает вершины головы: ширина, челюсть, подбородок, нос, скулы, лоб */
+function shape(M, g, face) {
+  const H = M.eye ||= (() => { const b = M.parts.eyes.geometry; b.computeBoundingBox(); return b.boundingBox.getCenter(new THREE.Vector3()); })(), k = i => { const v = Math.sin(face * 12.9898 + i * 78.233) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; }, [wd, jw, ch, ns, nw, ck, br, tl] = [0, 1, 2, 3, 4, 5, 6, 7].map(k);
+  const P = g.attributes.position, A = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) {
+    let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const qx = x - H.x, q = y - H.y, w = ss(-.15, -.09, q); if (w > 0 && Math.abs(qx) < .16) {
+      const ax = Math.abs(qx), fr = ss(-.05, .0, z - H.z), nose = Math.exp(-((ax / .017) ** 2 + ((q + .032) / .022) ** 2)) * fr;
+      x += qx * w * (wd * .055 + jw * .15 * ss(-.03, -.085, q) + ck * .07 * Math.exp(-(((q + .03) / .024) ** 2)) + nw * .32 * nose); z += w * (ns * .009 * nose + br * .005 * Math.exp(-(((q - .022) / .012) ** 2)) * fr + ch * .008 * Math.exp(-(((q + .1) / .02) ** 2 + (ax / .03) ** 2)) * fr); y += w * (-ch * .01 * ss(-.055, -.1, q) + tl * .011 * ss(.03, .1, q));
+    } A[i * 3] = x; A[i * 3 + 1] = y; A[i * 3 + 2] = z; }
+  g.setAttribute('position', new THREE.BufferAttribute(A, 3));
+}
+function body(name, look) { look = person(name, look);
   const M = MODELS[name], G = []; for (const [n, o] of Object.entries(M.parts)) {
-    const c0 = look[n] ?? (n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); G.push(g);
+    const c0 = (n === 'beard' ? undefined : look[n]) ?? (n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : n === 'beard' ? !!look.beard && look.hairColor : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); if (look.face && /skin|eyes|hair|beard/.test(n)) shape(M, g, look.face); G.push(g);
   }
   return mergeGeometries(G);
 }
