@@ -1,4 +1,6 @@
 // Автопроверка: открыть /3d/?test. Проходит основные механики на временном состоянии, сохранение игрока не трогает.
+import * as B from './brain.js';
+import * as Y from './daily.js';
 import * as D from './data.js';
 export function run(P) {
   const keep = localStorage.getItem(D.SAVE), R = P.R, bad = [], ok = (n, v) => v || bad.push(n), dlg = document.getElementById('dlg'), click = (i = 0) => { let k = 0; while (!dlg.hidden && k++ < 9) dlg.querySelectorAll('[data-a]')[i]?.click() ?? 0; }, tp = (x, z) => { P.hero.x = x; P.hero.z = z; P.step(8); }, calm = () => P.foes.forEach(e => e.x = 999);
@@ -8,7 +10,7 @@ export function run(P) {
   S.h.hp = 40; R.add('can', 3); R.use('can'); P.step(90); ok('еда лечит', S.h.hp > 41);
   tp(-123.6, -119.5); calm(); P.G.claim('hut'); ok('здание занято', S.b.hut.o === 'me'); R.repair('hut'); ok('ремонт', S.b.hut.c === 100); R.upgrade('hut'); ok('улучшение', S.b.hut.l === 2); ok('граница', P.W.zones.value[0].w === 0 && P.W.zoneN.value > 0);
   const f = P.spawn(P.hero.x + 1, P.hero.z, 'zombie_m'); f.hp = 1; P.hero.busy = P.hero.cd = 0; S.wpn = 'axe'; P.G.hold(); P.attack(); P.step(40); ok('удар убивает', S.kills >= 1);
-  d.evn = 1e9; S.day = 9; S.raid = 99; tp(-60, 60); calm(); const say = (n, v) => ok(n, v), H = P.hero, A = P.act; P.step(8);
+  d.evn = 1e9; S.day = 9; S.raid = 99; d.dl.camps = []; tp(-60, 60); calm(); const say = (n, v) => ok(n, v), H = P.hero, A = P.act; P.step(8);
   { const g = P.spawn(H.x + 2, H.z, 'zombie_m', null, 'gas'), z = P.spawn(H.x + 3.2, H.z, 'zombie_m', null, null); g.cd = z.cd = 9; P.hitFoe(g, 9999, 0); P.step(30); say('газовщик взрывается', !P.foes.includes(z) || z.hp < z.max); S.h.hp = 100; }
   { calm(); P.step(2); const e = P.spawn(H.x - 4, H.z, 'zombie_m', null, 'coach'); let hit = 0; for (let i = 0; i < 260; i++) { S.h.hp = 100; P.step(1); hit += S.h.hp < 100; } S.h.hp = 100; say('главарь бьёт приёмами', hit > 0); const k = d.know; P.hitFoe(e, 1e6, 0); P.step(5); say('награда за главаря', d.bosses.coach === 9 && d.know > k); S.h.hp = 100; click(); }
   { calm(); P.step(2); const x = H.x; P.joy.x = 1; P.dash(); const inv = H.inv > 0; P.step(12); P.joy.x = 0; say('рывок', inv && Math.abs(H.x - x) > .8); }
@@ -52,5 +54,11 @@ export function run(P) {
     const put0 = S.put.length, ev = R.H.event, ids = () => S.put.map(p => p.id); R.H.event = (k, L) => k === 'build' ? ev(k, L) : 0; for (const k of ['wood', 'stone', 'scrap', 'cloth', 'can', 'water', 'tokens']) S.stock[k] = 90; for (let i = 0; i < 14; i++) R.time(24); ok('премьер строит', S.put.length > put0 + 3 && ids().includes('well')); ok('под премьером не голодают', R.town().pop >= 6 && S.stock.can > 0);
     ok('постройки не налезают друг на друга', P.placed.every((a, i) => P.placed.every((b, j) => j <= i || a.half < .4 || b.half < .4 || Math.hypot(a.x - b.x, a.z - b.z) > .5))); const h = P.W.buildings.find(b => b.id === P.C.hall()[0]); for (const id of ['path', 'road', 'plaza']) { const p = { id, x: h.x + 14, z: h.z + 14, a: 0, hp: 1 }; S.put.push(p); P.Pl.addPlaced(p); } let e = ''; try { for (const t of [12, 23]) { S.t = t; tp(h.x + 12, h.z + 12); P.step(20); } } catch (q) { e = q.message; } ok('дорожки днём и ночью ' + e, !e); R.H.event = ev;
   }
+  { const S = P.S; S.pts = 40; S.d.perk = []; for (const k in S.sk) S.sk[k] = 0; ok('узлы только по порядку', !B.grow('melee2') && !B.grow('s_iron') && B.grow('melee1') && B.grow('melee2')); for (const k of ['melee', 'vitality']) for (let i = 1; i < 4; i++) B.grow(k + i); const a = R.gear('arm'); ok('синапс соединяет ветви', B.grow('s_iron') && Math.abs(R.gear('arm') - a - .12) < 1e-9 && S.pts === 33); ok('перк из сети один из двух', B.grow('vamp') && !B.grow('cleave')); }
+  { const L = R.mine().filter(s => S.b[s[0]].l < 5), id = L[0]?.[0], q = S.d.dl; Object.assign(S.stock, { wood: 900, stone: 900, scrap: 900, parts: 900, cloth: 900, metal: 900, brick: 900, planks: 900, tokens: 900 }); R.setBase(true); q.works.length = 0; S.b[id].c = 100; const l0 = S.b[id].l;
+    const st = Y.start(id); ok('стройка по времени', st && S.b[id].l === l0 && Y.work(id)); if (!q.works[0]) return window.TEST = bad; q.works[0].end = Date.now() - 1; Y.step(1.1); ok('стройка закончилась', S.b[id].l === l0 + 1 && !Y.work(id)); Y.start(id); Y.hurry(id); ok('стройка ускорена', l0 > 3 || S.b[id].l === l0 + 2);
+    S.stock.tokens = S.stock.cloth = S.stock.can = 0; q.pile[id] = Date.now() - 9e7; ok('доход здания не больше запаса', Y.pile(id).n === Y.pile(id).cap && Y.collect(id, 1) > 0 && !Y.collect(id, 1)); q.chest = ''; const k0 = q.streak; Y.chest(); Y.chest(); click(); ok('сундук раз в день', q.streak === k0 + 1);
+    const w0 = S.stock.wood = 200; Y.attacked({ def: 0 }, 50); ok('набег уносит, реванш возвращает', S.stock.wood < w0 && q.camps[0]?.rev); Y.attacked({ def: 90 }, 50); ok('оборона держит', S.stock.wood < w0);
+    const c = q.camps.find(c => !c.st); if (c) { S.t = 12; tp(c.x + 12, c.z); P.step(3); const F = P.men.filter(m => m.band); ok('лагерь защищают', F.length >= 4); for (const m of [...F]) P.hitMan(m, 9999); P.step(3); const g = []; Y.near((n, o) => g.push(o), { x: c.x, z: c.z }); g.find(o => o.t === 'Забрать добычу')?.do(); S.h.hp = 100; P.step(90); click(); ok('лагерь взят', c.st > 0); } for (const t of ['Награды', 'Стройка', 'Налёты']) ok('вкладка ' + t, Y.page(t)[2].length > 200); }
   window.TEST = bad; ok('числа целы', ![S.h.hp, S.morale, S.xp].some(isNaN)); const t = bad.length ? 'ОШИБКИ: ' + bad.join('; ') : 'Проверка пройдена'; console.log(t); document.title = t;
 }

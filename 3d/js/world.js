@@ -92,11 +92,25 @@ export class Building {
   toWorld(x, z, o) { o.x = this.x + x * this.k + z * this.s; o.z = this.z - x * this.s + z * this.k; return o; }
   get doors() { return this._d ||= this.m.doors.map(d => { const p = this.toWorld(d[0], d[1], {}), c = this.toWorld(0, 0, {}), out = this.toWorld(d[0] + Math.sign(d[0]) * (Math.abs(d[0]) > this.m.w / 2 - .3 ? 1.3 : 0), d[1] + Math.sign(d[1]) * (Math.abs(d[1]) > this.m.d / 2 - .3 ? 1.3 : 0), {}), inn = { x: 2 * p.x - out.x, z: 2 * p.z - out.z }; return { ...p, w: d[2], out, inn }; }); }
   /** Где обыскивать. Если у здания есть запись, а полки под неё нет, она лежит в столе */
-  get spots() { if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
+  get spots() { if (this.at) return this._fs; if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
   refresh() {   // внешний вид по уровню и состоянию
-    for (const n of [2, 3]) { const k = 'up' + n; if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
-    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uLit.value = this.owner ? .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
+    const lift = this.extra * this.sh; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
+    for (const n of [2, 3, 4, 5]) { const k = 'up' + n; if (!KIT[`${this.type}_${k}`]) continue; if (n !== 2 && n !== 4 && this[k] && this[k].position.y !== lift) { this[k].position.y = lift; this[k].updateMatrixWorld(true); } if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); if (n !== 2 && n !== 4) this[k].position.y = lift; this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
+    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
   }
+  /** Этажи: sh — высота, extra — достроено уровнями, floors — всего доступно (у многоэтажек есть и свои) */
+  get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
+  /** Деталь этажа i (0 — второй этаж). Нечётные повёрнуты: балконы с разных сторон */
+  storey(suf, i) { const m = part(this.type + suf, this.mat); m.position.y = this.m.h + i * this.sh; m.rotation.y = i % 2 ? Math.PI : 0; this.obj.add(m); m.updateMatrixWorld(true); return m; }
+  /** Герой переходит на этаж f: снизу остаётся стопка этажей, сверху всё скрыто */
+  setFloor(f) {
+    this.at = f; for (const m of this.stack || []) m.removeFromParent(); this.stack = []; this.fls.forEach((m, i) => m.visible = i < f); for (let i = this.fls.length; i < f; i++) this.stack.push(this.storey('_fl', i)); if (this.fur) this.fur.visible = !f;
+    if (!f) { this.furKey = null; this.furnish(); return; } this.stack.push(this.storey('_fi', f - 1)); const K = KIT[this.type + '_fl'], q = f % 2 ? 1 : -1, pt = (x, z) => this.toWorld(x * q, z * q, {}); this.m.walls = K.walls.map(w => q > 0 ? w : [-w[2], -w[3], -w[0], -w[1]]);
+    this._fs = f < this.nat ? K.loot.map((l, i) => ({ ...pt(l[0], l[1]), kind: l[2], i: f * 50 + i, b: this })) : []; this._lf = K.lights.map(l => ({ ...pt(l[0], l[2]), y: this.y + this.floorH - .1 + l[1], power: 26, range: 11, always: 1 }));
+  }
+  get floorH() { return this.at ? this.m.h + (this.at - 1) * this.sh + .06 : 0; }
+  /** Лестница: куда подойти, чтобы подняться и спуститься */
+  get stairs() { const d = this.doors[0].inn; if (!this.at) return { up: this.floors > 1 ? d : null }; const q = this.at % 2 ? 1 : -1, w = -this.m.w / 2 + 1.95, z = -this.m.d / 2; return { up: this.at + 1 < this.floors ? this.toWorld(w * q, (z + 2.7) * q, {}) : null, down: this.toWorld(w * q, (z + 1.1) * q, {}) }; }
   /** Мебель по уровням (fl: {вид: уровень}) и мелочи: тумбочки у кроватей, уют вдоль стен. Ставится, когда внутрь смотрят */
   furnish() {
     const L = (this.m.furn || []).map(f => [`f_${f[0]}${this.fl[f[0]] || 1}`, f[1], f[2], f[3], f[0]]), base = KIT[this.type].walls, bed = this.fl.bed || 1, extra = [], hit = (x, z, hx, hz) => [...base, ...extra].some(w => x + hx > w[0] && x - hx < w[2] && z + hz > w[1] && z - hz < w[3]);
@@ -107,8 +121,8 @@ export class Building {
     this.m.walls = [...base, ...extra]; const key = L.map(l => l[0]).join(); if (this.furKey === key) return; this.furKey = key; if (!this.fur) this.obj.add(this.fur = new THREE.Group()); this.fur.clear(); this.fl0 = L;
     for (const [n, x, z, ry] of L) { const m = part(n, this.mat); m.position.set(x, .06, z); m.rotation.y = ry * Math.PI / 180; this.fur.add(m); } this.fur.updateMatrixWorld(true);
   }
-  setInside(on, look) { if (on) this.furnish(); if (this.fur) this.fur.visible = on; this.roof.visible = !on; if (this.up3) this.up3.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
-  get lights() { return this.owner ? this._li ||= [...(this.m.lights || []), ...(this.level > 1 ? this.m.lights2 || [] : [])].map(l => ({ ...this.toWorld(l[0], l[2], {}), y: this.y + l[1], power: 22, range: 11, always: 1 })) : []; }
+  setInside(on, look) { if (this.at) this.setFloor(0); if (on) this.furnish(); if (this.fur) this.fur.visible = on; this.roof.visible = !on; for (const m of this.fls) m.visible = !on; if (this.up3) this.up3.visible = !on; if (this.up5) this.up5.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
+  get lights() { return this.at ? this._lf : this.owner ? this._li ||= [...(this.m.lights || []), ...(this.level > 1 ? this.m.lights2 || [] : [])].map(l => ({ ...this.toWorld(l[0], l[2], {}), y: this.y + l[1], power: 22, range: 11, always: 1 })) : []; }
 }
 
 // ---------- рельеф: один материал со смешиванием пяти покрытий, границами владений и мокрым асфальтом ----------

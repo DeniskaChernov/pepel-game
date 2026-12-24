@@ -34,7 +34,7 @@ let got = 0; export async function grab(url, n = 0) {
     return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
 }
-export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6'].map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6']) => { for (const p of dirs.map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
@@ -75,7 +75,7 @@ const HOLE = `
   #endif`;
 export function worldMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
-  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uGhost: { value: 0 } };
+  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 } };
   m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1 } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}) };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
@@ -102,14 +102,15 @@ export function worldMat(o = {}) {
       vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox;
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <map_fragment>', `${HOLE}
       float lay = floor(vLay + .5); vec3 vc = vCol.rgb * vCol.rgb; float ao = vCol.a; bool glow = false; vec3 emi = vec3(0.); float rgh = .92, met = 0.; vec3 tN = vec3(0., 0., 1.);
       if (lay < 99.) {
-        vec3 tc = texture(uCol, vec3(vUv2, lay)).rgb; tN = texture(uNrm, vec3(vUv2, lay)).xyz * 2. - 1.;
+        vec3 tc = texture(uCol, vec3(vUv2, lay)).rgb; if (uClean > .01) tc = mix(tc, textureLod(uCol, vec3(vUv2, lay), 8.).rgb * 1.08, uClean);   /* ремонт: облезлый рисунок уходит, рельеф остаётся */
+        tN = texture(uNrm, vec3(vUv2, lay)).xyz * 2. - 1.;
         diffuseColor.rgb = tc * vc * 1.25;
         #ifdef CARPAINT
           if (lay == 18.) { diffuseColor.rgb = tc * vc * uTint * vIC * 1.2; rgh = .38; met = .15; }
