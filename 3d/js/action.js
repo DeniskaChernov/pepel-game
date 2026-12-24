@@ -12,6 +12,7 @@ import * as Capers from './capers.js';
 import * as ui from './ui.js';
 import * as Dead from './dead.js';
 import * as More from './events.js';
+import * as Bots from './bots.js';
 import * as Drama from './drama.js';
 import * as Arms from './arms.js';
 import * as Yard from './yard.js';
@@ -69,7 +70,7 @@ const BK = Object.keys(D.BOSSES), LORDS = W.FAR ? (W.FAR.bosses || []).map(([x, 
 let bossT = 0; function bosses(dt) { if ((bossT -= dt) > 0) return; bossT = 1; if (bossOn && (bossOn.hp <= 0 || !X.foes.includes(bossOn))) bossOn = null; for (const [k, b] of LORDS) { if (d.bosses[k] && S.day - d.bosses[k] < 12 || dist(b, X.hero) > 62 || X.foes.some(e => e.lord === k)) continue; const p = free(b.x, b.z, 8); if (p) { const e = X.spawn(p.x, p.z, b.base, null, b.kind); e.lord = k; e.home = { ...p }; } } }
 
 // ---------- люди с оружием ----------
-export function band(x, z, n, goal) { const nm = pick(D.BANDS), L = []; for (let i = 0; i < n; i++) { const p = free(x, z, 5) || { x, z }, f = random() < .3; L.push(X.man({ model: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : random() < .3 ? 'hair_mohawk' : 'hair_short', hairColor: pick(['#2a2019', '#5a3a24', '#8a7a6a', '#a8482c']), jacket: pick(['#3a3a40', '#5a4030', '#4a4a3a']), pants: '#33333a' }, ...p, f: 'band', n: nm, gun: pick(S.day > 8 ? ['ak', 'shotgun', 'rifle', 'smg'] : ['pistol', 'shotgun', 'pistol', 'rifle']), hp: 70 + S.day * 3, goal, band: 1 })); if (i % 2) L[i].A.wear(pick(['cap', 'beanie', 'helm'])); } return nm; }
+export function band(x, z, n, goal) { const nm = pick(D.BANDS), L = []; for (let i = 0; i < n; i++) { const p = free(x, z, 5) || { x, z }, f = random() < .3; L.push(X.man({ model: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : random() < .3 ? 'hair_mohawk' : 'hair_short', hairColor: pick(['#2a2019', '#5a3a24', '#8a7a6a', '#a8482c']), jacket: pick(['#3a3a40', '#5a4030', '#4a4a3a']), pants: '#33333a' }, ...p, f: 'band', n: nm, gun: pick(S.day > 8 ? ['ak', 'shotgun', 'rifle', 'smg'] : ['pistol', 'shotgun', 'pistol', 'rifle']), hp: 70 + S.day * 3, goal, band: 1 })); if (i % 2) L[i].A.wear(pick(['cap', 'beanie', 'helm'])); } Bots.form(L, goal ? { st: 'assault', onHero: goal === X.hero, goal } : {}); return nm; }
 /** Рядом с мешками пули достают вдвое слабее */
 export const cover = v => X.placed.some(o => o.p.id === 'sandbags' && dist(o, X.hero) < 2.4) ? v * .5 : v;
 export const free = (x, z, r) => { for (let i = 0; i < 30; i++) { const a = random() * 6.28, q = Math.sqrt(random()) * r, p = { x: x + sin(a) * q, z: z + cos(a) * q }; if (max(abs(p.x), abs(p.z)) < W.HALF - 18 && W.isFree(p.x, p.z, .4) && !W.buildingAt(p.x, p.z, 1) && !W.inLake(p.x, p.z)) return p; } return null; };
@@ -103,7 +104,7 @@ function fate(n, t, f) {
   if (f.spawn) for (let i = 0; i < f.spawn; i++) { const p = free(X.hero.x, X.hero.z, 14); if (p && dist(p, X.hero) > 4) X.spawn(p.x, p.z, i % 2 ? 'zombie_m' : 'zombie_f').seen = 10; } const eff = [f.mor && `настроение ${f.mor > 0 ? '+' : ''}${f.mor}`, f.know && `знания +${f.know}`, f.heal && `здоровье +${f.heal}`].filter(Boolean).join(', '); ui.dialog(n, t + (eff ? `\n\n${eff[0].toUpperCase() + eff.slice(1)}.` : ''), [['Дальше', () => f.join && R.join(R.newcomers(1))]]);
 }
 function schedule() {
-  if (!d.evn) d.evn = now() + 7; if (now() < d.evn || Drama.rest() || Drama.wave() || raidOn || bossOn || X.hero.ride || ui.isOpen()) return; d.evn = now() + 7 + random() * 9; const base = R.hasBase(), W8 = { story: 3, drop: 2, trade: 1.5, pack: S.day > 2 ? 1.6 : 0, river: S.day > 5 ? .9 : 0, ...More.weights(S), ...Capers.weights(S), horde: S.day > 1 ? 2 : 0, ambush: S.day > 1 ? 2 : 0, post: base && S.day > 3 ? 1.6 : 0, fire: base && S.day > 4 ? .8 : 0 }; let q = random() * Object.values(W8).reduce((a, b) => a + b); for (const [k, v] of Object.entries(W8)) if ((q -= v) <= 0) return (EVENTS[k] || Capers.EVENTS[k])();
+  if (!d.evn) d.evn = now() + 7; if (now() < d.evn || Drama.rest() || Drama.wave() || raidOn || bossOn || X.hero.ride || ui.isOpen()) return; d.evn = now() + 7 + random() * 9; const base = R.hasBase(), W8 = { story: 3, drop: 2, trade: 1.5, pack: S.day > 2 ? 1.6 : 0, river: S.day > 5 ? .9 : 0, ...More.weights(S), ...Capers.weights(S), horde: S.day > 1 ? 2 : 0, ambush: S.day > 1 ? 2 : 0, post: base && S.day > 3 ? 1.6 : 0, fire: base && S.day > 4 ? .8 : 0 }; const past = d.lastEv ||= []; for (const k of past) if (k !== 'echo') W8[k] = 0; let q = random() * Object.values(W8).reduce((a, b) => a + b); for (const [k, v] of Object.entries(W8)) if (v && (q -= v) <= 0) return past.unshift(k), past.splice(4), (EVENTS[k] || Capers.EVENTS[k])();
 }
 function acts(dt) {
   for (const a of [...d.acts]) {

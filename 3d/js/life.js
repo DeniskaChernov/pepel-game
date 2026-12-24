@@ -13,9 +13,31 @@ function spot(m, i, p) {
   if (p === 'sleep') { const L = beds(); return L.length ? L[i % L.length] : null; } if (p === 'work') return X.jobPlace(m.folk, X.men.indexOf(m), X.homes());
   const re = p === 'eat' ? /^(fire|well|market|stall)$/ : /^(fire|bench|fountain|market|flowers|statue)$/, L = placed.filter(o => re.test(o.p.id)), bar = p === 'rest' && W.buildings.find(b => b.owner === 'me' && /bar|diner|church/.test(b.type)); if (bar && i % 3 === 0) return { ...bar.doors[0].out, face: bar }; const o = L.find(o => o.p.id === 'fire' && i % 2) || L[i % (L.length || 1)]; if (!o) return null; const a = i * 1.9; return { x: o.x + sin(a) * (o.half + 1.5), z: o.z + cos(a) * (o.half + 1.5), face: o, fire: o.p.id === 'fire' };
 }
+// ---------- тревога: безоружные прячутся по домам, смелые несут бинт герою и чинят стены ----------
+const YELL = ['Мертвяки! По домам!', 'Мама, роди меня обратно!', 'Закрывай, закрывай!', 'Я кассир, а не солдат!'], OUT = ['Всё? Точно всё?', 'Я не прятался, я считал запасы', 'Чисто. Штаны не очень'], AID = ['Держи бинт, герой!', 'Не помирай, у нас без тебя скучно!', 'На, замотайся, смотреть страшно!'], FIX = ['Стену держите, стену!', 'Гвоздей не жалей!'];
+const danger = (p, r) => X.foes.some(e => hypot(e.x - p.x, e.z - p.z) < r && (e.seen > 0 || e.raid || r < 10)) || X.men.some(q => q.f === 'band' && !q.sur && hypot(q.x - p.x, q.z - p.z) < r); let aidT = 0; const cry = (m, L) => X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(L), '#ffe2ae', 2.2);
+function shelter(m) { let b = null, k = 70; for (const q of beds()) { const d = hypot(q.x - m.x, q.z - m.z); if (d < k) { k = d; b = q; } } return b; }
+function alarm() {
+  aidT -= .8; const S = R.S, h = X.hero; for (const m of X.men) {
+    if (!m.folk || m.mate || m.gun || m.asleep || m.hid || m.run) continue; if (!danger(m, 13)) continue; const i = S.folk.indexOf(m.folk), d = hypot(h.x - m.x, h.z - m.z);
+    if (aidT <= 0 && i % 3 === 0 && d < 28 && S.h.hp < R.maxHp() * .5 && !h.car && (S.stock.bandage || 0) >= 1) { aidT = 40; m.run = { aid: 1, x: h.x, z: h.z, t: 12 }; cry(m, AID); continue; }
+    if (i % 3 === 1) { const o = placed.find(o => D.BUILD[o.p.id]?.zone && o.p.hp < D.BUILD[o.p.id].hp * .6 && hypot(o.x - m.x, o.z - m.z) < 26 && !X.men.some(q => q.run?.fix === o)); if (o && (S.stock.wood || 0) >= 2) { m.run = { fix: o, x: o.x, z: o.z, t: 16 }; cry(m, FIX); continue; } }
+    const b = shelter(m); if (b) { m.run = { x: b.x, z: b.z, t: 14 }; if (random() < .3) cry(m, YELL); }
+  }
+}
+/** Бежит: в укрытие, к герою с бинтом или к стене с молотком */
+export function flee(m, dt) {
+  const q = m.run, h = X.hero, S = R.S; if ((q.t -= dt) < 0) { m.run = null; return false; } if (q.aid) { q.x = h.x; q.z = h.z; }
+  const near = q.fix ? (q.fix.half || .5) + 1.5 : q.aid ? 1.5 : 1.1; if (hypot(q.x - m.x, q.z - m.z) > near) { X.walk(m, q.x, q.z, 4, dt, 'me'); m.A.move('Run', 4 / 3.4); return true; }
+  if (q.aid) { m.run = null; if ((S.stock.bandage || 0) >= 1) { S.stock.bandage -= 1; R.add('bandage', 1); m.A.do('Talk'); X.snd('item'); X.msg(`${m.n} приносит бинт прямо под зубами`, 'good'); m.folk.fr = min(100, (m.folk.fr || 0) + 3); } return true; }
+  if (q.fix) { m.a = atan2(q.x - m.x, q.z - m.z); m.A.move('Work', 1, .3); if (!placed.includes(q.fix)) { m.run = null; return true; } if ((q.w = (q.w || 0) + dt) > 3) { m.run = null; if ((S.stock.wood || 0) >= 2) { S.stock.wood -= 2; X.hitPlaced(q.fix, -min(90, D.BUILD[q.fix.p.id].hp - q.fix.p.hp)); } } return true; }
+  m.hid = { x: m.x, z: m.z, t: 3 }; m.run = null; m.x = m.z = 1e4; return true;
+}
+/** Сидит в доме, пока снаружи не стихнет. true — всё ещё прячется */
+export function hidden(m, dt) { const q = m.hid; if ((q.t -= dt) > 0) return true; q.t = 2; if (danger(q, 16)) return true; m.x = q.x; m.z = q.z; m.cx = undefined; m.hid = null; if (random() < .25) cry(m, OUT); return false; }
 export function tick(dt) {
-  if ((t -= dt) > 0) return; t = .8; const S = R.S; for (const m of X.men) {
-    if (!m.folk || m.mate) continue; const i = S.folk.indexOf(m.folk), p = phase((S.t + (i % 5) * .13) % 24, m.folk.job === 'guard' && i % 2); if (p === m.phase) { if (m.trip && (m.trip.n += .8) > 45) land(m); continue; }
+  if ((t -= dt) > 0) return; t = .8; const S = R.S; if (X.inPlay()) alarm(); for (const m of X.men) {
+    if (!m.folk || m.mate || m.hid || m.run) continue; const i = S.folk.indexOf(m.folk), p = phase((S.t + (i % 5) * .13) % 24, m.folk.job === 'guard' && i % 2); if (p === m.phase) { if (m.trip && (m.trip.n += .8) > 45) land(m); continue; }
     const first = m.phase === undefined; m.phase = p; if (m.asleep) { m.asleep = 0; m.x = m.bed.x; m.z = m.bed.z; m.cx = undefined; } const q = spot(m, i, p); if (!q) continue; m.trip = { x: q.x, z: q.z, q, p, n: 0 }; if (first || hypot(m.x - X.hero.x, m.z - X.hero.z) > 60) land(m);
   }
 }

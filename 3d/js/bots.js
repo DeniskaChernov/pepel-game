@@ -12,6 +12,7 @@ const UNI = { mil: ['#55694a', '#3c4a38', ['helm', 'nvg', 'beret']], sci: ['#e4e
 const GUNS = d => d > 14 ? ['ak', 'ak', 'rifle', 'smg', 'shotgun'] : d > 6 ? ['rifle', 'smg', 'shotgun', 'ak'] : ['pistol', 'shotgun', 'rifle', 'pistol'], cap = () => [8, 13, 18][X.q()];
 /** Что орут в деле */
 const SAY = {
+  cover: ['Прикрываю, беги!', 'Пошёл, пошёл!', 'Я держу его, жопу в горсть и вперёд!', 'Беги, я пока пошумлю!'], aid: ['Держись, дебил, я иду!', 'Сейчас замотаю, не ной!', 'Не помирай, ты мне должен!'], nade: ['Лови гостинец!', 'Граната! Не наша!', 'Выкуривай крысу!'],
   see: ['Контакт, мать его!', 'Вижу урода!', 'Опа, гости!', 'Работаем!', 'Ну всё, пиздец котёнку'], flank: ['Обхожу слева!', 'Захожу сбоку!', 'Держи его, я кругом!', 'Прикрой жопу мою!'], hide: ['За угол, живо!', 'Голову прижми, дебил!', 'Перезаряжаюсь!', 'Я в укрытии!'], hurt: ['Сука, больно!', 'Меня задели!', 'Бинт! Где, блядь, бинт?!', 'Я ранен, маме не говорите'], run: ['Валим!', 'Ну его на хуй, отходим!', 'Отступаем! Красиво!', 'Я на такое не подписывался!'], kill: ['Минус один!', 'Лёг, красавец', 'Следующий!'], dead: ['Толяна убили, суки!', 'Он мне сотку должен был!', 'Не-е-ет! А, это не Толян'], win: ['Чисто!', 'Все живы? Кто не жив, поднимите руку', 'Собираем патроны, работаем'], loot: ['Тут консервы!', 'Опять одни фантики', 'Не жри, это клей!'], patrol: ['Жрать охота', 'Ноги гудят', 'А я ему говорю: сам ты зомби', 'Тихо. Не нравится мне это', 'Кто наступил? Признавайся', 'До пенсии два дня. Уже шестой год'], dead2: ['Их до хрена!', 'Мертвяки! Жопа к жопе!'], give: ['Не стреляй! Сдаюсь!', 'Всё, всё! Я тут вообще случайно!'], back: ['Подмогу сюда!', 'База, нас ебут! Приём!'], hush: ['…', '(грозит кулаком)', '(показывает неприличное)'] };
 function say(m, k, p = 1) { if (random() > p || !m || dist(m, X.hero) > 34 || (m.told || 0) > performance.now()) return; m.told = performance.now() + 3500; X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(m.f === 'hush' ? SAY.hush : SAY[k]), '#ffe2ae', 2.2); }
 
@@ -30,6 +31,13 @@ export function siege(a, b) {
   if (a === 'roy') return X.herd(p, 26); const at = random() * 6.28, s = X.free(p.x + sin(at) * 70, p.z + cos(at) * 70, 20) || p, q = squad(a, s.x, s.z, n, 'assault', { goal: p, siege: { a, b } }); if (q && b && b !== 'me' && STATES[b]) squad(b, p.x + 6, p.z + 6, 3, 'guard', { goal: p });
 }
 const exit = q => { const c = q.men[0] || q, s = abs(c.x) > abs(c.z); return s ? { x: Math.sign(c.x || 1) * 455, z: c.z } : { x: c.x, z: Math.sign(c.z || 1) * 455 }; };
+/** Засада, лагерь, погоня: готовые бойцы становятся отрядом и воюют с головой */
+export function form(L, o) { const q = { f: 'band', st: 'camp', x: L[0].x, z: L[0].z, n0: L.length, men: L, t: 0, home: { x: L[0].x, z: L[0].z }, seen: 0, name: L[0].n, amb: 1, ...o }; L.forEach((m, i) => Object.assign(m, { sq: q, role: i, hp0: m.hp, kit: random() < .5 })); squads.push(q); return q; }
+/** Раненого лечит товарищ с бинтом, засевшего врага выкуривают гранатой */
+function care(q, L) {
+  const w = L.find(m => m.hp < m.hp0 * .45), b = w && L.find(m => m !== w && m.kit && m.hp > m.hp0 * .5 && dist(m, w) < 11); if (b) { b.kit = 0; b.go = { x: w.x + .7, z: w.z }; b.think = 2.4; say(b, 'aid'); X.after(2, () => { if (X.men.includes(b) && X.men.includes(w) && !w.sur && dist(b, w) < 3) { w.hp = min(w.hp0, w.hp + 35); b.A.do('Gather'); } }); }
+  const h = X.hero, g = q.last; q.nade = (q.nade ?? 5) - .5; if (q.nade > 0 || S.day < 3 || !g || !(q.seen > 0 && q.seen < 6) || L.some(m => m.T) || h.car || h.ride || dist(g, h) > 4 || W.buildingAt(g.x, g.z)) return; const m = L.find(m => dist(m, g) > 7 && dist(m, g) < 20); if (!m) return; q.nade = 11; say(m, 'nade'); m.A.do('Swing'); X.glob(m, g.x, g.z, [.25, .27, .2]); X.warn(g.x, g.z, 3, 1.7, () => X.boom(g.x, g.z, 3, 90));
+}
 /** Угол, за которым не видно стрелка */
 function hide(m, e) { let b = null, d0 = 1e9; for (let i = 0; i < 10; i++) { const a = i * .628 + random() * .3, r = 3 + (i % 3) * 2.6, x = m.x + sin(a) * r, z = m.z + cos(a) * r; if (W.buildingAt(x, z, .3) || W.inLake(x, z) || W.clear(x, z, e.x, e.z)) continue; const d = r + max(0, 7 - hypot(x - e.x, z - e.z)) * 3; if (d < d0) { d0 = d; b = { x, z }; } } return b; }
 
@@ -37,6 +45,7 @@ function hide(m, e) { let b = null, d0 = 1e9; for (let i = 0; i < 10; i++) { con
 function think(q) {
   const L = q.men = q.men.filter(m => X.men.includes(m)); if (!L.length) { squads.splice(squads.indexOf(q), 1); return over(q); } const c = L.reduce((a, m) => ({ x: a.x + m.x / L.length, z: a.z + m.z / L.length }), { x: 0, z: 0 }); Object.assign(q, c); q.t -= .5;
   if (L.length < (q.was || L.length)) say(pick(L), 'dead', .8); q.was = L.length; const near = dist(c, X.hero) < 78; q.near = near; const dead = X.foes.filter(e => dist(e, c) < 14).length, foe = L.map(m => m.T).find(Boolean); if (foe) { if (!q.seen) say(L[0], dead ? 'dead2' : 'see'); q.seen = 8; q.last = { x: foe.x, z: foe.z }; } else if (q.seen > 0) { q.seen -= .5; if (q.seen <= 0) { say(pick(L), 'win', .7); q.last = null; } }
+  if (q.amb && dist(c, X.hero) > 95) { for (const m of L) X.drop(m); q.men = []; squads.splice(squads.indexOf(q), 1); return; } if (near && q.st !== 'run') care(q, L); if ((q.mt -= .5) <= 0) q.mv = null;
   const brave = L.reduce((a, m) => a + m.hp / m.hp0, 0) / q.n0;
   if (q.st !== 'run' && (brave < .36 && q.n0 > 1 || dead > L.length * 3 + 3)) { q.st = 'run'; q.goal = exit(q); q.t = 60; say(L[0], 'run'); if (STATES[q.f] && !q.call && random() < .3 && near) { q.call = 1; say(L[0], 'back'); const f = q.f, p = { ...c }; X.after(16, () => { const s = X.free(p.x + 30, p.z - 30, 14); if (s && squad(f, s.x, s.z, 3, 'assault', { goal: p, onHero: q.foe })) ui.msg(`${who(f).n}: подошла подмога`, 'bad'); }); } }
   if (q.st === 'run') { if (q.t <= 0 || dist(c, q.goal) < 14 || !near && random() < .1) { for (const m of L) X.drop(m); q.men = []; squads.splice(squads.indexOf(q), 1); return; } return; }
@@ -61,7 +70,10 @@ export function order(m, T) {
   const q = m.sq; m.T = T; if (q.st === 'run') return { ...q.goal, v: 4.4 }; const i = m.role, e = T;
   if (e) {
     const d = dist(m, e), man = e.man || e === X.hero; if (!man) return d < 4.5 ? { x: m.x * 2 - e.x, z: m.z * 2 - e.z, v: 3.4, fire: 1 } : null;
-    if ((m.think = (m.think || 0) - 1 / 30) <= 0) { m.think = 1.6 + random() * 1.8; m.go = null; if (m.hp < m.hp0 * .5 && random() < .7 || random() < .3) { m.go = hide(m, e); if (m.go) { say(m, 'hide', .35); m.wait = 1.4; } } else if (i % 3 && d > 5) { const a = atan2(m.x - e.x, m.z - e.z) + (i % 3 === 1 ? 1 : -1) * (.7 + random() * .5), r = 7 + random() * 4, x = e.x + sin(a) * r, z = e.z + cos(a) * r; if (!W.buildingAt(x, z, .5) && !W.inLake(x, z)) { m.go = { x, z }; say(m, 'flank', .2); } } else if (d > 13) m.go = { x: e.x + (m.x - e.x) * .7, z: e.z + (m.z - e.z) * .7 }; }
+    /* бежит один, остальные прижимают огнём; раненый прячется без очереди */
+    const lead = q.mv && q.mv !== m && q.men.includes(q.mv) && q.mv.go && dist(q.mv, q.mv.go) > .9; m.sup = lead ? 1 : 0;
+    if (lead && m.hp > m.hp0 * .5 && !m.go) return null;
+    if ((m.think = (m.think || 0) - 1 / 30) <= 0) { m.think = 1.6 + random() * 1.8; m.go = null; if (m.hp < m.hp0 * .5 && random() < .7 || random() < .3) { m.go = hide(m, e); if (m.go) { say(m, 'hide', .35); m.wait = 1.4; } } else if (i % 3 && d > 5) { const a = atan2(m.x - e.x, m.z - e.z) + (i % 3 === 1 ? 1 : -1) * (.7 + random() * .5), r = 7 + random() * 4, x = e.x + sin(a) * r, z = e.z + cos(a) * r; if (!W.buildingAt(x, z, .5) && !W.inLake(x, z)) { m.go = { x, z }; say(m, 'flank', .2); } } else if (d > 13) m.go = { x: e.x + (m.x - e.x) * .7, z: e.z + (m.z - e.z) * .7 }; if (m.go && q.men.length > 1) { q.mv = m; q.mt = 3; say(pick(q.men.filter(b => b !== m)), 'cover', .25); } }
     return m.go && dist(m, m.go) > .9 ? { ...m.go, v: 3.8, fire: 1 } : null;
   }
   const g = q.last && q.seen > 0 ? q.last : q.goal; if (!g) return null; const a = i * 2.1, r = q.st === 'camp' && !q.last ? 2.6 + i * .5 : i ? 1.4 + i * .5 : 0, p = { x: g.x + sin(a) * r, z: g.z + cos(a) * r }, d = dist(m, p); return d < 1.2 || W.buildingAt(p.x, p.z) && d < 4 ? null : { ...p, v: q.st === 'assault' || q.seen > 0 ? 3.6 : i && d > 7 ? 3 : 1.7 };

@@ -43,7 +43,9 @@ export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of O
 const capFx = k => { const c = S.d.cp; return !c ? 0 : [...c.on.map(i => D.RULES[i]), D.LIMBS[c.arm], ...c.sold.map(i => D.MEMS[i]), ...c.got.map(i => D.MEMBUY[i])].reduce((a, q) => a + (q?.fx[k] || 0), 0); };
 /** Комплект трофеев: три вещи и пять */
 const troFx = k => { const n = Object.values(S.d.eq).filter(id => D.ITEMS[id]?.tro).length; return (n > 2 && D.TROSET[3][k] || 0) + (n > 4 && D.TROSET[5][k] || 0); };
-export const perk = id => S.d.perk.includes(id), gear = k => Object.values(S.d.eq).reduce((a, id) => a + (D.ITEMS[id]?.[k] || 0), 0) + S.d.perk.reduce((a, id) => a + (D.SYN[id]?.fx[k] || 0), 0) + (D.NATURE[S.trait]?.fx[k] || 0) + capFx(k) + troFx(k) + (S.d.sh?.tat || []).reduce((a, id) => a + (D.TATS[id]?.fx[k] || 0), 0), course = k => S.d.course === k;
+/** Наколка приживается: после RIPE убитых работает в полтора раза сильнее */
+export const RIPE = 60, ripe = id => S.kills - (S.d.sh?.tk?.[id] ?? S.kills) >= RIPE; const tatFx = k => (S.d.sh?.tat || []).reduce((a, id) => a + (D.TATS[id]?.fx[k] || 0) * (ripe(id) ? 1.5 : 1), 0);
+export const perk = id => S.d.perk.includes(id), gear = k => Object.values(S.d.eq).reduce((a, id) => a + (D.ITEMS[id]?.[k] || 0), 0) + S.d.perk.reduce((a, id) => a + (D.SYN[id]?.fx[k] || 0), 0) + (D.NATURE[S.trait]?.fx[k] || 0) + capFx(k) + troFx(k) + tatFx(k), course = k => S.d.course === k;
 export const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 export const freePerk = () => Object.keys(D.PERKS).flatMap(k => D.PERKS[k].map((L, i) => [k, i, L]).filter(([, i, L]) => S.sk[k] >= [3, 5][i] && !L.some(p => perk(p[0]))));
 export function takePerk(id) { for (const [, , L] of freePerk()) if (L.some(p => p[0] === id)) { S.d.perk.push(id); say(`Перк: ${L.find(p => p[0] === id)[1]}`, 'good'); return true; } }
