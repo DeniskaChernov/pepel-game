@@ -67,7 +67,7 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
 /** Нажатия. Возвращают false, если экран перерисовывать не надо */
 export const acts = (open, G) => ({
   post: k => { post = k; open('council'); }, app: (k, i) => C.appoint(k, +i), duty: k => { R.S.d.duty[k] = R.S.d.duty[k] ? 0 : 1; }, team: (k, n) => { team[k] = max(1, min(4, (team[k] || 1) + +n)); }, trip: k => C.send(k, team[k] || 1), ear: () => C.listen(), talk: id => C.talk(id), vol: (id, n) => C.volume(id, +n), ally: id => C.ally(id),
-  ward: id => Ward.pickWard(id), wapp: i => Ward.appoint(Ward.picked(), +i), wself: () => { const p = Ward.picked(); p.self = p.self ? 0 : 1; },
+  ward: id => Ward.pickWard(id), wapp: i => Ward.appoint(Ward.picked(), +i), word: k => Ward.setOrder(k), wself: () => { const p = Ward.picked(); p.self = p.self ? 0 : 1; },
   lx: n => C.learnXp(+n), lp: () => C.learnPt(), kid: k => { if (R.S.d.kid && D.PROS[k]) R.S.d.kid.pro = k; }, court: () => { Court.open(); return false; }, tech: id => C.study(id), mix: id => { const i = mix.indexOf(id); i >= 0 ? mix.splice(i, 1) : (mix.length > 1 && mix.shift(), mix.push(id)); }, fuse: () => { if (C.fuse(...mix) !== undefined) mix = []; },
   tax: n => { R.S.d.tax = +n; }, wage: n => { R.S.d.wage = +n; }, air: n => { R.S.d.air = +n; }, prod: (id, p) => C.produce(id, p), shut: i => { const p = R.S.put[+i]; p.off = p.off ? 0 : 1; }, look: id => G.inspect(id),
   ord: (k, w) => { const o = R.S.d.ord[k] ||= {}, L = w === 'lo' ? [0, 10, 25, 50, 100] : [0, 40, 80, 150, 300]; o[w] = L[(L.indexOf(o[w] || 0) + 1) % L.length]; },

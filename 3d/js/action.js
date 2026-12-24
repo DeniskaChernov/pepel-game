@@ -14,6 +14,7 @@ import * as Dead from './dead.js';
 import * as More from './events.js';
 import * as Drama from './drama.js';
 import * as Arms from './arms.js';
+import * as Yard from './yard.js';
 
 const { sin, cos, PI, max, min, hypot, floor, random, round, abs, atan2 } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v)), wrap = a => { while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; return a; };
 let X, S, d; const tele = [], clouds = [], now = () => S.day * 24 + S.t; export let raidOn = null, bossOn = null;
@@ -27,7 +28,7 @@ function warnStep(dt) { for (const q of [...tele]) { q.t -= dt; const k = 1 - ma
 
 // ---------- взрывы, дым, споры ----------
 export function boom(x, z, r = 4, dmg = 160, safe) {
-  const y = X.floorY(x, z), h = X.hero; for (let i = 0; i < 46; i++) { const a = random() * 6.28, q = random() * r * .5; X.puff(x + sin(a) * q, y + .3, z + cos(a) * q, { life: .35 + random() * .5, size: .9, grow: .9, vy: 3, spread: r * 2.2, a: .9, col: [1, .45 + random() * .35, .12] }); } for (let i = 0; i < 26; i++) X.puff(x, y + .6, z, { life: 1.6 + random(), size: .9, grow: 2.6, vy: 1.6, spread: r * 1.1, a: .4, col: [.16, .15, .14] });
+  Yard.boom(x, z, r); const y = X.floorY(x, z), h = X.hero; for (let i = 0; i < 46; i++) { const a = random() * 6.28, q = random() * r * .5; X.puff(x + sin(a) * q, y + .3, z + cos(a) * q, { life: .35 + random() * .5, size: .9, grow: .9, vy: 3, spread: r * 2.2, a: .9, col: [1, .45 + random() * .35, .12] }); } for (let i = 0; i < 26; i++) X.puff(x, y + .6, z, { life: 1.6 + random(), size: .9, grow: 2.6, vy: 1.6, spread: r * 1.1, a: .4, col: [.16, .15, .14] });
   for (let i = 0; i < 16; i++) X.puff(x, y + .3, z, { life: 1, size: .12, vy: 6, spread: 9, g: 12, col: [.3, .26, .2] }); Phys.blast(x, z, r); Phys.burst(x, y + .4, z, 22, [.3, .25, .2], 7, .14); X.flash(x, y + 1.5, z); X.snd('boom'); X.view.shake = max(X.view.shake, clamp(.9 - dist(h, { x, z }) / 40, 0, .7)); h.noise = max(h.noise, 55);
   const see = q => W.clear(x, z, q.x, q.z); for (const e of [...X.foes]) { const k = dist(e, { x, z }); if (k < r + .4 && see(e)) X.hitFoe(e, dmg * (1.15 - k / r * .6), atan2(e.x - x, e.z - z), 1.1, 'fire'); } for (const m of [...X.men]) if ((m.f === 'band' || !safe) && dist(m, { x, z }) < r && see(m)) X.hitMan(m, dmg * .7); const k = dist(h, { x, z }); if (!safe && k < r && see(h)) X.hurt(dmg * .28 * (1 - k / r * .6)); for (const o of [...X.placed]) if (!safe && dist(o, { x, z }) < r * .7) X.hitPlaced(o, dmg * .5);
 }
@@ -47,7 +48,7 @@ export const armor = (e, kind) => kind === 'gun' && e.V?.gun ? e.V.gun : 1;
 /** Смерть: споры, взрыв, награда за главаря */
 export function died(e) {
   Dead.died(e); if (e.kind === 'spore') cloud(e.x, e.z); if (e.kind === 'gas') { const { x, z } = e; X.after(.5, () => boom(x, z, 3.4, 90)); } if (e.V && !d.seenDead.includes(e.kind) && !e.boss) { d.seenDead.push(e.kind); ui.msg(`${e.V.n}: ${e.V.t}`, 'good'); }
-  if (e.boss) { bossOn = null; d.bosses[e.lord || e.kind] = S.day; d.know += e.V.kn; X.view.shake = .6; R.give(e.V.loot); R.xp(250); ui.banner(['Главарь повержен', e.V.n, `Знаний: +${e.V.kn}. Округа вздохнёт свободнее`, '#ffc233']); for (const f of X.foes) if (dist(f, e) < 40) f.seen = 0; R.check(); R.save(); }
+  if (e.boss) { bossOn = null; d.bosses[e.lord || e.kind] = S.day; d.know += e.V.kn; X.view.shake = .6; R.give(e.V.loot); Yard.trophy(e.kind); R.xp(250); ui.banner(['Главарь повержен', e.V.n, `Знаний: +${e.V.kn}. Округа вздохнёт свободнее`, '#ffc233']); for (const f of X.foes) if (dist(f, e) < 40) f.seen = 0; R.check(); R.save(); }
   if (e.raid && raidOn) { raidOn.k++; }
 }
 /** Поведение особых. true — ход уже сделан */

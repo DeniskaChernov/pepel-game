@@ -62,6 +62,8 @@ export function pave(list, all) {
 const px1 = (x, z) => { const u = Math.min(RES - 1.01, Math.max(0, toPx(x))), v = Math.min(RES - 1.01, Math.max(0, toPx(z))), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * RES + i; return ((flat[o] * (1 - f) + flat[o + 1] * f) * (1 - g) + (flat[o + RES] * (1 - f) + flat[o + RES + 1] * f) * g) / 255; };
 const px = (arr, x, z, ch) => { const u = Math.min(RES - 1.01, Math.max(0, toPx(x))), v = Math.min(RES - 1.01, Math.max(0, toPx(z))), i = u | 0, j = v | 0, f = u - i, g = v - j, q = (a, b) => arr[(b * RES + a) * 4 + ch]; return ((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g) / 255; };
 /** Насколько быстрее идти по дороге: асфальт, плитка, гравий */
+/** Лёд на озёрах: on ставит yard.js */
+export const ice = { on: 0 };
 export const pace = (x, z) => px(mask, x, z, 0) > .4 ? 1.3 : px(mask, x, z, 1) > .4 ? 1.25 : px(mask, x, z, 2) > .55 ? 1.2 : 1;
 export const ground = (x, z) => ({ road: px(mask, x, z, 0), slab: px(mask, x, z, 1), dirt: px(mask, x, z, 2) });
 export const isFree = (x, z, m = .12) => px(mask, x, z, 0) < m && px(mask, x, z, 1) < m && px(mask, x, z, 2) < m + .15;
@@ -235,14 +237,15 @@ export function addPad(b) {
 export function dropPad(b) { const i = pads.findIndex(p => p.x === b.x && p.z === b.z); if (i < 0) return; pads.splice(i, 1); for (const c of chunks.values()) if (c.g && Math.abs(c.i * CH + 24 - b.x) < 50 && Math.abs(c.j * CH + 24 - b.z) < 50) meshTerrain(c); }
 function water(scene, [LX, LZ, LR, KX]) {
   const w = new THREE.Mesh(new THREE.CircleGeometry(LR * 1.35, 48).rotateX(-Math.PI / 2).scale(1 / KX, 1, 1), new THREE.MeshStandardMaterial({ color: '#1d3538', roughness: .08, metalness: .2, transparent: true, opacity: .86 })); w.position.set(LX, WATER_Y, LZ); w.receiveShadow = true;
-  w.material.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vW; uniform float uTime;
+  w.material.onBeforeCompile = s => { s.uniforms.uTime = U.uTime; s.uniforms.uIce = U.uIce; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vW; uniform float uTime, uIce;
 float wh(vec2 p) { p = fract(p * vec2(.1031, .1137)); p += dot(p, p.yx + 19.19); return fract(p.x * p.y * 7.13); }
 vec3 wn(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3. - 2. * f), du = 6. * f * (1. - f); float a = wh(i), b = wh(i + vec2(1, 0)), c = wh(i + vec2(0, 1)), d = wh(i + 1.), k = a - b - c + d; return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx)); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
 vec2 q = vW.xz; const mat2 rt = mat2(.8, .6, -.6, .8); vec3 w1 = wn(q * .22 + uTime * vec2(.12, .07)), w2 = wn(rt * q * .75 - uTime * vec2(.2, .28)), w3 = wn(rt * rt * q * 2.1 + uTime * vec2(.5, -.35));
-float px = max(length(dFdx(q)), length(dFdy(q))); diffuseColor.rgb *= .72 + .6 * w1.x; diffuseColor.rgb += vec3(.07, .10, .10) * smoothstep(.86, 1., 1. - abs(w2.x + w3.x * .35 - .68) * 2.) * smoothstep(.35, .8, w1.x) * (1. - smoothstep(.05, .3, px));`)
-    .replace('#include <normal_fragment_maps>', `vec2 gr = w1.yz * .035 + w2.yz * .05 * (1. - smoothstep(.2, .9, px)) + w3.yz * .045 * (1. - smoothstep(.08, .35, px)); normal = normalize(normal - (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`); }; scene.add(w);
+float px = max(length(dFdx(q)), length(dFdy(q))); diffuseColor.rgb *= .72 + .6 * w1.x; diffuseColor.rgb += vec3(.07, .10, .10) * smoothstep(.86, 1., 1. - abs(w2.x + w3.x * .35 - .68) * 2.) * smoothstep(.35, .8, w1.x) * (1. - smoothstep(.05, .3, px));
+if (uIce > .01) { vec3 i1 = wn(q * .16), i2 = wn(rt * q * .5 + i1.x * 2.), i3 = wn(q * 2.3); float ln = 1. - smoothstep(.0, .035, abs(i2.x - .5)), l2 = 1. - smoothstep(.0, .05, abs(wn(q * .9 + i1.x * 3.).x - .47)); vec3 ic = mix(vec3(.20, .33, .40), vec3(.36, .47, .53), i1.x) + ln * .16 + l2 * .06; ic = mix(ic, vec3(.62, .68, .74), smoothstep(.55, .8, i1.x * .7 + i3.x * .3) * .85); diffuseColor.rgb = mix(diffuseColor.rgb, ic, uIce); diffuseColor.a = mix(diffuseColor.a, 1., uIce); }`)
+    .replace('#include <normal_fragment_maps>', `vec2 gr = w1.yz * .035 + w2.yz * .05 * (1. - smoothstep(.2, .9, px)) + w3.yz * .045 * (1. - smoothstep(.08, .35, px)); gr *= 1. - uIce * .92; normal = normalize(normal - (viewMatrix * vec4(gr.x, 0., gr.y, 0.)).xyz);`); }; scene.add(w);
 }
 
 /** Реки лавы: лента по склону и озеро в кратере. Под дорогами лава уходит в трубу */

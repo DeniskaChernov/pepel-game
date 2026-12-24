@@ -12,7 +12,7 @@ import * as Season from './season.js';
 import { KIT, part, mat } from './gfx.js';
 
 const { hypot, sin, cos, atan2, min, max, abs, floor, ceil, random, PI } = Math, pick = L => L[random() * L.length | 0], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v));
-let X, d; export const init = ctx => { X = ctx; };
+let X, d; export const init = ctx => { X = ctx; }, ctx = () => X;
 const fresh = () => ({ tr: {}, on: [], n: {}, win: null, heat: 'all', bun: [], arm: '', bitAt: 0, sold: [], got: [], reels: ['kung'], film: -9, hunt: 8, fog: 0, pit: 0 }), now = () => R.S.day * 24 + R.S.t, mood = n => { R.S.morale = clamp(R.S.morale + n, 0, 100); }, count = (k, n = 1) => { d.n[k] = (d.n[k] || 0) + n; }, home = () => X.homes()[0], sk = k => R.S.sk[k] || 0;
 
 // ---------- места ----------
@@ -23,11 +23,13 @@ export function spot(cx, cz, r, far = 90) {
     const y = W.heightAt(x, z); let ok = !W.buildingAt(x, z, r + 1.5) && !obj.some(o => hypot(o.x - x, o.z - z) < o.r + r + 1) && !R.S.put.some(p => (p.r || 0) === W.REG && hypot(p.x - x, p.z - z) < r + 4) && !Car.rigs.some(c => dist(c.s, { x, z }) < r + 3); for (let k = 0; ok && k < 10; k++) { const u = x + sin(k * .628) * r, v = z + cos(k * .628) * r; ok = W.isFree(u, v) && abs(W.heightAt(u, v) - y) < .5 + r * .07 && !W.inLake(u, v) && !W.buildingAt(u, v, 1.5); } if (ok) return { x, z }; }
   return null;
 }
-function put(id, cx, cz, r, o = {}) {
+export function put(id, cx, cz, r, o = {}) {
   if (!KIT[id]) return null; const p = spot(cx, cz, r); if (!p) return null; const k = KIT[id], a = o.a ?? (floor(p.x * 7 + p.z * 13) % 8) * PI / 4, m = part(id, mat('prop')), q = { id, ...p, a, r, m, cs: [], ...o }; m.position.set(p.x, W.heightAt(p.x, p.z), p.z); m.rotation.y = a; X.scene.add(m); for (const n of W.nodes.values()) if (!n.gone && hypot(n.x - p.x, n.z - p.z) < r) W.hideNode(n);
   if (id === 'arena') for (let i = 1; i < 22; i++) q.cs.push(W.addCollider({ x: p.x + sin(a + i / 22 * 6.283) * 7.1, z: p.z + cos(a + i / 22 * 6.283) * 7.1, r: .75, h: 1.4 })); else if (k.box) q.cs.push(W.addCollider({ ...p, w: k.box[0], d: k.box[1], a, h: k.sz[1] })); else if (k.r) q.cs.push(W.addCollider({ ...p, r: k.r, h: k.sz[1] }));
   obj.push(q); return q;
 }
+/** Убрать дворовое: сезон сменился, расставим заново */
+export function unyard() { for (const o of obj.filter(o => o.yard)) { o.m.removeFromParent(); o.cs.forEach(W.removeCollider); obj.splice(obj.indexOf(o), 1); } }
 function clear() { for (const o of obj) { o.m.removeFromParent(); o.cs.forEach(W.removeCollider); } obj.length = 0; }
 export const at = id => obj.find(o => o.id === id), places = () => obj;
 export function enter() {
@@ -39,7 +41,7 @@ export function enter() {
 }
 
 // ---------- туман, охотник, слепая ----------
-let mist = 0; export const fog = () => mist, sight = () => 1 - mist * .5;
+let mist = 0; export const fog = () => mist, storm = () => cold() ? mist / .8 : 0, sight = () => 1 - mist * .5;
 export const cold = () => d?.win && R.S.day >= d.win.from && R.S.day <= d.win.to;
 export function foggy(h = 5) { d.fog = now() + h; ui.banner(['Туман', 'Не видно ни черта', 'Мертвецы видят вдвое хуже. Ты тоже', '#a8b4ba']); X.after(8, () => { const p = X.free(X.hero.x + 30, X.hero.z, 14); if (p && R.S.day > 3 && !X.zoneAt(p.x, p.z) && !X.foes.some(e => e.kind === 'blind')) { X.spawn(p.x, p.z, 'zombie_f', null, 'blind'); ui.msg('В тумане кто-то цокает языком. Иди шагом', 'bad'); X.snd('whisper'); } }); }
 /** Свет, которого боится охотник: костры, фары, горящие фонари */
@@ -175,7 +177,7 @@ export const weights = S => ({ fog: S.day > 2 && mist < .1 ? 1 : 0, convoy: S.da
 let px = 0, pz = 0, hp0 = 100, slow = 0;
 export function step(dt) {
   if (!d) return; const h = X.hero, S = R.S, m = hypot(h.x - px, h.z - pz); px = h.x; pz = h.z; if (m < 2 && !h.car && !h.ride) count(h.noise > 8 ? 'run' : 'sneak', m); if (S.h.hp < hp0) count('pain', hp0 - S.h.hp); hp0 = S.h.hp;
-  mist += clamp((W.under(h.z) ? 0 : cold() ? .8 : now() < d.fog ? 1 : 0) - mist, -dt * .12, dt * .12); if (cold() && !W.buildingAt(h.x, h.z) && !h.car && random() < dt * 26) { const a = random() * 6.28, r = 3 + random() * 12; X.puff(h.x + sin(a) * r, X.floorY(h.x, h.z) + 1 + random() * 4, h.z + cos(a) * r, { life: 1.1, size: .09, vx: 9, vz: 3, vy: -1, a: .9, col: [1, 1, 1] }); }
+  mist += clamp((W.under(h.z) ? 0 : cold() ? .8 : now() < d.fog ? 1 : 0) - mist, -dt * .12, dt * .12); if (cold() && !W.buildingAt(h.x, h.z)) { const y = X.floorY(h.x, h.z), at = R => { const a = random() * 6.28, r = 2 + random() * R; return [h.x - 7 + sin(a) * r, y + .5 + random() * 6, h.z - 2 + cos(a) * r]; }; for (let i = 0, n = min(6, floor(dt * 110 + random())); i < n; i++) X.puff(...at(17), { life: 1.3, size: .13 + random() * .12, vx: 12, vz: 4, vy: -1.4, a: .95, col: [1, 1, 1] }); if (random() < dt * 7) X.puff(...at(12), { life: 1.8, size: 2.2, grow: 1.6, vx: 10, vz: 3, vy: -.2, a: .22, col: [.93, .96, 1] }); }
   convoyStep(dt); heistStep(dt); pitStep(dt); nightStep(dt); if ((slow -= dt) > 0) return; slow = .5; for (const o of obj) o.m.visible = dist(o, h) < 95; if (heist && S.h.hp <= 0) heistOff();
 }
 export function cand(c, f) {

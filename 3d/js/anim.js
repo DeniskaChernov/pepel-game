@@ -135,7 +135,7 @@ export async function loadModel(name) {
   M.rootBone = M.skel.bones.find(b => !b.parent?.isBone); const bones = []; M.rootBone.traverse(b => b.isBone && bones.push(b)); M.rig = new Rig(bones); M.arma = M.rootBone.parent; const p = M.rig.p0; M.h = p.head.y * 1.09;
   const m4 = new THREE.Matrix4(), hr = M.rig.hb.r, N = V().crossVectors(hr.T, hr.F); m4.compose(p.hand_r.clone().addScaledVector(hr.F, .082 * M.rig.k).addScaledVector(N, .03), hr.q, V(1, 1, 1)); M.grip = M.rig.b.hand_r.matrixWorld.clone().invert().multiply(m4);
   m4.compose(V(0, p.spine_03.y + .16 * M.rig.k, p.spine_03.z - .17), Q(), V(1, 1, 1)); M.back = M.rig.b.spine_03.matrixWorld.clone().invert().multiply(m4);
-  const at = (b, x, y, z, s) => M.rig.b[b].matrixWorld.clone().invert().multiply(m4.compose(V(x, y, z), Q(), V(s, s, s))); M.wear = { head: at('head', 0, p.head.y + .075 * M.rig.k, p.head.z + .025, M.rig.k * 1.02), spine_03: at('spine_03', 0, p.spine_03.y + .05 * M.rig.k, p.spine_03.z + .02, M.rig.k) }; return M;
+  const at = (b, x, y, z, s) => M.rig.b[b].matrixWorld.clone().invert().multiply(m4.compose(V(x, y, z), Q(), V(s, s, s))); M.wear = { head: at('head', 0, p.head.y + .075 * M.rig.k, p.head.z + .025, M.rig.k * 1.02), spine_03: at('spine_03', 0, p.spine_03.y + .05 * M.rig.k, p.spine_03.z + .02, M.rig.k), foot_l: at('foot_l', p.foot_l.x, 0, p.foot_l.z, M.rig.k * 1.1), foot_r: at('foot_r', p.foot_r.x, 0, p.foot_r.z, M.rig.k * 1.1) }; return M;
 }
 const matCache = {};
 function skinMat(name, M) { return matCache[name] ||= new THREE.MeshStandardMaterial({ map: M.map, normalMap: M.nrm, vertexColors: true, roughness: .82, metalness: 0, ...(M.parts.hair_own ? { alphaTest: .42, side: THREE.DoubleSide } : {}) }); }
@@ -191,7 +191,7 @@ export class Actor {
   hold(id) { this.hand.clear(); if (id && KIT['w_' + id]) this.hand.add(part('w_' + id, mat('held'))); }
   backpack(on) { this.bk.clear(); if (on) this.bk.add(part('w_backpack', mat('held'))); }
   /** Примета: шлем, каска, баллоны — z_<имя> на голове или груди */
-  wear(id) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
+  wear(id, side) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = side ? 'foot_' + side : /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
   dispose() { this.obj.removeFromParent(); this.skel.dispose(); this.mix.stopAllAction(); }
 }
 export const clipDur = n => CLIPS[n].dur;
