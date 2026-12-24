@@ -118,23 +118,28 @@ RU = ['6a4a38', '7d5842', '54402f', '8a664a', '3a322c', '46403a']
 def shell(b, kind, dent=0, seed=1, burnt=True, paint=None):
     """Кузов без стёкол: ржавчина и копоть пятнами, крыша может быть вмята."""
     from mathutils import noise as nz, Vector
-    if kind == 'van': c = props.boxy('tmp', '8a8478', 4.9, .98, 2.15, (1.5, -1.45), .34, .75, 1.12, [(.5, 1.45), (-.75, .35), (-2.1, -.95)]); kit.OUT[:] = [q for q in kit.OUT if q[0] != 'tmp']; q = c.b
+    if kind == 'van': c = props.boxy('tmp', '8a8478', 4.9, .98, 2.15, (1.5, -1.45), .34, .75, 1.12, [(.5, 1.2), (-.75, .35), (-2.1, -.95)]); kit.OUT[:] = [q for q in kit.OUT if q[0] != 'tmp']; q = c.b
     zs = [(2.2, .60, .70), (2.16, .72, .78), (1.9, .80, .84), (1.3, .87, .865), (.85, .93, .87), (0, .94, .875), (-1.2, .95, .87), (-1.7, .95, .85), (-2.05, .92, .80), (-2.13, .78, .74)]; W = .86
-    def col(c):
-        v = nz.noise(Vector((c[0] * 1.7 + seed * 9, c[1] * 2.1, c[2] * 1.3))) + .5 * nz.noise(Vector((c[0] * 6, c[1] * 5 + seed, c[2] * 5)))
-        if paint and v > -.08: return 'paint', paint
-        return 'rust', RU[4] if burnt and v < -.32 else RU[int((v + 1) * 7) % 4]
     o = props.body(4.3, W, zs, .92); props.arches(o, (1.36, -1.3), .37, W); k = props.cabin(1.0, .3, -.95, -1.65, .90, 1.42, .78, .60, (.52,))
     for ob in (o, k):
         for v in ob.data.vertices:
             if dent and v.co.y > .7: d = max(0, 1 - math.hypot(v.co.x, (v.co.z + .2) / 1.7) / 1.1) * dent; v.co.y -= d * (v.co.y - .5) * .9
             v.co += Vector((nz.noise(v.co * 2.1), nz.noise(v.co * 2.3 + Vector((5, 0, 0))), nz.noise(v.co * 1.9 + Vector((0, 7, 0))))) * (.05 + dent * .05)
-    b.mesh(o, lambda c, n, m: ('plain', '141210') if m == 1 else col(c), angle=40); b.mesh(k, lambda c, n, m: None if m == 1 else col(c), angle=40)
+    i0 = len(b.p); ly = 'paint' if paint else 'rust'; b.mesh(o, lambda c, n, m: ('plain', '141210') if m == 1 else (ly, 'ffffff'), angle=40); b.mesh(k, lambda c, n, m: None if m == 1 else (ly, 'ffffff'), angle=40); M = np.linalg.inv(b.M)
+    for i in range(i0, len(b.p)):                               # цвет по вершинам, плавно: по граням выходят «пиксели»
+        if b.l[i] != kit.L(ly): continue
+        c = (M @ np.array([*b.p[i], 1]))[:3]; v = nz.noise(Vector((c[0] * 1.7 + seed * 9, c[1] * 2.1, c[2] * 1.3))) + .5 * nz.noise(Vector((c[0] * 6, c[1] * 5 + seed, c[2] * 5))); t = min(1, max(0, (v + .75) / 1.4)); q = np.array(kit.C(RU[2])) * (1 - t) + np.array(kit.C(RU[3])) * t; so = min(1, max(0, (-v - .12) * 4)) if burnt else 0; q = q * (1 - so) + np.array(kit.C(RU[4])) * so * .8
+        if paint: w = min(1, max(0, (v + .2) * 6)); q = q * (1 - w) + np.array(kit.C(paint)) * w
+        b.c[i] = q.tolist()
     b.box((-.74, .34, -1.6), (.74, .4, 1.2), 'rust', '3a302a', .01, bottom=True); [b.box((x - .22, .4, z - .2), (x + .22, .52, z + .2), 'rust', '4a3c32', .03, bottom=True) or b.tube([(x - .2, .5, z - .2), (x - .2, 1.0, z - .32), (x + .2, 1.0, z - .32), (x + .2, .5, z - .2)], .018, 6, 'rust', '5a4a3c') for x in (-.36, .36) for z in (.2, -.75)]
     b.tube([(-.36 + .17 * cos(a), .92 + .15 * sin(a), .62) for a in np.linspace(0, 6.283, 13)], .014, 5, 'rust', '2a2622')
 def wrecks():
-    b = B(); shell(b, 'sedan', .35, 1); stone(b, 0, 0, 0, .1, 1, '1c1a18'); stain(b, 2.6, '1a1714', 0, 5); b.meta = dict(box=[1.8, 4.3]); b.done('wr_burnt')
-    b = B(); shell(b, 'sedan', .95, 2, False, 'a8a498'); greens(b, .3, .85, 1.3, .45, 3, 10); greens(b, -.6, .1, -2.3, .5, 4, 12); leaf(b, (-1.2, 0, .8), (.8, 0, .1), (0, .7, 0), 3); b.meta = dict(box=[1.8, 4.3]); b.done('wr_crush')
+    b = B()
+    with b.at(0, -.24, 0, 0, 1, 1.2, 1.5): shell(b, 'sedan', .35, 1)
+    stone(b, 0, 0, 0, .1, 1, '1c1a18'); stain(b, 2.6, '1a1714', 0, 5); b.meta = dict(box=[1.8, 4.3]); b.done('wr_burnt')
+    b = B()
+    with b.at(0, -.25, 0, 0, 1, -1, -1.5): shell(b, 'sedan', .95, 2, False, 'a8a498')
+    greens(b, .3, .62, 1.3, .45, 3, 10); greens(b, -.6, .1, -2.3, .5, 4, 12); leaf(b, (-1.2, 0, .8), (.8, 0, .1), (0, .7, 0), 3); b.meta = dict(box=[1.8, 4.3]); b.done('wr_crush')
     b = B(); 
     with b.at(0, 1.42, 0, 0, 1, 2, 176): shell(b, 'sedan', .1, 3, False, '8a4a3c'); [b.__class__ and _wheel(b, sg * .74, .36, z) for sg in (1, -1) for z in (1.36, -1.3)]; b.tube([(-.1, .3, 1.9), (-.1, .28, -1.9)], .05, 7, 'rust', '4a3e34')
     stain(b, 1.1, '1c1a16', 1.6, 6); b.meta = dict(box=[1.9, 4.3]); b.done('wr_flip')
@@ -253,4 +258,5 @@ if __name__ == '__main__':
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     a = sys.argv[sys.argv.index('--') + 1:]
     for f in (dog, fox, bear, birds, kennels, bodies, wrecks, ruins, green): f(); print('OK', f.__name__, len(kit.OUT))
+    if 'only' in a: kit.OUT[:] = [q for q in kit.OUT if q[0] in a]
     print('tris', sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)); bake_and_save(a[0], 'fast' in a)

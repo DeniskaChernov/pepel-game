@@ -2,6 +2,7 @@
 import * as D from './data.js';
 import * as R from './game.js';
 import * as W from './world.js';
+import { shield } from './moves.js';
 import * as ui from './ui.js';
 import * as Globe from './globe.js';
 import { STATES, who } from './lands.js';
@@ -34,12 +35,12 @@ const exit = q => { const c = q.men[0] || q, s = abs(c.x) > abs(c.z); return s ?
 /** Засада, лагерь, погоня: готовые бойцы становятся отрядом и воюют с головой */
 export function form(L, o) { const q = { f: 'band', st: 'camp', x: L[0].x, z: L[0].z, n0: L.length, men: L, t: 0, home: { x: L[0].x, z: L[0].z }, seen: 0, name: L[0].n, amb: 1, ...o }; L.forEach((m, i) => Object.assign(m, { sq: q, role: i, hp0: m.hp, kit: random() < .5 })); squads.push(q); return q; }
 /** Раненого лечит товарищ с бинтом, засевшего врага выкуривают гранатой */
-function care(q, L) {
+export function care(q, L) {
   const w = L.find(m => m.hp < m.hp0 * .45), b = w && L.find(m => m !== w && m.kit && m.hp > m.hp0 * .5 && dist(m, w) < 11); if (b) { b.kit = 0; b.go = { x: w.x + .7, z: w.z }; b.think = 2.4; say(b, 'aid'); X.after(2, () => { if (X.men.includes(b) && X.men.includes(w) && !w.sur && dist(b, w) < 3) { w.hp = min(w.hp0, w.hp + 35); b.A.do('Gather'); } }); }
   const h = X.hero, g = q.last; q.nade = (q.nade ?? 5) - .5; if (q.nade > 0 || S.day < 3 || !g || !(q.seen > 0 && q.seen < 6) || L.some(m => m.T) || h.car || h.ride || dist(g, h) > 4 || W.buildingAt(g.x, g.z)) return; const m = L.find(m => dist(m, g) > 7 && dist(m, g) < 20); if (!m) return; q.nade = 11; say(m, 'nade'); m.A.do('Swing'); X.glob(m, g.x, g.z, [.25, .27, .2]); X.warn(g.x, g.z, 3, 1.7, () => X.boom(g.x, g.z, 3, 90));
 }
 /** Угол, за которым не видно стрелка */
-function hide(m, e) { let b = null, d0 = 1e9; for (let i = 0; i < 10; i++) { const a = i * .628 + random() * .3, r = 3 + (i % 3) * 2.6, x = m.x + sin(a) * r, z = m.z + cos(a) * r; if (W.buildingAt(x, z, .3) || W.inLake(x, z) || W.clear(x, z, e.x, e.z)) continue; const d = r + max(0, 7 - hypot(x - e.x, z - e.z)) * 3; if (d < d0) { d0 = d; b = { x, z }; } } return b; }
+function hide(m, e) { let b = null, d0 = 1e9; for (let i = 0; i < 10; i++) { const a = i * .628 + random() * .3, r = 3 + (i % 3) * 2.6, x = m.x + sin(a) * r, z = m.z + cos(a) * r; if (W.buildingAt(x, z, .3) || W.inLake(x, z)) continue; let busy = 0; W.around(x, z, .3, () => { busy = 1; }); const sh = !busy && shield({ x, z }, e); if (busy || !sh && W.clear(x, z, e.x, e.z)) continue; const d = r - (sh ? 2.5 : 0) + max(0, 7 - hypot(x - e.x, z - e.z)) * 3; if (d < d0) { d0 = d; b = { x, z }; } } return b; }
 
 /** Раз в полсекунды отряд смотрит вокруг и решает */
 function think(q) {

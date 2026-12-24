@@ -2,7 +2,7 @@
 # Вершина несёт слой текстурной ленты (см. tools/textures.py) и цвет; затенение (AO) запекает Cycles в альфу цвета.
 import bpy, bmesh, math, json, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from pack import pack
+from pack import pack, mend
 import numpy as np
 
 LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug', 'shingle', 'tar', 'concrete', 'tiles', 'rust', 'bark', 'asphalt', 'slabs', 'grass', 'forest', 'gravel', 'fabric', 'paint', 'birch']
@@ -54,7 +54,13 @@ class B:
                     if a[1] < .02 and not bottom and ((i == 1 and si < 0) or (j == 1 and sj < 0)): continue
                     q = np.zeros((4, 3)); lo, hi = a[d] + r, b[d] - r; ci = b[i] if si > 0 else a[i]; cj = b[j] if sj > 0 else a[j]
                     q[0, d] = q[3, d] = lo; q[1, d] = q[2, d] = hi; q[0:2, i] = ci; q[0:2, j] = cj - sj * r; q[2:4, i] = ci - si * r; q[2:4, j] = cj; N = np.zeros((4, 3)); N[0:2, i] = si; N[2:4, j] = sj; t = TILE.get(layer, 1) if isinstance(layer, str) else 1
-                    s.add(q, N, [(lo / t, 0), (hi / t, 0), (hi / t, r / t), (lo / t, r / t)], [(0, 1, 2, 3) if si * sj > 0 else (3, 2, 1, 0)], layer, col)
+                    s.add(q, N, [(lo / t, 0), (hi / t, 0), (hi / t, r / t), (lo / t, r / t)], [(3, 2, 1, 0) if si * sj > 0 else (0, 1, 2, 3)], layer, col)
+        if r < .02: return
+        for sx in (1, -1):                                     # уголки
+            for sy in (1, -1):
+                if a[1] < .02 and not bottom and sy < 0: continue
+                for sz in (1, -1):
+                    e = np.array((sx, sy, sz)); q = np.where(e > 0, b, a); V = [q - e * r * (1 - ax[k]) for k in range(3)]; s.add(V, [ax[k] * e[k] for k in range(3)], [(0, 0), (.05, 0), (0, .05)], [(0, 1, 2) if sx * sy * sz > 0 else (2, 1, 0)], layer, col)
     # --- труба/цилиндр/конус
     def cyl(s, p0, p1, r0, r1=None, seg=10, layer='plain', col='ffffff', caps=True, rings=1, bend=None):
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float); r1 = r0 if r1 is None else r1; d = p1 - p0; ln = np.linalg.norm(d); d = d / ln; h = np.array([1., 0, 0]) if abs(d[0]) < .8 else np.array([0, 0, 1.]); u = norm(np.cross(h, d)); v = np.cross(d, u); t = TILE.get(layer, 1) if isinstance(layer, str) else 1; P, N, UV, F = [], [], [], []
@@ -150,7 +156,7 @@ def bake_and_save(path, fast=False):
             if g: bpy.data.objects.remove(g)
             lay = np.array(b.l); ao[lay >= 100] = np.maximum(ao[lay >= 100], .8)
         P, N, UV, Cc, Ll = map(np.array, (b.p, b.n, b.uv, b.c, b.l)); lo, hi = P.min(0), P.max(0); sz = np.maximum(hi - lo, 1e-3); tri = np.array([(f[0], f[i], f[i + 1]) for f in b.f for i in range(1, len(f) - 1)], np.uint32)
-        us = max(1, math.ceil(np.abs(UV).max())); rec = np.zeros(len(P), dtype=[('p', '<u2', 3), ('l', '<u2'), ('n', 'i1', 4), ('uv', '<i2', 2), ('c', 'u1', 4)])
+        mend(P, N, tri); us = max(1, math.ceil(np.abs(UV).max())); rec = np.zeros(len(P), dtype=[('p', '<u2', 3), ('l', '<u2'), ('n', 'i1', 4), ('uv', '<i2', 2), ('c', 'u1', 4)])
         rec['p'] = np.round((P - lo) / sz * 65535); rec['l'] = Ll; rec['n'][:, :3] = np.round(N * 127); rec['uv'] = np.round(UV / us * 32767); rec['c'][:, :3] = np.round(np.clip(Cc, 0, 1) * 255); rec['c'][:, 3] = np.round(ao * 255)
         wide = len(P) > 65535; ib = tri.astype('<u4' if wide else '<u2').tobytes(); vb = rec.tobytes(); ib += b'\0' * (-len(ib) % 4)
         m = {k: v for k, v in b.meta.items() if k not in ('with', 'noground')}; meta[name] = dict(v=len(P), vo=vo, i=tri.size, io=io_, i32=int(wide), lo=lo.round(4).tolist(), sz=sz.round(4).tolist(), us=us, **m); D.append(vb); I.append(ib); vo += len(vb); io_ += len(ib)

@@ -9,18 +9,35 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 # ================= МАШИНЫ: кузов — сглаженная клетка + вырезанные арки, детали проецируются на поверхность =================
-def body(L_, W, zs, belt, low=.3, tuck=.9):
+def body(L_, W, zs, belt, low=.3, tuck=.9, cr=.55):
     """zs: [(z, высота капота/борта, полуширина)] от носа (+) к корме."""
-    V, F, n = [], [], 7
+    V, F, n = [], [], 8
     for z, top, hw in zs:
-        for x, y in ((hw * tuck, low), (hw, low + .13), (hw * 1.0, (low + min(belt, top)) / 2 + .02), (hw * .985, min(belt, top) - .09), (hw * .9, top - .012), (hw * .45, top + .012), (0, top + .018)): V.append((x, y, z))
-    m = len(zs); F = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(m - 1) for j in range(n - 1)]; F += [tuple(range(n)) + (len(V),), tuple(range((m - 1) * n, m * n)) + (len(V) + 1,)]; V += [(0, low, zs[0][0]), (0, low, zs[-1][0])]
-    k = len(V); V += [(-x, y, z) for x, y, z in V]; F += [tuple(i + k for i in f[::-1]) for f in F]; o = obj(V, F); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); s = o.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2; o.data.materials.append(bpy.data.materials.new('p')); return o
+        for x, y in ((0, low), (hw * tuck, low), (hw, low + .13), (hw * 1.0, (low + min(belt, top)) / 2 + .02), (hw * .985, min(belt, top) - .09), (hw * .9, top - .012), (hw * .45, top + .012), (0, top + .018)): V.append((x, y, z))
+    m = len(zs); F = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(m - 1) for j in range(n - 1)]; F += [tuple(range(n)), tuple(range((m - 1) * n, m * n))]
+    k = len(V); V += [(-x, y, z) for x, y, z in V]; F += [tuple(i + k for i in f[::-1]) for f in F]; o = obj(V, F); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); cl = bm.edges.layers.float.new('crease_edge'); hz = {round(z, 3): (t, h) for z, t, h in zs}
+    for e in bm.edges:                                       # рёбра плеча, порога и торцов держат форму: без них кузов — обмылок
+        (a, b_) = (v.co for v in e.verts); t, h = hz.get(round(a.z, 3), (0, 1)); along = abs(a.z - b_.z) > 1e-4
+        if along and (abs(abs(a.x) - h * .9) < 1e-3 and abs(a.y - t + .012) < 1e-3 or abs(a.y - low) < 1e-3 and abs(a.x) > .1): e[cl] = cr
+        elif not along and round(a.z, 3) in (round(zs[0][0], 3), round(zs[-1][0], 3)): e[cl] = .3
+    bm.to_mesh(o.data); bm.free(); s = o.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2; o.data.materials.append(bpy.data.materials.new('p')); return o
 def arches(o, zw, r, W):
-    d = bpy.data.materials.new('dark'); o.data.materials.append(d)
+    """Ниши под колёса. Булева операция Blender порой прибавляет цилиндр вместо выреза, поэтому итог проверяется, а решатели перебираются."""
+    d = bpy.data.materials.new('dark'); o.data.materials.append(d); act(o)
+    for m in list(o.modifiers): bpy.ops.object.modifier_apply(modifier=m.name)
+    size = lambda me: (max(abs(v.co.x) for v in me.vertices), min(v.co.y for v in me.vertices))
     for z in zw:
         for sg in (1, -1):
-            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=r, depth=.62, location=(sg * (W - .12), r * .84, z), rotation=(0, math.pi / 2, 0)); c = bpy.context.object; c.data.materials.append(d); m = o.modifiers.new('b', 'BOOLEAN'); m.object = c; m.solver = 'EXACT'; m.operation = 'DIFFERENCE'; bpy.context.view_layer.update(); act(o); bpy.ops.object.modifier_apply(modifier=o.modifiers[0].name) if o.modifiers[0].type == 'SUBSURF' else None; bpy.ops.object.modifier_apply(modifier='b'); bpy.data.objects.remove(c)
+            old, ok = o.data, False; X, Y = size(old)
+            for sol, dz in (('EXACT', 0), ('MANIFOLD', 0), ('FLOAT', 0), ('EXACT', .007), ('MANIFOLD', .011)):
+                o.data = old.copy(); bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=r, depth=.62, location=(sg * (W - .12), r * .84, z + dz), rotation=(0, math.pi / 2, 0)); c = bpy.context.object; c.data.materials.append(d); m = o.modifiers.new('b', 'BOOLEAN'); m.object = c
+                try: m.solver = sol
+                except TypeError: pass
+                m.operation = 'DIFFERENCE'; bpy.context.view_layer.update(); act(o); bpy.ops.object.modifier_apply(modifier='b'); bpy.data.objects.remove(c); q = o.data; x, y = size(q)
+                roof = any(abs(v.co.z - z) < r * .3 and v.co.y > r * 1.5 and v.co.x * sg > W - .3 and abs(math.hypot(v.co.z - z - dz, v.co.y - r * .84) - r) < .01 for v in q.vertices); ok = len(q.polygons) > 8 and x < X + .01 and y > Y - .01 and roof
+                if ok: break
+            if not ok: raise SystemExit(f'арка не вырезана: z={z} сторона={sg}')
+    m = o.modifiers.new('t', 'TRIANGULATE'); m.min_vertices = 5      # вогнутый многоугольник с аркой нельзя резать веером
 def act(o): bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 def cabin(z0, z1, z2, z3, y0, y1, hb, ht, pil=(.5,), rake=0):
     """Остекление: низ z0..z3 (перёд..зад), крыша z1..z2; pil — стойки по длине борта."""
@@ -123,7 +140,7 @@ def boxy(name, paint, L_, W, H, wz, wr, nose, front_h, rows, stripe=None, sign_=
     o = obj([(x * q, y, z) for x in (1, -1) for z, y in prof for q in (W * (1 if y < H * .6 else .95),)], [tuple(range(8)), tuple(range(15, 7, -1))] + [(i, i + 8, (i + 1) % 8 + 8, (i + 1) % 8) for i in range(8)]); m = o.modifiers.new('b', 'BEVEL'); m.width = .11; m.segments = 3; m.limit_method = 'ANGLE'; m.angle_limit = .5; act(o); bpy.ops.object.modifier_apply(modifier='b'); o.data.materials.append(bpy.data.materials.new('p')); arches(o, wz, wr * 1.22, W); c.surf(o); b = c.b
     y0, y1 = front_h + .06, H - .32
     for sg in (1, -1):
-        for z0, z1 in rows: c.patch((sg * 3, (y0 + y1) / 2, (z0 + z1) / 2), (0, 0, (z1 - z0) / 2), (0, (y1 - y0) / 2, 0), (-sg, 0, 0), GLASS, '26323a', n=2); [c.strip([(sg * 3, y, z0), (sg * 3, y, z1)], (-sg, 0, 0), .03, '1c1d1e', off=.01, seg=3) for y in (y0, y1)]
+        for z0, z1 in rows: c.patch((sg * 3, (y0 + y1) / 2, (z0 + z1) / 2), (0, 0, (z1 - z0) / 2), (0, (y1 - y0) / 2, 0), (-sg, 0, 0), GLASS, '26323a', n=6); [c.strip([(sg * 3, y, z0), (sg * 3, y, z1)], (-sg, 0, 0), .03, '1c1d1e', off=.01, seg=3) for y in (y0, y1)]
         if stripe: c.strip([(sg * 3, front_h - .22, f - .25), (sg * 3, front_h - .22, r + .15)], (-sg, 0, 0), .16, stripe, 'paint', seg=24)
         b.box((sg * W, front_h + .1, f - nose - .1), (sg * (W + .22), front_h + .5, f - nose), 'paint', '2a2c2e', .04, bottom=True)
     zz = f - nose * .67; c.patch((0, (y0 + y1) / 2 + .02, f + 2), (W * .84, 0, 0), (0, (y1 - y0) / 2, 0), (0, 0, -1), GLASS, '26323a', n=5); c.patch((0, (y0 + y1) / 2, r - 2), (W * .7, 0, 0), (0, (y1 - y0) / 2.4, 0), (0, 0, 1), GLASS, '26323a', n=2) if not cargo else None
@@ -131,7 +148,7 @@ def boxy(name, paint, L_, W, H, wz, wr, nose, front_h, rows, stripe=None, sign_=
     c.patch((0, .85, f + 1), (W - .55, 0, 0), (0, .1, 0), (0, 0, -1), 'plain', '1a1b1c'); b.box((-W + .04, .4, f - .08), (W - .04, .6, f + .1), 'paint', '3a3c3e', .05, bottom=True); b.box((-W + .04, .4, r - .08), (W - .04, .58, r + .05), 'paint', '3a3c3e', .04, bottom=True); c.patch((0, .5, f + 1), (.25, 0, 0), (0, .05, 0), (0, 0, -1), 'paint', 'e4e4de', .12, n=1); return c
 def vehicles():
     sedan('sedan', 'ffffff'); sedan('police', 'e4e6e8', True, col2=lambda c, n: '2a4a80' if .5 < c[1] < .72 and abs(c[2]) < 1.9 else 'e4e6e8'); sedan('wagon', 'ffffff', wagon=True); uaz(); pickup()
-    c = boxy('van', 'd8d6cc', 4.9, .98, 2.15, (1.5, -1.45), .34, .75, 1.12, [(.5, 1.45), (-.75, .35), (-2.1, -.95)], '7a3a2a'); [c.strip([(sg * 3, 2., z), (sg * 3, .5, z)], (-sg, 0, 0), seg=10) for sg in (1, -1) for z in (.42, -.85)]; c.fin(4.95, 1.98, 2.15, [1.5, -1.45], .34, .84)
+    c = boxy('van', 'd8d6cc', 4.9, .98, 2.15, (1.5, -1.45), .34, .75, 1.12, [(.5, 1.2), (-.75, .35), (-2.1, -.95)], '7a3a2a'); [c.strip([(sg * 3, 2., z), (sg * 3, .5, z)], (-sg, 0, 0), seg=10) for sg in (1, -1) for z in (.42, -.85)]; c.fin(4.95, 1.98, 2.15, [1.5, -1.45], .34, .84)
     c = boxy('bus', 'd6b24a', 10.2, 1.24, 2.95, (3.3, -2.9), .48, .45, 1.35, [(3.5, 4.4)] + [(z, z + 1.25) for z in np.arange(-4.7, 2.2, 1.38)], '4a5a4a'); b = c.b; b.box((-.7, 2.95, -3), (.7, 3.15, -1), 'paint', 'c8a848', .05); b.box((-.8, 2.55, 5.05 - .45), (.8, 2.85, 4.75), 'plain', '161718', .02, bottom=True); text(b, '7 ВОКЗАЛ', 0, 2.6, 4.78, .22, LAMP, 'ffb040', .02); [c.strip([(3, 2.5, z), (3, .5, z)], (-1, 0, 0), .03, seg=10) for z in (3.55, 4.45, 3.98)]; c.fin(10.3, 2.5, 3.1, [3.3, -2.9], .48, 1.06)
     c = boxy('truck', '4a6a8a', 2.3, 1.1, 2.35, (.25,), .46, .5, 1.35, [(-.55, .55)], None, cargo=1); b = c.b; b.box((-.42, .55, -5.2), (.42, .8, -1.1), 'rust', '5a5a5a', .03, 3, bottom=True); b.box((-1.2, .85, -5.4), (1.2, 3.1, -1.25), 'corrug', 'c8ccc8', .04, .9, bottom=True); [b.box((x, .85, -5.44), (x + .05, 3.1, -5.38), 'rust', '9a9a9a', .01, bottom=True) for x in (-.03, -1.18, 1.13)]; [b.cyl((x, .75, -2.1), (x, .75, -1.35), .26, seg=12, layer='rust', col='8a8a8a') for x in (-.95, .95)]
     for q in (1, -1): text(b, 'СЕВЕРТРАНС', 1.205 * q, 1.8, -3.3, .48, 'paint', '2f4a6a', .01, 90 * q)

@@ -1,4 +1,5 @@
 // Звери: косули и зайцы пугаются, кабан защищается, волки ночью ходят стаей и боятся огня. Живут только вокруг героя и в сохранение не попадают
+import * as Gore from './gore.js';
 import * as THREE from 'three';
 import { KIT, part, worldMat } from './gfx.js';
 import * as W from './world.js';
@@ -31,7 +32,7 @@ const near = (b, r) => list.filter(q => q.k === b.k && q.hp > 0 && dist(q, b) < 
 function scare(b, x, z, t = 4) { for (const q of near(b, 14)) { q.st = 'run'; q.t = t + random() * 2; q.to = atan2(q.x - x, q.z - z) + (random() - .5) * .9; } }
 /** Попали: косуля бежит, кабан и волк бросаются всей стаей */
 export function hit(b, dmg, from) {
-  if (b.pet || b.hp <= 0) return; const calm = b.st !== 'run' && b.st !== 'hunt'; if (calm) dmg *= 2; b.hp -= dmg; const y = X.floorY(b.x, b.z); X.blood(b.x, y + .7, b.z); X.float(b.x, y + 1.5, b.z, Math.round(dmg), calm ? '#ffb84d' : '#fff'); if (b.hp > 0) { if (b.K.bite && !(b.k === 'wolf' && b.hp < b.max * .3)) for (const q of near(b, 16)) { q.st = 'hunt'; q.t = 14; } else scare(b, X.hero.x, X.hero.z, 6); return; }
+  if (b.pet || b.hp <= 0) return; const calm = b.st !== 'run' && b.st !== 'hunt'; if (calm) dmg *= 2; b.hp -= dmg; const y = X.floorY(b.x, b.z); X.blood(b.x, y + .7, b.z, 9, from); if (b.hp <= 0) X.after(.8, () => Gore.pool(b.x, b.z, 1.4)); X.float(b.x, y + 1.5, b.z, Math.round(dmg), calm ? '#ffb84d' : '#fff'); if (b.hp > 0) { if (b.K.bite && !(b.k === 'wolf' && b.hp < b.max * .3)) for (const q of near(b, 16)) { q.st = 'hunt'; q.t = 14; } else scare(b, X.hero.x, X.hero.z, 6); return; }
   b.st = 'dead'; b.t = 90; b.v = 0; b.fall = 0; b.x += sin(from) * .2; b.z += cos(from) * .2; R.xp(b.K.xp); R.S.d.hunted++; if (b.k !== 'wolf') scare(b, X.hero.x, X.hero.z);
 }
 /** Добыча: разделать тушу */

@@ -100,7 +100,7 @@ def van(c):
     [b.cyl((.42, y, -2.5), (.78, y, -2.5), .016, seg=6, layer='rust', col='9a9e9e') for y in np.arange(.75, 2.2, .28)]; bull(c, .7, .42, .85, 2.66); antenna(b, -.7, 2.15, .9, .9)
 def truck(c):   # кабина стоит в своих координатах, сдвиг делают после
     b = c.b; bull(c, .85, .42, 1.15, 1.36); spots(b, 2.52, .45, (-.7, -.35, .35, .7))
-    for sg in (1, -1): b.cyl((sg * .98, .8, -.92), (sg * .98, 2.7, -.92), .07, seg=12, layer='rust', col='9a9e9e'); b.cyl((sg * .98, 1.3, -.92), (sg * .98, 2.2, -.92), .095, seg=12, layer='rust', col='6a6e70'); b.cyl((sg * .98, 2.68, -.92), (sg * .98, 2.84, -1.02), .075, .08, 12, 'rust', '7a7e80'); b.cyl((sg * .92, .62, -2.4), (sg * .92, .62, -1.35), .24, seg=18, layer='rust', col='8a8e90'); b.box((sg * .7, .4, -4.0), (sg * 1.12, .8, -3.3), 'paint', '3a3e40', .03, bottom=True)
+    for sg in (1, -1): b.cyl((sg * .98, .8, -.92), (sg * .98, 2.7, -.92), .07, seg=12, layer='rust', col='9a9e9e'); b.cyl((sg * .98, 1.3, -.92), (sg * .98, 2.2, -.92), .095, seg=12, layer='rust', col='6a6e70'); b.cyl((sg * .98, 2.68, -.92), (sg * .98, 2.84, -1.02), .075, .08, 12, 'rust', '7a7e80'); b.cyl((sg * .92, .62, -2.4), (sg * .92, .62, -1.35), .24, seg=18, layer='rust', col='8a8e90'); [b.box((sg * .7, .28, z), (sg * 1.14, .84, z + .035), 'plain', '1a1c1e', .012, bottom=True) for z in (-4.42,)]
 def niva(c): b = c.b; bull(c, .6, .45, .85, 1.98); t = top(c, 0, -.4) or 1.6; rack(b, .56, t + .05, -1.1, .2, .14); bags(b, t + .08, [('fabric', -.5, .1, -1.0, -.4, .24, '55603c')]); jerry(b, .3, t + .09, -.7); spots(b, t + .27, .26, (-.36, -.12, .12, .36), .07); b.tube([(.8, .85, 1.0), (.88, 1.0, .95), (.84, 1.6, .5), (.84, 1.78, .46)], .034, 8, 'plain', '1c1e20')
 def muscle(c):
     b = c.b; t = top(c, 0, 1.35) or .85; b.box((-.26, t - .04, .95), (.26, t + .16, 1.65), 'rust', '9a9e9e', .03, bottom=True); [b.cyl((x, t + .14, z), (x, t + .27, z), .075, .09, 12, 'rust', CHROME) for x in (-.12, .12) for z in (1.12, 1.3, 1.48)]; b.box((-.2, t + .27, 1.02), (.2, t + .33, 1.58), 'paint', 'a83226', .02, bottom=True)
@@ -108,6 +108,26 @@ def muscle(c):
     y = top(c, 0, -2.1) or .95; b.box((-.8, y + .2, -2.36), (.8, y + .25, -2.0), 'paint', '1e2022', .015, bottom=True); [b.box((x - .02, y - .02, -2.24), (x + .02, y + .21, -2.12), 'paint', '1e2022', .006, bottom=True) for x in (-.5, .5)]; grid(c, 1.0, 1.24, -.5, .1, 4)
 def ambul(c): b = c.b; bull(c, .72, .42, .9, 2.8); sheet(c, .5, .92, -.9, .4, 2, 'a09080'); antenna(b, .7, 2.3, .8, .9); jerry(b, -1.04, .62, -2.1, '55603c', 90)
 def ice(c): bull(c, .68, .42, .85, 2.6); sheet(c, .48, .85, -.6, .8, 2, 'b08a90')
+def wear(c, W, z, wz, low):
+    """Следы жизни: дыры от пуль, трещины на стекле, вмятые заплаты, лючок бака, молдинг, глушитель, стяжки, насечки на двери."""
+    b = c.b; r = random.Random(sum(map(ord, c.n))); mid = (z[0] + z[-1]) / 2 if len(z) > 1 else z[0] - .9; y0 = .6 if low else .78
+    for sg in (1, -1):
+        c.strip([(sg * 5, y0, z[0] - .5), (sg * 5, y0, (z[-1] + .5) if len(z) > 1 else mid - .3)], (-sg, 0, 0), .05, '1a1c1e', off=.016, seg=12)
+        for k in range(5 if sg > 0 else 3):      # пулевые отверстия с облупленной краской
+            y, zz = r.uniform(.5, 1.0), mid + r.uniform(-.75, .75); h = c.hit((5 * sg, y, zz), (-sg, 0, 0))
+            if h is None: continue
+            p, n = h[0], h[1]; b.cyl(p - n * .01, p + n * .004, .034, .03, 9, 'rust', 'a8acac'); b.cyl(p, p + n * .007, .015, .013, 8, 'plain', '08090a')
+        for k in range(4): c.strip([(sg * 5, y0 + .1, mid - .3 + k * .05), (sg * 5, y0 + .27, mid - .29 + k * .05)], (-sg, 0, 0), .014, 'e8e4d4', off=.008, seg=2)
+        if sg > 0: c.strip([(5, y0 + .11, mid - .34), (5, y0 + .26, mid - .1)], (-1, 0, 0), .014, 'e8e4d4', off=.01, seg=3)
+        x = side(c, y0 + .22, z[-1] + .5 if len(z) > 1 else mid, sg)
+        if x is not None and sg < 0: b.cyl((x + .012, y0 + .22, z[-1] + .5 if len(z) > 1 else mid), (x - .012, y0 + .22, z[-1] + .5 if len(z) > 1 else mid), .075, .07, 14, 'rust', '8e9294')
+    f = [(-.36, .06), (.3, -.04)]
+    for i, (x0, dy) in enumerate(f):          # паутина трещин на лобовом
+        y = (1.16 if low else 1.42) + dy; h = c.hit((x0 * W / 1.8, y, 9), (0, 0, -1))
+        if h is None: continue
+        for k in range(7):
+            a = k * .9 + r.random() * .4; q = .1 + r.random() * .13; c.strip([(x0 * W / 1.8, y, 9), (x0 * W / 1.8 + math.cos(a) * q, y + math.sin(a) * q * .7, 9)], (0, 0, -1), .007, 'b8c4c8', off=.008, seg=3)
+    if len(z) > 1: b.tube([(-.5, .27, z[-1] + .2), (-.5, .24, z[-1] - .35), (-.52, .27, z[-1] - .9)], .034, 8, 'rust', '7a6a5c'); b.cyl((-.5, .25, z[-1] - .2), (-.5, .24, z[-1] - .55), .075, seg=10, layer='rust', col='6a5e54')
 KITS = dict(sedan=sedan, wagon=wagon, police=police, pickup=pickup, uaz=uaz, van=van, truck=truck, niva=niva, muscle=muscle, ambul=ambul, ice=ice)
 
 def up(c, L_, W, wz, wr, wx):
@@ -121,4 +141,4 @@ def up(c, L_, W, wz, wr, wx):
     if low: wipers(c, .98, 1.24)
     elif c.n in ('van', 'ambul', 'ice', 'truck'): wipers(c, 1.3, 1.62, .4)
     else: wipers(c, 1.16, 1.5)
-    KITS[c.n](c); dirt(c)
+    KITS[c.n](c); wear(c, W, z, wz, low); dirt(c)
