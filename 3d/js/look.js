@@ -1,4 +1,5 @@
 // Осмотр здания: разрез в сумерках, выноски к частям, улучшения до и после. Камеру и свет ставит main.js, правила в city.js и game.js.
+import * as Layout from './layout.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
@@ -38,7 +39,7 @@ function draw() {
     : `<h3>${F.n}</h3><div class="ba"><figure>${sel === 'cozy' ? '' : img(`f_${sel}${l}`)}<figcaption>${F.l[l - 1]}<b>${eff(F, l - 1, n)}</b></figcaption></figure>${l < 3 ? `<i>→</i><figure class="next">${sel === 'cozy' ? '' : img(`f_${sel}${l + 1}`)}<figcaption>${F.l[l]}<b>${eff(F, l, n)}</b></figcaption></figure>` : ''}</div>${l < 3 ? cost(C.furCost(b.id, sel)) + btn('k-fur', l + 1 > s.l ? `Нужен ${l + 1} уровень здания` : 'Улучшить', 'pri', l + 1 > s.l || !R.has(C.furCost(b.id, sel))) : '<p>Лучше не бывает.</p>'}`;
   $('look').querySelector('aside').innerHTML = `<header><button data-a="k-go:-1" aria-label="Предыдущее здание" ${L.length < 2 ? 'disabled' : ''}>‹</button><div><b>${esc(b.name)}</b><span>${k.f}. Уровень ${s.l} из 5</span></div><button data-a="k-go:1" aria-label="Следующее здание" ${L.length < 2 ? 'disabled' : ''}>›</button></header>
     <div class="ringrow"><div>${ring(s.c / 100, round(s.c), s.c < 50 ? 'var(--red)' : 'var(--cy)')}<span>состояние</span></div><div>${ring(s.l / 5, s.l, 'var(--amb)')}<span>уровень</span></div><div>${ring(k.v[s.l - 1] / k.v[4], k.v[s.l - 1], 'var(--grn)')}<span>${k.f.toLowerCase()}</span></div></div>
-    <div class="up">${part}</div><div class="more">${s.c < 100 ? btn('k-fix', 'Починить', '', !R.has(R.repairCost(s))) + cost(R.repairCost(s)) : ''}${kind === 'home' && X.inside() === b ? btn('k-sleep', 'Спать до утра') : ''}${kind === 'clinic' && X.inside() === b ? btn('heal', 'Лечиться') : ''}${kind === 'hall' ? btn('k-hall', 'Открыть управление', 'pri') : ''}</div>`;
+    ${R.S.d.town ? Layout.chipsOf(b) : ''}<div class="up">${part}</div><div class="more">${s.c < 100 ? btn('k-fix', 'Починить', '', !R.has(R.repairCost(s))) + cost(R.repairCost(s)) : ''}${kind === 'home' && X.inside() === b ? btn('k-sleep', 'Спать до утра') : ''}${kind === 'clinic' && X.inside() === b ? btn('heal', 'Лечиться') : ''}${kind === 'hall' ? btn('k-hall', 'Открыть управление', 'pri') : ''}</div>`;
   const T = $('look').querySelector('.tags'); T.innerHTML = types(b).map(t => `<button data-a="k-sel:${t}" class="${t === sel ? 'on' : ''}">${t === 'shell' ? 'Здание' : D.FURN[t].n}<i>${t === 'shell' ? s.l : s.f?.[t] || 1}</i></button>`).join('') + '<svg></svg>'; tags = types(b).map((t, i) => ({ t, el: T.children[i], p: spot(b, t) })); place();
 }
 /** Выноски: тонкая вертикаль от предмета к подписи, подписи не налезают друг на друга */

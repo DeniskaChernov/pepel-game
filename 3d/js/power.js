@@ -6,7 +6,8 @@ import * as C from './city.js';
 import * as R from './game.js';
 import * as ui from './ui.js';
 
-const { hypot, sin, cos, max, floor } = Math, REACH = 45, WIRED = /^(turret|lamp|tower|booth|market)$/; let X, net = null, state = null; export function init(ctx) { X = ctx; }
+export const REACH = 45;
+const { hypot, sin, cos, max, floor } = Math, WIRED = /^(turret|lamp|tower|booth|market)$/; let X, net = null, state = null; export function init(ctx) { X = ctx; }
 const gens = () => X.placed.filter(o => o.p.id === 'generator' && !o.p.off);
 /** Доходит ли ток до точки */
 export const at = (x, z) => { state ||= R.power(); return state.on && (state.grid || gens().some(g => hypot(g.x - x, g.z - z) < REACH)); };
