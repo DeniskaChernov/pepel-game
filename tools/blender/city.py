@@ -176,7 +176,7 @@ def street():
     for i, (x0, y0, x1, y1) in enumerate(((-2.4, .5, .3, 1.15), (-.2, 1.2, 2.4, .7), (-1.1, .25, 1.6, .45))): b.tube([(x0, y0, .42), (x1, y1, .46)], .055, 5, 'planks', 'b0905f')
     for x in (-2.1, -.1, 1.4): b.tube([(x, .05, 1.25), (x + .15, .95, .3)], .045, 7, 'bark', '9a8468')
     for i in range(5): x = -2.1 + i * .75; b.tube([(x + .3 * sin(t) * .5 + t * .06, 1.45 + .17 * cos(t), .5 + .17 * sin(t)) for t in np.linspace(0, 12.5, 26)], .008, 4, 'rust', 'a0a0a0')
-    b.meta = dict(box=[5., 1.]); b.done('barricade')
+    b.meta = dict(box=[5., 1.]); b.done('roadjunk')
     b = B(); b.lathe([(.11, 0), (.1, .5), (.0, .52)], 'concrete', 'a8a498', 9)      # упавший столб с проводами
     with b.at(.0, .32, 0, 0, 1, 0, -87): b.cyl((0, 0, 0), (0, 6.4, 0), .12, .08, 9, 'concrete', 'a8a498'); b.box((-.05, 5.7, -.8), (.05, 5.82, .8), 'planks', '7a6248', .01, bottom=True); [b.cyl((-.02, 5.76, z), (-.2, 5.76, z), .04, .03, 7, NP, 'dfe4e4') for z in (-.65, 0, .65)]
     for z in (-.65, 0, .65): b.tube([(5.75, .2, z), (5.2, .06, z * 1.5 + .2), (4.1, .03, z * 2.1), (3., .03, z * 1.7 + .5), (2.2, .03, z * 2.6)], .014, 5, 'plain', '1a1a1c')
@@ -211,7 +211,7 @@ def yards():
     for i in range(7): a = i * .9 + .3; r_ = .45 + .32 * (i % 2); y = 2.6 - .3 * (r_ / 1.0) ** 1.6; b.cyl((r_ * cos(a), y - .09, r_ * sin(a)), (r_ * 1.02 * cos(a), y - .005, r_ * 1.02 * sin(a)), .1, seg=9, layer=NP, col='f0ece0')
     b.lathe([(.09, .12), (.12, .32), (.115, .32), (.08, .14)], NP, '3a7ab8', 9) if 0 else None
     with b.at(.8, .12, .7, 30): b.lathe([(.09, 0), (.13, .2), (.115, .2), (.08, .02)], NP, '3a7ab8', 10)
-    b.meta = dict(box=[3., 3.]); b.done('sandbox')
+    b.meta = dict(box=[3., 3.]); b.done('sandpit')
     b = B()      # гаражи-ракушки в ряд
     for i, (c, op) in enumerate((('7a8a94', 0), ('8a5a44', 1), ('5a7060', 0))):
         x = -3.3 + i * 3.3; W = 1.55; b.box((x - W, 0, -2.6), (x - W + .06, 2.2, 2.4), 'corrug', c, .01, 1); b.box((x + W - .06, 0, -2.6), (x + W, 2.2, 2.4), 'corrug', c, .01, 1); b.box((x - W, 0, -2.6), (x + W, 2.2, -2.54), 'corrug', c, .01, 1)
