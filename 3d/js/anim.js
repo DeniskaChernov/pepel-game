@@ -198,16 +198,18 @@ function suit(name, ids) {
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', s.attributes.uv); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4)); g.setAttribute('aLayer', s.attributes.aLayer); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setIndex(s.index); G.push(g);
   } return G.length ? mergeGeometries(G) : null;
 }
-const geoCache = {}, GAIT = /^(Walk|Run|ZWalk|ZRun)/, _e = Q(), _i = Q(), _u = new THREE.Euler();
+/** Общие тела мертвецов: сколько ими пользуются. Свободные сверх двух дюжин отпускаем, иначе расцветки копятся весь вечер */
+const geoCache = new Map(), keep = (k, f) => { const c = geoCache.get(k) || { g: f(), n: 0 }; c.n++; geoCache.delete(k); geoCache.set(k, c); return c.g; }, release = k => { const c = geoCache.get(k); if (!c) return; c.n--; if (geoCache.size > 24) for (const [q, v] of geoCache) { if (v.n > 0) continue; v.g.dispose(); geoCache.delete(q); if (geoCache.size <= 24) break; } };
+const GAIT = /^(Walk|Run|ZWalk|ZRun)/, _e = Q(), _i = Q(), _u = new THREE.Euler();
 export class Actor {
   /** model — имя модели, look — цвета частей и причёска */
   constructor(model, look = {}, key) {
     this.M = MODELS[model]; this.model = model; const M = this.M; this.obj = new THREE.Group(); const arma = this.arma = M.arma.clone(false); arma.add(M.rootBone.clone(true)); M.arma.updateWorldMatrix(true, false); M.arma.matrixWorld.decompose(arma.position, arma.quaternion, arma.scale); this.obj.add(arma);
-    this.b = {}; arma.traverse(b => { if (b.isBone) this.b[b.name] = b; }); this.skel = new THREE.Skeleton(M.skel.bones.map(b => this.b[b.name]), M.skel.boneInverses); const g = key ? geoCache[model + key] ||= body(model, look) : body(model, look);
+    this.b = {}; arma.traverse(b => { if (b.isBone) this.b[b.name] = b; }); this.skel = new THREE.Skeleton(M.skel.bones.map(b => this.b[b.name]), M.skel.boneInverses); this.shared = key && model + key; const g = key ? keep(this.shared, () => body(model, look)) : body(model, look);
     this.mesh = new THREE.SkinnedMesh(g, skinMat(model, M)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; if (!LITE) { this.mesh.onBeforeRender = () => { this.mesh.bindMatrix.elements[3] = this.blood; }; this.mesh.onAfterRender = () => { this.mesh.bindMatrix.elements[3] = 0; }; } this.blood = /^zombie/.test(model) ? .2 + Math.random() * .45 : 0; this.obj.add(this.mesh); this.mesh.bind(this.skel, new THREE.Matrix4()); this.mix = new THREE.AnimationMixer(arma); this.act = {}; this.cur = { lo: null, up: null }; this.lock = 0;
     this.hand = new THREE.Group(); this.hand.matrixAutoUpdate = false; this.hand.matrix.copy(M.grip); this.b.hand_r.add(this.hand); this.bk = new THREE.Group(); this.bk.matrixAutoUpdate = false; this.bk.matrix.copy(M.back); this.b.spine_03.add(this.bk); this.mode = 'none'; this.was = []; this.br = Math.random() * 6; this.L = { roll: 0, pitch: 0, yaw: 0, nod: 0, legs: 0, tired: 0 }; this.l = { roll: 0, pitch: 0, yaw: 0, nod: 0, legs: 0 };
   }
-  setLook(look) { this.mesh.geometry.dispose(); this.mesh.geometry = body(this.model, look); }
+  setLook(look) { if (this.shared) release(this.shared); else this.mesh.geometry.dispose(); this.shared = ''; this.mesh.geometry = body(this.model, look); }
   action(name, part) { const k = name + part; if (this.act[k]) return this.act[k]; const c = this.M.clips[name] ||= this.M.rig.clip(name), a = this.mix.clipAction(c[part]); a.setLoop(c.loop ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = true; a.userDur = c.dur; return this.act[k] = a; }
   _set(part, name, fade, speed) { const a = this.action(name, part), c = this.cur[part]; a.timeScale = speed; if (c === a) return a; const ph = c && GAIT.test(name) && GAIT.test(c.gait || '') ? c.time / c.userDur : -1; a.reset(); a.gait = name; if (ph >= 0) a.time = ph % 1 * a.userDur; a.timeScale = speed; a.play(); if (c) a.crossFadeFrom(c, fade, false); this.cur[part] = a; return a; }
   /** Движение: фоновая анимация ног и рук */
@@ -229,6 +231,7 @@ export class Actor {
   wear(id, side) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = side ? 'foot_' + side : /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
   /** ids — имена вещей набора kit17; пустой список снимает всё */
   outfit(ids) { const k = this.model + ids.join(); if (k === this.fit) return; this.fit = k; this.gear?.removeFromParent(); this.gear = null; if (!(k in suits)) suits[k] = suit(this.model, ids); const g = suits[k]; if (!g) return; const m = this.gear = new THREE.SkinnedMesh(g, mat('held')); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.obj.add(m); m.bind(this.skel, new THREE.Matrix4()); }
-  dispose() { this.obj.removeFromParent(); this.skel.dispose(); this.mix.stopAllAction(); }
+  /** Своё тело освобождаем, общее (с ключом) остаётся в geoCache: без этого каждый ушедший оставлял в видеокарте полмегабайта */
+  dispose() { this.obj.removeFromParent(); this.skel.dispose(); this.mix.stopAllAction(); if (this.gone) return; this.gone = true; if (this.shared) release(this.shared); else this.mesh.geometry.dispose(); }
 }
 export const clipDur = n => CLIPS[n].dur;
