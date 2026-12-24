@@ -4,6 +4,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
 import { placed } from './place.js';
+import * as Blaze from './blaze.js';
 
 const { hypot, sin, cos, atan2, random, floor, min, max } = Math, pick = a => a[random() * a.length | 0]; let X, t = 0; export function init(ctx) { X = ctx; }
 export const phase = (h, shift) => shift ? h >= 8 && h < 14 ? 'sleep' : 'work' : h >= 22.5 || h < 6 ? 'sleep' : h < 7 || h >= 13 && h < 14 ? 'eat' : h >= 19 ? 'rest' : 'work';
@@ -27,7 +28,7 @@ function alarm() {
 }
 /** Бежит: в укрытие, к герою с бинтом или к стене с молотком */
 export function flee(m, dt) {
-  const q = m.run, h = X.hero, S = R.S; if ((q.t -= dt) < 0) { m.run = null; return false; } if (q.aid) { q.x = h.x; q.z = h.z; }
+  const q = m.run, h = X.hero, S = R.S; if (q.douse) return Blaze.carry(m, q, dt); if ((q.t -= dt) < 0) { m.run = null; return false; } if (q.aid) { q.x = h.x; q.z = h.z; }
   const near = q.fix ? (q.fix.half || .5) + 1.5 : q.aid ? 1.5 : 1.1; if (hypot(q.x - m.x, q.z - m.z) > near) { X.walk(m, q.x, q.z, 4, dt, 'me'); m.A.move('Run', 4 / 3.4); return true; }
   if (q.aid) { m.run = null; if ((S.stock.bandage || 0) >= 1) { S.stock.bandage -= 1; R.add('bandage', 1); m.A.do('Talk'); X.snd('item'); X.msg(`${m.n} приносит бинт прямо под зубами`, 'good'); m.folk.fr = min(100, (m.folk.fr || 0) + 3); } return true; }
   if (q.fix) { m.a = atan2(q.x - m.x, q.z - m.z); m.A.move('Work', 1, .3); if (!placed.includes(q.fix)) { m.run = null; return true; } if ((q.w = (q.w || 0) + dt) > 3) { m.run = null; if ((S.stock.wood || 0) >= 2) { S.stock.wood -= 2; X.hitPlaced(q.fix, -min(90, D.BUILD[q.fix.p.id].hp - q.fix.p.hp)); } } return true; }
@@ -37,12 +38,17 @@ export function flee(m, dt) {
 export function hidden(m, dt) { const q = m.hid; if ((q.t -= dt) > 0) return true; q.t = 2; if (danger(q, 16)) return true; m.x = q.x; m.z = q.z; m.cx = undefined; m.hid = null; if (random() < .25) cry(m, OUT); return false; }
 export function tick(dt) {
   if ((t -= dt) > 0) return; t = .8; const S = R.S; if (X.inPlay()) alarm(); for (const m of X.men) {
-    if (!m.folk || m.mate || m.hid || m.run) continue; const i = S.folk.indexOf(m.folk), p = phase((S.t + (i % 5) * .13) % 24, m.folk.job === 'guard' && i % 2); if (p === m.phase) { if (m.trip && (m.trip.n += .8) > 45) land(m); continue; }
+    if (!m.folk || m.mate || m.hid || m.run) continue; const i = S.folk.indexOf(m.folk), p = phase((S.t + (i % 5) * .13) % 24, m.folk.job === 'guard' && i % 2); if (p === m.phase) { if (!m.trip && p === 'work' && m.folk.job === 'haul') haul(m, i); if (m.trip && (m.trip.n += .8) > 45) land(m); continue; }
     const first = m.phase === undefined; m.phase = p; if (m.asleep) { m.asleep = 0; m.x = m.bed.x; m.z = m.bed.z; m.cx = undefined; } const q = spot(m, i, p); if (!q) continue; m.trip = { x: q.x, z: q.z, q, p, n: 0 }; if (first || hypot(m.x - X.hero.x, m.z - X.hero.z) > 60) land(m);
   }
 }
+/** Носильщик ходит между цехами и складом: туда пустой, обратно с рамой за спиной */
+function haul(m, i) {
+  if ((m.rest = (m.rest ?? 2) - .8) > 0) return; const L = C.shops().filter(w => !w.off).map(w => R.S.put[w.i]), s = L[(m.lap = (m.lap ?? i) + (m.load ? 0 : 1)) % (L.length || 1)], o = m.load ? C.depot(m)?.at : s; if (!o) return; m.rest = 3 + random() * 2; const a = random() * 6.28, r = o.id === undefined ? 3.4 : 2.4;
+  m.trip = { x: o.x + sin(a) * r, z: o.z + cos(a) * r, q: { x: o.x + sin(a) * r, z: o.z + cos(a) * r, stay: 1, face: o, done: () => { m.load = !m.load; m.A.backpack(m.load ? 'porter' : false); } }, p: 'work', n: 0 };
+}
 /** Дошёл: ложится спать, садится к огню или берётся за дело */
-function land(m) { const { q, p } = m.trip; m.trip = null; m.x = q.x; m.z = q.z; m.cx = undefined; W.collide(m, .3); m.home = { x: q.x, z: q.z }; m.stay = p === 'work' && q.stay ? 1 : 0; m.work = p === 'work' && !/free|guard|post/.test(m.folk.job) ? 1 : 0; if (q.a !== undefined) m.a = q.a; if (q.face) m.a = atan2(q.face.x - m.x, q.face.z - m.z); m.st = m.work ? 'work' : q.fire ? 'warm' : 'idle'; m.t = 6 + random() * 14; if (p === 'sleep') { m.bed = { x: m.x, z: m.z }; m.asleep = 1; m.x = m.z = 1e4; m.A.obj.visible = false; } }
+function land(m) { const { q, p } = m.trip; m.trip = null; m.x = q.x; m.z = q.z; m.cx = undefined; W.collide(m, .3); m.home = { x: q.x, z: q.z }; m.stay = p === 'work' && q.stay ? 1 : 0; m.work = p === 'work' && !/free|guard|post/.test(m.folk.job) ? 1 : 0; if (q.a !== undefined) m.a = q.a; if (q.face) m.a = atan2(q.face.x - m.x, q.face.z - m.z); q.done?.(); m.st = m.work ? 'work' : q.fire ? 'warm' : 'idle'; m.t = 6 + random() * 14; if (p === 'sleep') { m.bed = { x: m.x, z: m.z }; m.asleep = 1; m.x = m.z = 1e4; m.A.obj.visible = false; } }
 /** Шаг к месту по распорядку. true — человек в пути */
 export function step(m, dt) { if (!m.trip) return false; const v = m.trip.p === 'work' ? 1.7 : 1.35; if (X.walk(m, m.trip.x, m.trip.z, v, dt, 'me') < .9) land(m); else m.A.move('Walk', v / X.stride); return true; }
 

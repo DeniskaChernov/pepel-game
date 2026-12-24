@@ -11,7 +11,7 @@ import { part, mat, KIT } from './gfx.js';
 const { max, min, floor, round, ceil, random, sin, cos, hypot, PI } = Math, pick = a => a[floor(random() * a.length)], $ = i => document.getElementById(i), Q = D.DAILY, MIN = 60000, HOUR = 3600000;
 let X, S, d, fight = null, sec = 0, bubs = []; const scaf = new Map();
 export const init = ctx => { X = ctx; $('bubs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.dataset.k === 'w' ? X.look(b.dataset.id) : collect(b.dataset.id); }); };
-export const fresh = () => ({ works: [], pile: {}, last: 0, key: '', streak: 0, chest: '', jobs: [], camps: [], shield: 0, cups: 0, log: [], n: { pile: 0, work: 0, camp: 0 } });
+export const fresh = () => ({ works: [], queue: [], pile: {}, last: 0, key: '', streak: 0, chest: '', jobs: [], camps: [], shield: 0, cups: 0, log: [], n: { pile: 0, work: 0, camp: 0 } });
 const today = (t = Date.now()) => { const q = new Date(t); return `${q.getFullYear()}-${q.getMonth() + 1}-${q.getDate()}`; };
 /** 3661000 → «1 ч 1 мин»; меньше часа — «12:05» */
 export const clock = ms => { const s = max(0, ceil(ms / 1000)), h = floor(s / 3600), m = floor(s / 60) % 60; return h ? `${h} ч ${m} мин` : `${floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -21,10 +21,22 @@ const give = L => { for (const k in L) R.hasBase() && !D.ITEMS[k].wpn && !D.ITEM
 // ---------- стройка ----------
 export const work = id => d?.works.find(w => w.id === id), crews = () => 1 + (S.folk.length >= 4) + (C.off('build') > 0) + (R.mine().some(s => s[1] === 'hall' && S.b[s[0]].l > 2));
 export const time = l => Q.build[l - 1] * MIN * (1 - C.off('build') * .15) * (C.tech('carp') ? .85 : 1), hurryCost = w => max(2, ceil((w.end - Date.now()) / MIN / 3));
-export function start(id) {
-  if (work(id)) return false; if (d.works.length >= crews()) return ui.msg('Все бригады заняты', 'bad'), false; const c = R.canUp(id); if (!c) return false; R.pay(c); const b = X.building(id), t = time(S.b[id].l) / (b && Fun.near('towercrane', b.x, b.z, 40) ? 1.5 : 1); d.works.push({ id, t0: Date.now(), end: Date.now() + t, hit: 0 }); ui.msg(`Стройка началась: ${clock(t)}`, 'good'); X.snd('chop'); scaffold(); X.sync(); R.save(); return true;
+/** Очередь: стройка сама берёт следующее дело, когда свободны люди и на складе всё есть. Платят в день начала */
+export const LINE = 6, inLine = id => d.queue.indexOf(id), fits = id => { const b = S.b[id]; return b?.o === 'me' && b.l < 5 && b.c >= 60 && !work(id) && !S.d.blaze?.some(f => f.id === id) && R.has(R.upgCost(b.l)); };
+/** Чего ждёт дело из очереди */
+export function waits(id) { const b = S.b[id]; if (S.d.blaze?.some(f => f.id === id)) return 'сначала потушить'; if (work(id)) return 'достроят нынешний уровень'; if (b.c < 60) return 'нужен ремонт'; const L = Object.entries(R.upgCost(b.l)).filter(([k, n]) => R.avail(k) < n); return L.length ? 'не хватает: ' + L.map(([k, n]) => `${D.ITEMS[k].n.toLowerCase()} ${ceil(n - R.avail(k))}`).join(', ') : 'ждёт бригаду'; }
+/** Одна кнопка на всё: начать сейчас, поставить в очередь или убрать из неё */
+export function order(id) {
+  const i = inLine(id), b = S.b[id]; if (i >= 0) { d.queue.splice(i, 1); R.save(); return true; } if (fits(id) && d.works.length < crews()) return start(id); if (b.l + !!work(id) > 4) return false;
+  if (d.queue.length >= LINE) return ui.msg(`В очереди уже ${LINE}: прораб больше не запомнит`, 'bad'), false; d.queue.push(id); ui.msg(`В очереди ${d.queue.length}-й: ${waits(id)}`, 'good'); pump(); R.save(); return true;
 }
-function finish(w, quiet) { d.works.splice(d.works.indexOf(w), 1); const b = S.b[w.id]; if (!b || b.o !== 'me') return scaffold(); d.n.work++; R.raise(w.id); scaffold(); X.done(w.id, quiet); R.save(); }
+export function first(id) { const i = inLine(id); if (i > 0) d.queue.unshift(d.queue.splice(i, 1)[0]); }
+/** Раздать дела свободным бригадам. at — когда освободились: пока игра закрыта, стройка идёт одна за другой */
+export function pump(at = Date.now()) { if (!d.queue.length) return; d.queue = d.queue.filter(id => S.b[id]?.o === 'me' && S.b[id].l + !!work(id) < 5 && X.building(id)); while (d.works.length < crews()) { const i = d.queue.findIndex(fits); if (i < 0) return; start(d.queue.splice(i, 1)[0], at); } }
+export function start(id, at = Date.now()) {
+  if (work(id)) return false; if (d.works.length >= crews()) return ui.msg('Все бригады заняты', 'bad'), false; const c = R.canUp(id); if (!c) return false; R.pay(c); const b = X.building(id), t = time(S.b[id].l) / (b && Fun.near('towercrane', b.x, b.z, 40) ? 1.5 : 1); d.works.push({ id, t0: at, end: at + t, hit: 0 }); ui.msg(`Стройка началась: ${clock(t)}`, 'good'); X.snd('chop'); scaffold(); X.sync(); R.save(); return true;
+}
+function finish(w, quiet) { d.works.splice(d.works.indexOf(w), 1); const b = S.b[w.id]; if (!b || b.o !== 'me') return scaffold(); d.n.work++; R.raise(w.id); scaffold(); X.done(w.id, quiet); pump(min(Date.now(), w.end)); R.save(); }
 export function hurry(id) { const w = work(id); if (!w) return; if (!R.pay({ tokens: hurryCost(w) })) return ui.msg('Не хватает жетонов', 'bad'); finish(w); }
 /** Герой помогает молотком: каждый удар снимает 3% срока, всего до трети */
 function hammer(w) { const h = X.hero, b = X.building(w.id); h.a = Math.atan2(b.x - h.x, b.z - h.z); X.busy(.8, 'Chop', b.x, b.z); X.after(.5, () => { if (!d.works.includes(w)) return; w.hit++; w.end -= (w.end - w.t0) * .03; X.snd('chop'); R.xp(2); for (let i = 0; i < 7; i++) X.puff(h.x + sin(h.a) * .8, b.y + 1.2, h.z + cos(h.a) * .8, { life: .6, size: .1, spread: 1.6, vy: 1, g: 5, a: .9, col: [.8, .62, .4] }); }); }
@@ -79,7 +91,7 @@ export const marks = () => d ? d.camps.filter(c => !c.st).map(c => ({ x: c.x, z:
 
 // ---------- возвращение ----------
 function comeback() {
-  const away = d.last ? Date.now() - d.last : 0; d.last = Date.now(); for (const w of [...d.works]) if (w.end <= Date.now()) { finish(w, 1); (comeback.up ||= []).push(X.building(w.id)?.name); }
+  const away = d.last ? Date.now() - d.last : 0; d.last = Date.now(); for (let w, n = 0; n++ < 40 && (w = d.works.filter(w => w.end <= Date.now()).sort((a, b) => a.end - b.end)[0]);) { finish(w, 1); (comeback.up ||= []).push(X.building(w.id)?.name); }
   if (away < 30 * MIN || !R.hasBase()) return; const T = R.town(), got = {}; for (const s of R.mine()) { const p = pile(s[0]); if (p?.n) got[p.k] = (got[p.k] || 0) + p.n; } let raid = '';
   if (away > 3 * HOUR && S.day > 3 && Date.now() > d.shield && random() < .7) raid = attacked(T); const up = comeback.up || []; comeback.up = null;
   ui.dialog('С возвращением', `Тебя не было ${clock(away)}.${up.length ? `\nПостроено: ${up.join(', ')}.` : ''}${Object.keys(got).length ? `\nЗдания заработали: ${lootText(got)}.` : ''}${raid ? '\n\n' + raid : ''}`, [['Собрать всё', collectAll], ['Позже']], 'road');
@@ -96,7 +108,7 @@ export function enter() { S = R.S; d = S.d.dl ||= {}; const F = fresh(); for (co
 export function step(dt) {
   if (!d) return; const h = X.hero; if (fight && !fight.open) { const f = fight, c = f.c, q = hypot(c.x - h.x, c.z - h.z), left = f.L.filter(m => X.men.includes(m)).length; if (!f.won) { f.t += dt; f.low = min(f.low, S.h.hp / R.maxHp()); ui.boss([`«${c.n}»: ${left} из ${f.L.length} · ${floor(f.t)} с`, left / f.L.length]); if (!left) { f.won = 1; f.stars = 1 + (f.t < best(c)) + (f.low > .5); ui.boss(null); X.snd('good'); ui.msg('Лагерь зачищен, забирай добычу у костра', 'good'); } } if (random() < dt * 20 && q < 45) X.fire(c.x, W.heightAt(c.x, c.z + 1.6) + .3, c.z + 1.6, dt * 4); if (q > 95) { if (!f.won) ui.msg('Ты отступил: лагерь снова готов к бою', 'bad'); retreat(); } }
   if (!fight) for (const c of d.camps) if (!c.st && hypot(c.x - h.x, c.z - h.z) < 34 && !h.ride) { assault(c); break; }
-  if ((sec += dt) < 1) return; sec = 0; d.last = Date.now(); for (const w of [...d.works]) if (w.end <= Date.now()) finish(w); if (d.key !== today() && !fight) newDay(); stages();
+  if ((sec += dt) < 1) return; sec = 0; d.last = Date.now(); for (const w of [...d.works]) if (w.end <= Date.now()) finish(w); pump(); if (d.key !== today() && !fight) newDay(); stages();
   for (const w of d.works) { const b = X.building(w.id); if (b && hypot(b.x - h.x, b.z - h.z) < 40) { const p = b.toWorld((random() - .5) * b.m.w, b.m.d / 2 + .6, {}); for (let i = 0; i < 3; i++) X.puff(p.x, b.y + random() * b.m.h, p.z, { life: 1.6, size: .3, grow: .8, spread: .5, vy: .3, a: .22, col: [.75, .68, .58] }); } } badge();
 }
 export const ready = () => !d ? 0 : (d.chest !== d.key) + d.jobs.filter(j => !j.got && progress(j) >= j.n).length;

@@ -14,7 +14,7 @@ function atlas() {
   tile(DROPS, () => { for (let i = 0; i < 34; i++) { const a = r() * 6.28, d = r() ** .6 * 108, s = 3 + r() ** 3 * 22; blob(128 + cos(a) * d, 128 + sin(a) * d, s, 1); blob(128 + cos(a) * d, 128 + sin(a) * d, s * .8, 1); } });
   tile(DRIP, () => { for (let i = 0; i < 40; i++) { const a = r() * 6.28, d = r() ** .8 * 74; blob(128 + cos(a) * d, 78 + sin(a) * d * .85, 5 + r() * 17, .9); } for (let i = 0; i < 11; i++) { const x = 72 + r() * 112, y = 70 + r() * 40, l = 40 + r() * 110; for (let k = 0; k < 30; k++) blob(x + sin(k * .5 + i) * 1.2, y + l * k / 30, 5.5 - k * .1, .8 - k * .017); } });
   tile(SHOE, () => { for (let k = 0; k < 9; k++) { blob(128, 60 + k * 11, 30 - abs3(k - 3) * 3, .5); } for (let k = 0; k < 4; k++) blob(128, 188 + k * 7, 24, .5); g.fillStyle = '#000'; for (let y = 34; y < 226; y += 13) g.fillRect(80, y, 96, 4); });
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 const abs3 = v => Math.abs(v) ** 1.2;
 export function init(ctx) {

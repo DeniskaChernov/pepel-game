@@ -223,7 +223,8 @@ export class Actor {
   }
   add(b, x, y, z) { const n = this.b[b]; if (!n) return; if (!this.was.some(w => w[0] === n)) this.was.push([n, n.quaternion.clone()]); const q0 = this.M.rig.q0[b]; _e.setFromEuler(_u.set(x, y, z, 'YXZ')); n.quaternion.multiply(_i.copy(q0).invert().multiply(_e).multiply(q0)); }
   hold(id) { this.hand.clear(); if (id && KIT['w_' + id]) this.hand.add(part('w_' + id, mat('held'))); }
-  backpack(on) { this.bk.clear(); if (on) this.bk.add(part('w_backpack', mat('held'))); }
+  /** true — рюкзак, имя — другая ноша из набора: w_<имя> */
+  backpack(on) { this.bk.clear(); const id = on === true ? 'w_backpack' : 'w_' + on; if (on && KIT[id]) this.bk.add(part(id, mat('held'))); }
   /** Примета: шлем, каска, баллоны — z_<имя> на голове или груди */
   wear(id, side) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = side ? 'foot_' + side : /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
   /** ids — имена вещей набора kit17; пустой список снимает всё */

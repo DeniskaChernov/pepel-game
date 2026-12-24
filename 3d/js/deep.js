@@ -7,6 +7,7 @@ import * as R from './game.js';
 import * as C from './city.js';
 import * as Capers from './capers.js';
 import * as ui from './ui.js';
+import * as Blaze from './blaze.js';
 
 const { sin, cos, PI, max, min, hypot, floor, random, round, abs } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v));
 let X, d, S; const objs = new Map(), burn = [], now = () => S.day * 24 + S.t; export let ash = 0, inMyc = 0; export const isAsh = () => !!d?.now;
@@ -47,6 +48,7 @@ function nodeDead(n) { d.nodes.splice(d.nodes.indexOf(n), 1); d.burnt++; sync();
 export function throwFire(node) { const h = X.hero, t = node ? null : X.aim(9), a = h.a, q = t ? min(9, dist(h, t)) : 5.5, n = node ? [node] : d.nodes.map(n => [n, dist(n, h)]).filter(n => n[1] < 11).sort((a, b) => a[1] - b[1])[0]; let x = h.x + sin(a) * q, z = h.z + cos(a) * q; if (t) { x = t.x; z = t.z; } else if (n) { x = n[0].x; z = n[0].z; h.a = Math.atan2(x - h.x, z - h.z); } R.take('flask', 1); h.A.do('Swing', { speed: 1.2 }); X.snd('swing'); X.after(.55, () => ignite(x, z)); }
 export function ignite(x, z, r = 2.9, t = 6.5, gen = 0) { burn.push({ x, z, r, t, gen, jump: t * (.35 + random() * .3), y: X.floorY(x, z) }); X.snd('crash', .5); X.hero.noise = max(X.hero.noise, 18); }
 function fires(dt) {
+  for (const b of burn) if (random() < dt * .3) { const q = W.buildingAt(b.x, b.z, 1.4); if (q?.owner === 'me') Blaze.start(q.id, 'Огнесмесь возле дома. Гениально'); }
   const w = wind(); for (const b of [...burn]) { b.t -= dt;
     // ветер переносит огонь на пару метров, не дальше трёх раз
     if (b.t < b.jump) { b.jump = -1; if (b.gen < 3 && random() < w.v * .8) { const x = b.x + sin(w.a) * b.r * 1.5, z = b.z + cos(w.a) * b.r * 1.5; if (W.heightAt(x, z) > W.WATER_Y + .3 && !W.buildingAt(x, z)) { ignite(x, z, b.r * .85, 5, b.gen + 1); if (!d.windy) { d.windy = 1; ui.msg('Ветер несёт огонь. Стрелка на карте показывает куда'); } } } } if (b.t <= 0) { burn.splice(burn.indexOf(b), 1); continue; } for (let i = 0; i < 2; i++) { const a = random() * 6.28, q = Math.sqrt(random()) * b.r; X.puff(b.x + sin(a) * q, b.y + .15, b.z + cos(a) * q, { life: .6, size: .55, grow: -.3, vy: 2, spread: .5, a: .85 * min(1, b.t), col: [1, .4 + random() * .3, .08] }); } if (random() < .2) X.puff(b.x, b.y + 1.5, b.z, { life: 2.4, size: .7, grow: 1.8, vy: 1.4, a: .25, col: [.1, .1, .1] });

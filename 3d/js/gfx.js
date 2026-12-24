@@ -16,7 +16,7 @@ function arrayTex(img, size, srgb) {
   const n = img.height / size, c = document.createElement('canvas'); c.width = size; c.height = img.height;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, size, img.height).data.buffer), size, size, n);
-  t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+  t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = ANISO;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 export async function loadTextures() {
@@ -64,6 +64,8 @@ function unpack([meta, buf]) {
 // ---------- материал мира ----------
 /** Слабая графика: без отражений и мелкого износа. Меняется после перезагрузки */
 export const LITE = localStorage.getItem('pepel3d-q') === '0';
+/** Чёткость поверхностей, лежащих под углом: дорога и трава не мылятся вдаль */
+export const ANISO = LITE ? 2 : 8;
 /** Отражение неба без карты окружения: цвет неба и земли, рваные облака, блик солнца. r — направление в мире, p — точка */
 export const ENV = `uniform vec3 uSky, uGnd, uSunD, uSunC;
   vec3 env(vec3 r, vec3 p) { float cl = vn(r.xz / (abs(r.y) + .35) * 2.2 + p.xz * .09), t = smoothstep(-.12, .22, r.y); vec3 s = uSky * mix(.55, 1.45, smoothstep(.35, .7, cl)); return mix(uGnd * .5, s, t) + uSunC * pow(max(dot(r, uSunD), 0.), 90.) * 1.6; }`;
@@ -234,7 +236,7 @@ const KEY = [   // час, солнце, небо, земля, туман, яр�
 ].map(k => [k[0], ...k.slice(1, 5).map(c => new THREE.Color(c)), ...k.slice(5)]);
 export class Sky {
   constructor(scene, shadow = 2048) {
-    this.sun = new THREE.DirectionalLight('#fff', 3); const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(shadow, shadow); s.bias = -.0004; s.normalBias = .05; s.camera.near = 1; s.camera.far = 140; this.hemi = new THREE.HemisphereLight('#fff', '#444', 1);
+    this.sun = new THREE.DirectionalLight('#fff', 3); const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(shadow, shadow); s.bias = -.0004; s.normalBias = .05; s.radius = 1.7; s.camera.near = 1; s.camera.far = 140; this.hemi = new THREE.HemisphereLight('#fff', '#444', 1);
     this.fog = scene.fog = new THREE.Fog('#999', 60, 130); scene.background = new THREE.Color('#999'); this.scene = scene; scene.add(this.sun, this.sun.target, this.hemi); this.pool = [];
     for (let i = 0; i < 5; i++) { const l = new THREE.PointLight('#ffb066', 0, 13, 1.6); scene.add(l); this.pool.push(l); }
   }
