@@ -1,0 +1,41 @@
+// Живой уголок: куры, козы, коты и попугай. Состояние S.d.pets = { L: [{ k, n, w — когда готов подарок, pat }] }, сами звери живут в beast.js
+import * as W from './world.js';
+import * as D from './data.js';
+import * as R from './game.js';
+import * as C from './city.js';
+import * as ui from './ui.js';
+import * as Beast from './beast.js';
+import { part, mat } from './gfx.js';
+
+const { hypot, sin, cos, min, random } = Math, dist = (a, b) => hypot(a.x - b.x, a.z - b.z), pick = L => L[random() * L.length | 0], MAX = 6;
+let X, d, box = null, live = [], bird = null, t = 0, chat = 8, alarm = 0; export const init = ctx => { X = ctx; };
+const now = () => R.S.day * 24 + R.S.t, spot = (o, x, z) => ({ x: o.x + x * cos(o.p.a) + z * sin(o.p.a), z: o.z - x * sin(o.p.a) + z * cos(o.p.a) });
+export const all = () => live;
+/** Расставить зверей у загона. Нет загона — ждут, пока построят */
+export function sync() {
+  const o = X.placed.find(o => o.p.id === 'petbox') || null; if (o === box && live.length + (bird ? 1 : 0) === d.L.length) return; for (const b of live) Beast.release(b); live = []; bird?.m.removeFromParent(); bird = null; box = o; if (!o) return;
+  d.L.forEach((p, i) => { if (p.k === 'parrot') { const q = spot(o, 1.8, -1.6), m = part('parrot', mat('prop')); m.position.set(q.x, o.y + 1.75, q.z); m.rotation.y = o.p.a + .5; X.scene.add(m); bird = { m, p, ...q }; } else { const q = spot(o, .7 + sin(i * 2.4) * .8, cos(i * 2.4) * .8 + .2); live.push(Beast.keep(p.k, q.x, q.z, p)); } });
+}
+export function buy(k) {
+  const K = D.PETS[k]; if (d.L.length >= MAX || k === 'parrot' && d.L.some(p => p.k === k)) return ui.msg(k === 'parrot' && d.L.length < MAX ? 'Двух попугаев не выдержит никто' : 'Загон полон: тесно, как в маршрутке', 'bad'); if (!R.pay({ tokens: K.p })) return ui.msg('Не хватает жетонов', 'bad');
+  const used = d.L.map(p => p.n), n = pick(K.names.filter(n => !used.includes(n))) || pick(K.names); d.L.push({ k, n, w: now() + K.h / 2, pat: -1 }); sync(); R.xp(15); R.S.morale = min(100, R.S.morale + 2); X.snd('good'); ui.msg(`${K.n} теперь твоя забота. Имя: ${n}`, 'good'); return true;
+}
+const free = i => ui.dialog(`Отпустить: ${d.L[i].n}?`, 'Обратно не придёт. Гордость.', [['Отпустить', () => { d.L.splice(i, 1); sync(); }], ['Оставить']]);
+function menu() {
+  ui.dialog('Живой уголок', `Зверей: ${d.L.length} из ${MAX}. ${d.L.map(p => `${p.n} (${D.PETS[p.k].n.toLowerCase()})`).join(', ') || 'Пока тут живёт только надежда'}.\n\nПродавец клянётся, что все привиты. От чего, не уточняет.`, [...Object.entries(D.PETS).map(([k, K]) => [`${K.n}: ${K.p} жетонов`, () => buy(k), '']), ...(d.L.length ? [['Кого-то отпустить', () => ui.dialog('Кого?', 'Они всё слышат.', [...d.L.map((p, i) => [p.n, () => free(i), '']), ['Никого']])]] : []), ['Закрыть']]);
+}
+const ready = p => p.w <= now();
+export function touch(b) {
+  const p = b.data, K = D.PETS[p.k]; X.busy(1, 'Gather', b.x, b.z); if (ready(p)) { p.w = now() + K.h; const g = K.get ? ['', K.get] : pick(D.CATGIFT); R.give(g[1]); if (g[0]) ui.msg(g[0], 'good'); X.snd('item'); return true; }
+  if (p.pat !== R.S.day) { p.pat = R.S.day; R.S.morale = min(100, R.S.morale + 1); } ui.msg(`${p.n}. ${pick(K.pat)}`); for (let i = 0; i < 3; i++) X.puff(b.x, X.floorY(b.x, b.z) + .8, b.z, { life: 1.1, size: .1, vy: .9, spread: .5, a: .9, col: [1, .45, .5] });
+}
+export function cand(c, f) {
+  if (!d || !box || X.hero.car || dist(box, f) > 9) return; for (const b of live) { const q = dist(b, f); if (q < 1.5) c(q - .6, { t: ready(b.data) ? D.PETS[b.k].act : `Погладить (${b.data.n})`, x: b.x, z: b.z, do: () => touch(b) }); }
+  const s = spot(box, 0, 2.9); if (dist(s, f) < 1.8) c(.9, { t: 'Живой уголок', x: s.x, z: s.z, do: menu });
+}
+export function step(dt) {
+  if (!d) return; if ((t -= dt) < 0) { t = 1; sync(); } if (!bird) return; const h = X.hero, k = dist(bird, h); if (k > 40) return; bird.m.rotation.y += sin(performance.now() / 700) * dt * .5; alarm -= dt; chat -= dt; const say = (s, c) => { X.float(bird.x, box.y + 2.6, bird.z, s, c, 2.6); X.snd('tune', .15); };
+  if (alarm < 0) { const e = X.foes.find(e => dist(e, bird) < 26); if (e) { alarm = 25; e.seen = Math.max(e.seen || 0, 0); say(pick(D.ALARM), '#ff8a7a'); if (k > 12) ui.msg(`${bird.p.n} орёт: мертвецы у загона`, 'bad'); return; } } if (chat < 0 && k < 14) { chat = 14 + random() * 16; say(pick(D.PARROT).replace('Кеша', bird.p.n), '#a8e6a0'); }
+}
+export function dawn() { if (!d?.L.length || !box) return; const S = R.S, g = d.L.find(p => p.k === 'goat'); if (g && random() < .2 && (S.stock.cloth || 0) > 3) { S.stock.cloth -= 2; C.log(`${g.n} сожрала со склада две ткани. Раскаяния не видно`); } if (d.L.some(p => p.k === 'cat')) S.morale = min(100, S.morale + 1); if (d.L.some(p => p.k === 'parrot') && random() < .5) S.d.know += 1; }
+export function enter() { d = R.S.d.pets = { L: [], ...R.S.d.pets }; box = undefined; live = []; bird?.m.removeFromParent(); bird = null; sync(); }

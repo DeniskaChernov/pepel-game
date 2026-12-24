@@ -70,7 +70,9 @@ export const isFree = (x, z, m = .12) => px(mask, x, z, 0) < m && px(mask, x, z,
 const AREA0 = FAR ? [] : AREAS.filter(a => !/sev|new/.test(a[0]));
 const wild = (x, z) => ss(.42, .56, fbm(x * .013 + 40, z * .013 + 9) + (x < 20 ? .1 : -.02) - (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 9 ? 1 : 0) - (inTown(x, z) ? .5 : 0) - AREA0.reduce((a, q) => a + ((x - q[3]) ** 2 + (z - q[4]) ** 2 < (q[5] * .85) ** 2 ? .3 : 0), 0));
 /** Вода ли это: низины вне озёр сухие */
-export const inLake = (x, z) => heightAt(x, z) < WATER_Y + .3 && (FAR?.sea ? !under(z) : 0) || heightAt(x, z) < WATER_Y + .3 && LAKES.some(([a, b, r, k]) => Math.hypot((x - a) * k, z - b) < r * 1.38);
+/** Настилы мостов и пристаней: { x, z, s, k, hw, hd, y }. cell — подвал, в котором сейчас герой */
+export const decks = [], cell = { on: 0, x: 0, z: 0, w: 0, d: 0 }, onDeck = (x, z) => decks.length ? decks.find(q => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.k - dz * q.s) < q.hw && Math.abs(dx * q.s + dz * q.k) < q.hd; }) : undefined;
+export const inLake = (x, z) => !onDeck(x, z) && lake(x, z), lake = (x, z) => heightAt(x, z) < WATER_Y + .3 && (FAR?.sea ? !under(z) : 0) || heightAt(x, z) < WATER_Y + .3 && LAKES.some(([a, b, r, k]) => Math.hypot((x - a) * k, z - b) < r * 1.38);
 const pads = [];
 // ---------- рельеф дальних краёв: большие холмы вдали от домов, берега островов, конус вулкана ----------
 const SEA = FAR?.sea, V = FAR?.volc, GN = 125, lerp = (a, b, k) => a + (b - a) * k;
@@ -117,6 +119,7 @@ export function collide(p, r, skip) {
     }
     for (const b of cellB(p.x, p.z) || []) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w[0], w[1], w[2], w[3])) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
   }
+  if (cell.on && under(p.z)) { p.x = Math.max(cell.x - cell.w + r, Math.min(cell.x + cell.w - r, p.x)); p.z = Math.max(cell.z - cell.d + r, Math.min(cell.z + cell.d - r, p.z)); return hit; }
   if (under(p.z)) { const b = buildings.reduce((a, q) => q.type === 'subway' && (!a || Math.abs(q.x - p.x) < Math.abs(a.x - p.x)) ? q : a, null); if (b) { p.x = Math.max(b.x - b.m.w / 2 - 1.6, Math.min(b.x + b.m.w / 2 + 1.6, p.x)); p.z = Math.max(b.z - b.m.d / 2 + .5, Math.min(b.z + b.m.d / 2 - .5, p.z)); } return hit; }
   const lim = HALF - 8; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
   // рывок, толчок или редкий кадр не должны проносить сквозь тонкую стену
@@ -151,12 +154,12 @@ export class Building {
   /** Где обыскивать. Если у здания есть запись, а полки под неё нет, она лежит в столе */
   get spots() { if (this.at) return this._fs; if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
   refresh() {   // внешний вид по уровню и состоянию
-    const lift = this.extra * this.sh; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
+    const lift = this.extra * this.sh; this._top = 0; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
     for (const n of [2, 3, 4, 5]) { const k = 'up' + n; if (!KIT[`${this.type}_${k}`]) continue; if (n !== 2 && n !== 4 && this[k] && this[k].position.y !== lift) { this[k].position.y = lift; this[k].updateMatrixWorld(true); } if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); if (n !== 2 && n !== 4) this[k].position.y = lift; this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
     const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? this.pw === false ? .06 : .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
   }
   /** Этажи: sh — высота, extra — достроено уровнями, floors — всего доступно (у многоэтажек есть и свои) */
-  get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
+  get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) + (this.sh > 2 && this.plus || 0) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
   /** Деталь этажа i (0 — второй этаж). Нечётные повёрнуты: балконы с разных сторон */
   storey(suf, i) { const m = part(this.type + suf, this.mat); m.position.y = this.m.h + i * this.sh; m.rotation.y = i % 2 ? Math.PI : 0; this.obj.add(m); m.updateMatrixWorld(true); return m; }
   /** Герой переходит на этаж f: снизу остаётся стопка этажей, сверху всё скрыто */

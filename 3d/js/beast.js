@@ -12,6 +12,7 @@ const KIND = {
   wolf: { n: 'Волк', hp: 48, v: 7.4, shy: 0, r: .4, leg: 1.2, pack: [2, 3], bite: 10, loot: { meat: 1, hide: 2 }, xp: 22 },
 };
 KIND.dog = { ...KIND.wolf, kit: 'wolf', n: 'Пёс', hp: 1e9, leg: 1.35, v: 8.4 };
+Object.assign(KIND, { cat: { n: 'Кот', hp: 1e9, v: 3.4, r: .15, leg: 2.6 }, goat: { n: 'Коза', hp: 1e9, v: 2.6, r: .3, leg: 1.5 }, hen: { n: 'Курица', hp: 1e9, v: 1.8, r: .14, leg: 4 } });
 let X, fur, coat, wait = 4; export const list = []; export const init = ctx => { X = ctx; }; export const count = k => list.filter(b => b.hp > 0 && (!k || b.k === k)).length;
 /** Дикие звери держатся леса: ни домов, ни воды, ни чужих участков */
 const wild = (x, z) => abs(x) < W.HALF - 12 && abs(z) < W.HALF - 12 && !W.inTown(x, z) && !W.inLake(x, z) && !W.buildings.some(b => hypot(b.x - x, b.z - z) < b.R + 7) && !X.zoneAt(x, z);
@@ -22,7 +23,7 @@ export function add(k, x, z) {
 const drop = b => { b.o.removeFromParent(); list.splice(list.indexOf(b), 1); };
 export function enter() { pet = null; for (const b of [...list]) drop(b); wait = 3; }
 function spawn() {
-  const h = X.hero, S = R.S, night = X.night() > .6; if (X.ash() || list.length > 5) return; const a = random() * 2 * PI, d = 40 + random() * 16, x = h.x + sin(a) * d, z = h.z + cos(a) * d; if (!wild(x, z)) return;
+  const h = X.hero, S = R.S, night = X.night() > .6; if (X.ash() || list.filter(b => !b.farm).length > 5) return; const a = random() * 2 * PI, d = 40 + random() * 16, x = h.x + sin(a) * d, z = h.z + cos(a) * d; if (!wild(x, z)) return;
   const k = night ? S.day > 1 && random() < .55 ? 'wolf' : 'hare' : ['deer', 'deer', 'hare', 'hare', 'boar'][random() * 5 | 0]; if (count(k)) return; const [p, q] = KIND[k].pack, n = p + (random() * (q - p + 1) | 0); for (let i = 0; i < n; i++) { const X2 = x + (random() - .5) * 5, Z2 = z + (random() - .5) * 5; if (wild(X2, Z2)) add(k, X2, Z2); }
 }
 const near = (b, r) => list.filter(q => q.k === b.k && q.hp > 0 && dist(q, b) < r);
@@ -42,6 +43,10 @@ function heel(b, d, dt) {
   if (e) { b.act = 0; turn(b, atan2(e.x - b.x, e.z - b.z), dt, 9); const r = dist(e, b); if (r < 1.5 && b.cd <= 0) { b.cd = 1; b.lunge = 1; X.hitFoe(e, X.bite(), b.a, .15, 'dog'); e.slow = 1; } return r < 1.2 ? 0 : b.K.v; }
   if (d > 2.6) { b.act = 0; turn(b, atan2(h.x - b.x, h.z - b.z), dt, 7); return d > 6 ? b.K.v : d > 3.4 ? 4.2 : 1.6; } if (b.t < 0) { b.act = random() < .4 ? 1 : 0; b.t = 2 + random() * 4; } return 0;
 }
+/** Живность из уголка: бродит у дома, не дерётся и не умирает */
+export function keep(k, x, z, tame) { const b = add(k, x, z); b.pet = b.farm = 1; b.hx = x; b.hz = z; b.data = tame; b.sz = 1; b.o.scale.setScalar(1); return b; }
+export const release = b => { if (list.includes(b)) drop(b); };
+function ramble(b, dt) { if (b.t < 0) { b.act = random() < .55 ? 1 : 0; b.t = 2 + random() * 5; const a = random() * 7, r = random() * 1.8; b.to = atan2(b.hx + sin(a) * r - b.x, b.hz + cos(a) * r - b.z); } if (hypot(b.x - b.hx, b.z - b.hz) > 2.1) { b.to = atan2(b.hx - b.x, b.hz - b.z); b.act = 0; } if (b.act) return 0; turn(b, b.to || 0, dt, 4); return b.t > 1 ? b.k === 'hen' ? .5 : .8 : 0; }
 export const angry = () => list.some(b => b.st === 'hunt' && b.hp > 0 && dist(b, X.hero) < 24);
 const turn = (b, a, dt, k = 6) => { b.a += wrap(a - b.a) * min(1, dt * k); };
 export function step(dt) {
@@ -53,7 +58,7 @@ export function step(dt) {
     if (b.K.shy && b.st !== 'run' && d < max(b.K.shy * (h.quiet > 0 ? .45 : 1), min(34, h.noise || 0))) scare(b, h.x, h.z);
     if (b.k === 'wolf' && b.st !== 'run' && b.st !== 'hunt' && d < 24 && !safe && X.night() > .5) for (const q of near(b, 16)) { q.st = 'hunt'; q.t = 20; }
     if (b.k === 'boar' && b.st === 'idle' && d < 3.6 && !safe) { b.st = 'hunt'; b.t = 9; }
-    if (b.pet) want = heel(b, d, dt); else if (b.st === 'run') { want = b.K.v; turn(b, b.to, dt); if (b.t < 0) { b.st = 'idle'; b.t = 2; b.act = 0; } }
+    if (b.farm) want = ramble(b, dt); else if (b.pet) want = heel(b, d, dt); else if (b.st === 'run') { want = b.K.v; turn(b, b.to, dt); if (b.t < 0) { b.st = 'idle'; b.t = 2; b.act = 0; } }
     else if (b.st === 'hunt') {
       if (b.t < 0 || safe || X.fires.some(q => hypot(q.x - b.x, q.z - b.z) < 9)) { scare(b, h.x, h.z, 5); continue; } const i = near(b, 30).indexOf(b), side = (i % 2 ? 1 : -1) * (i > 0 ? .7 : 0) * min(1, d / 9); turn(b, atan2(h.x - b.x, h.z - b.z) + side, dt, 7); want = d < 1.5 ? 0 : b.K.v * (d > 9 ? .82 : 1);
       if (d < 1.75 && b.cd <= 0) { b.cd = 1.35; b.lunge = 1; X.after(.18, () => { if (b.hp > 0 && dist(b, h) < 2.2 && W.clear(b.x, b.z, h.x, h.z, 1)) X.hurt(b.K.bite); }); } }

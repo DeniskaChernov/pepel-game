@@ -126,7 +126,7 @@ function trade() {
 }
 /** Дневной приход и расход предприятий. ok — хватает ли сырья на складе */
 export function works(pow = 1) {
-  const day = {}; let mood = 0; for (const w of shops(pow)) { for (const i in w.inn) day[i] = (day[i] || 0) - w.inn[i] * w.k; for (const o in w.out) day[o] = (day[o] || 0) + w.out[o] * w.k; } for (const s of R.mine()) { const p = made(s); if (!p) continue; const b = R.S.b[s[0]], f = R.kind(s[1]) === 'factory', k = D.KINDS[R.kind(s[1])].v[b.l - 1] * (b.c < 30 ? .4 : 1) * (f ? D.FURN.mach.v[furLvl(s[0], 'mach') - 1] * (tech('auto') ? 1.5 : 1) * (tech('swarm') ? 2 : 1) * (R.power().on ? 1 : .35) : 1);
+  const day = {}; let mood = 0; for (const w of shops(pow)) { for (const i in w.inn) day[i] = (day[i] || 0) - w.inn[i] * w.k; for (const o in w.out) day[o] = (day[o] || 0) + w.out[o] * w.k; } for (const s of R.mine()) { const p = made(s); if (!p) continue; const b = R.S.b[s[0]], f = R.kind(s[1]) === 'factory', k = D.KINDS[R.kind(s[1])].v[b.l - 1] * (1 + (b.up || 0) * D.FLOOR_UP) * (b.c < 30 ? .4 : 1) * (f ? D.FURN.mach.v[furLvl(s[0], 'mach') - 1] * (tech('auto') ? 1.5 : 1) * (tech('swarm') ? 2 : 1) * (R.power().on ? 1 : .35) : 1);
     if (!Object.keys(p.inn || {}).every(i => (R.S.stock[i] || 0) >= 1)) continue; for (const i in p.inn) day[i] = (day[i] || 0) - p.inn[i] * k; for (const o in p.out) day[o] = (day[o] || 0) + p.out[o] * k; mood += p.mood || 0; } return { day, mood: min(12, mood) };
 }
 

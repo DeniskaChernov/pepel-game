@@ -5,6 +5,7 @@ import * as R from './game.js';
 import * as C from './city.js';
 import { ring } from './hall.js';
 import * as Daily from './daily.js';
+import * as Cellar from './cellar.js';
 
 const { max, min, round, sin, cos, hypot, PI } = Math, $ = i => document.getElementById(i);
 let X, sel = 'shell', pop = null, trees = [], hid = [], tags = [];
@@ -15,7 +16,7 @@ export function init(ctx) {
   el.addEventListener('pointermove', e => { if (px === null || !cam.b) return; cam.yaw -= (e.clientX - px) * .008; px = e.clientX; clear(); });
 }
 const types = b => ['shell', ...Object.keys(C.furnOf(b.type))];
-export function open(id) { if (cam.b) shut(); const b = X.W.buildings.find(b => b.id === id); if (!b || R.S.b[id].o !== 'me') return; cam.b = b; cam.yaw = b.a + .72; cam.h = max(b.m.w, b.m.d) * 1.25 + 5; sel = 'shell'; b.setInside(false); clear(); draw(); $('look').hidden = false; }
+export function open(id) { if (cam.b) shut(); const b = X.W.buildings.find(b => b.id === id); if (!b || R.S.b[id].o !== 'me') return; cam.b = b; cam.yaw = b.a + .72; cam.h = max(b.m.w, b.m.d) * 1.25 + 5 + b.extra * 2.4; sel = 'shell'; b.setInside(false); clear(); draw(); $('look').hidden = false; }
 function shut() { cam.b.setInside(false); restore(); cam.b = null; }
 export function close() { if (cam.b) shut(); $('look').hidden = true; }
 const restore = () => { for (const n of trees) if (!n.gone) X.W.transformNode(n, 1); trees = []; for (const o of hid) o.visible = true; hid = []; };
@@ -39,7 +40,7 @@ function draw() {
     : `<h3>${F.n}</h3><div class="ba"><figure>${sel === 'cozy' ? '' : img(`f_${sel}${l}`)}<figcaption>${F.l[l - 1]}<b>${eff(F, l - 1, n)}</b></figcaption></figure>${l < 3 ? `<i>→</i><figure class="next">${sel === 'cozy' ? '' : img(`f_${sel}${l + 1}`)}<figcaption>${F.l[l]}<b>${eff(F, l, n)}</b></figcaption></figure>` : ''}</div>${l < 3 ? cost(C.furCost(b.id, sel)) + btn('k-fur', l + 1 > s.l ? `Нужен ${l + 1} уровень здания` : 'Улучшить', 'pri', l + 1 > s.l || !R.has(C.furCost(b.id, sel))) : '<p>Лучше не бывает.</p>'}`;
   $('look').querySelector('aside').innerHTML = `<header><button data-a="k-go:-1" aria-label="Предыдущее здание" ${L.length < 2 ? 'disabled' : ''}>‹</button><div><b>${esc(b.name)}</b><span>${k.f}. Уровень ${s.l} из 5</span></div><button data-a="k-go:1" aria-label="Следующее здание" ${L.length < 2 ? 'disabled' : ''}>›</button></header>
     <div class="ringrow"><div>${ring(s.c / 100, round(s.c), s.c < 50 ? 'var(--red)' : 'var(--cy)')}<span>состояние</span></div><div>${ring(s.l / 5, s.l, 'var(--amb)')}<span>уровень</span></div><div>${ring(k.v[s.l - 1] / k.v[4], k.v[s.l - 1], 'var(--grn)')}<span>${k.f.toLowerCase()}</span></div></div>
-    ${R.S.d.town ? Layout.chipsOf(b) : ''}<div class="up">${part}</div><div class="more">${s.c < 100 ? btn('k-fix', 'Починить', '', !R.has(R.repairCost(s))) + cost(R.repairCost(s)) : ''}${kind === 'home' && X.inside() === b ? btn('k-sleep', 'Спать до утра') : ''}${kind === 'clinic' && X.inside() === b ? btn('heal', 'Лечиться') : ''}${kind === 'hall' ? btn('k-hall', 'Открыть управление', 'pri') : ''}</div>`;
+    ${R.S.d.town ? Layout.chipsOf(b) : ''}<div class="up">${part}${sel === 'shell' ? Cellar.panel(b, X.ui) : ''}</div><div class="more">${s.c < 100 ? btn('k-fix', 'Починить', '', !R.has(R.repairCost(s))) + cost(R.repairCost(s)) : ''}${kind === 'home' && X.inside() === b ? btn('k-sleep', 'Спать до утра') : ''}${kind === 'clinic' && X.inside() === b ? btn('heal', 'Лечиться') : ''}${kind === 'hall' ? btn('k-hall', 'Открыть управление', 'pri') : ''}</div>`;
   const T = $('look').querySelector('.tags'); T.innerHTML = types(b).map(t => `<button data-a="k-sel:${t}" class="${t === sel ? 'on' : ''}">${t === 'shell' ? 'Здание' : D.FURN[t].n}<i>${t === 'shell' ? s.l : s.f?.[t] || 1}</i></button>`).join('') + '<svg></svg>'; tags = types(b).map((t, i) => ({ t, el: T.children[i], p: spot(b, t) })); place();
 }
 /** Выноски: тонкая вертикаль от предмета к подписи, подписи не налезают друг на друга */
@@ -55,6 +56,7 @@ export function step(dt) {
 const go = d => { const L = R.mine(), i = L.findIndex(s => s[0] === cam.b.id); open(L[(i + d + L.length) % L.length][0]); };
 export const acts = {
   'k-sel': t => { if ((t === 'shell') !== (sel === 'shell')) cam.b.setInside(t !== 'shell', true); sel = t; draw(); }, 'k-go': d => go(+d), 'k-x': close, 'k-hall': () => { close(); X.ui.open('hall'); }, 'k-sleep': () => { close(); X.sleep(); }, 'k-fix': () => { R.repair(cam.b.id); draw(); },
+  'k-floor': () => { if (Cellar.addFloor(cam.b)) { burst(); rise(); draw(); } }, 'k-dig': () => { const b = cam.b; if (R.has(D.DIG)) { close(); Cellar.dig(b); } }, 'k-cel': () => { const b = cam.b; close(); Cellar.down(b); },
   'k-up': () => { if (Daily.start(cam.b.id)) { burst(); draw(); } }, 'k-hurry': () => { Daily.hurry(cam.b.id); draw(); },
   'k-fur': () => { if (!C.furUp(cam.b.id, sel)) return; const n = `f_${sel}`, b = cam.b; b.furnish(); pop = { t: 0, m: b.fur.children.filter(m => sel === 'cozy' ? m.name.startsWith('d_') && !m.name.startsWith('d_night') : m.name.startsWith(n) || sel === 'bed' && m.name.startsWith('d_night')) }; for (const m of pop.m) { const p = b.toWorld(m.position.x, m.position.z, {}); sparks(p.x, b.y + .8, p.z, 6); } draw(); },
 };
