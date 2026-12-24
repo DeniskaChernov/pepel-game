@@ -108,7 +108,7 @@ def crane():
     truss((0, H + .55, .3), (0, H + .55, 7.2), 9, .26, (0, 1, 0)); truss((0, H + .55, -.3), (0, H + .55, -2.8), 3, .26, (0, 1, 0)); b.box((-.6, H - .25, -3.0), (.6, H + .7, -2.1), 'concrete', '8e8a80', .04)
     [b.cyl((0, H + .2, 0), (s * 0, H + 2.2, 0), .05, seg=6, layer='paint', col=Y) for s in (1,)]; b.cyl((0, H + 2.2, 0), (0, H + .8, 5.6), .018, seg=4, layer='rust', col='4a4a48'); b.cyl((0, H + 2.2, 0), (0, H + .8, -2.6), .018, seg=4, layer='rust', col='4a4a48')
     b.cyl((0, H + .3, 5.2), (0, 5.2, 5.2), .014, seg=4, layer='rust', col='3a3a3a'); b.box((-.12, 5.0, 5.1), (.12, 5.3, 5.3), 'paint', 'c0382c', .03); b.tube([(0, 5.0, 5.2), (.1, 4.85, 5.2), (0, 4.72, 5.2), (-.1, 4.82, 5.2)], .025, 6, 'rust', '4a4a48'); b.box((-.8, 4.2, 4.85), (.8, 4.4, 5.55), 'planks', 'b88a50', .02, bottom=True); [b.cyl((x, 4.4, 5.2), (0, 4.75, 5.2), .01, seg=4, layer='rust', col='3a3a3a') for x in (-.7, .7)]
-    b.box((-.22, H + .2, .55), (.22, H + .45, .7), LAMP, 'fff0c0', .02); b.meta = dict(r=1.25, light=[0, 7.5, 2.5]); b.done('crane')
+    b.box((-.22, H + .2, .55), (.22, H + .45, .7), LAMP, 'fff0c0', .02); b.meta = dict(r=1.25, light=[0, 7.5, 2.5]); b.done('towercrane')
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]

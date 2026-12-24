@@ -99,7 +99,7 @@ def bridge():
     with b.at(.8, 0, 2.6, -30): chair(b)
     b.cyl((1.2, .0, 3.9), (1.2, 2.2, 3.9), .035, seg=7, layer='planks', col='7a5a3c'); b.box((1.1, 1.85, 3.82), (1.3, 2.12, 3.98), LAMP, 'ffc060', .03)
     with b.at(-1.42, -.35, -1.9, 90, 1, 0, 0): [b.tube([(.42 * cos(a), .42 * sin(a), 0) for a in np.linspace(0, 2 * pi, 15)], .11, 9, 'plain', '22242a')]
-    b.meta = dict(noground=1, flat=1, box=[2.6, 8], light=[1.2, 1.9, 3.9]); b.done('pier')
+    b.meta = dict(noground=1, flat=1, box=[2.6, 8], light=[1.2, 1.9, 3.9]); b.done('jetty')
 
 # ---------- дома из автобуса и вагона ----------
 def body(s, col, band, wheels, r=.55):

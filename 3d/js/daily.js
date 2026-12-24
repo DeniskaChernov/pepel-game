@@ -22,7 +22,7 @@ const give = L => { for (const k in L) R.hasBase() && !D.ITEMS[k].wpn && !D.ITEM
 export const work = id => d?.works.find(w => w.id === id), crews = () => 1 + (S.folk.length >= 4) + (C.off('build') > 0) + (R.mine().some(s => s[1] === 'hall' && S.b[s[0]].l > 2));
 export const time = l => Q.build[l - 1] * MIN * (1 - C.off('build') * .15) * (C.tech('carp') ? .85 : 1), hurryCost = w => max(2, ceil((w.end - Date.now()) / MIN / 3));
 export function start(id) {
-  if (work(id)) return false; if (d.works.length >= crews()) return ui.msg('Все бригады заняты', 'bad'), false; const c = R.canUp(id); if (!c) return false; R.pay(c); const b = X.building(id), t = time(S.b[id].l) / (b && Fun.near('crane', b.x, b.z, 40) ? 1.5 : 1); d.works.push({ id, t0: Date.now(), end: Date.now() + t, hit: 0 }); ui.msg(`Стройка началась: ${clock(t)}`, 'good'); X.snd('chop'); scaffold(); X.sync(); R.save(); return true;
+  if (work(id)) return false; if (d.works.length >= crews()) return ui.msg('Все бригады заняты', 'bad'), false; const c = R.canUp(id); if (!c) return false; R.pay(c); const b = X.building(id), t = time(S.b[id].l) / (b && Fun.near('towercrane', b.x, b.z, 40) ? 1.5 : 1); d.works.push({ id, t0: Date.now(), end: Date.now() + t, hit: 0 }); ui.msg(`Стройка началась: ${clock(t)}`, 'good'); X.snd('chop'); scaffold(); X.sync(); R.save(); return true;
 }
 function finish(w, quiet) { d.works.splice(d.works.indexOf(w), 1); const b = S.b[w.id]; if (!b || b.o !== 'me') return scaffold(); d.n.work++; R.raise(w.id); scaffold(); X.done(w.id, quiet); R.save(); }
 export function hurry(id) { const w = work(id); if (!w) return; if (!R.pay({ tokens: hurryCost(w) })) return ui.msg('Не хватает жетонов', 'bad'); finish(w); }

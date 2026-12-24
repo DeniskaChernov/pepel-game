@@ -71,7 +71,7 @@ const AREA0 = FAR ? [] : AREAS.filter(a => !/sev|new/.test(a[0]));
 const wild = (x, z) => ss(.42, .56, fbm(x * .013 + 40, z * .013 + 9) + (x < 20 ? .1 : -.02) - (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 9 ? 1 : 0) - (inTown(x, z) ? .5 : 0) - AREA0.reduce((a, q) => a + ((x - q[3]) ** 2 + (z - q[4]) ** 2 < (q[5] * .85) ** 2 ? .3 : 0), 0));
 /** Вода ли это: низины вне озёр сухие */
 /** Настилы мостов и пристаней: { x, z, s, k, hw, hd, y }. cell — подвал, в котором сейчас герой */
-export const decks = [], cell = { on: 0, x: 0, z: 0, w: 0, d: 0 }, onDeck = (x, z) => decks.length ? decks.find(q => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.k - dz * q.s) < q.hw && Math.abs(dx * q.s + dz * q.k) < q.hd; }) : undefined;
+export const piped = [], decks = [], cell = { on: 0, x: 0, z: 0, w: 0, d: 0 }, onDeck = (x, z) => decks.length ? decks.find(q => { const dx = x - q.x, dz = z - q.z; return Math.abs(dx * q.k - dz * q.s) < q.hw && Math.abs(dx * q.s + dz * q.k) < q.hd; }) : undefined;
 export const inLake = (x, z) => !onDeck(x, z) && lake(x, z), lake = (x, z) => heightAt(x, z) < WATER_Y + .3 && (FAR?.sea ? !under(z) : 0) || heightAt(x, z) < WATER_Y + .3 && LAKES.some(([a, b, r, k]) => Math.hypot((x - a) * k, z - b) < r * 1.38);
 const pads = [];
 // ---------- рельеф дальних краёв: большие холмы вдали от домов, берега островов, конус вулкана ----------

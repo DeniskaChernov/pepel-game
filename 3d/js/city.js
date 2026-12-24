@@ -11,7 +11,7 @@ const STATE = Object.fromEntries(Object.entries(STATES).map(([k, s], i) => [k, {
 const mul = c => Object.fromEntries(Object.entries(c[0]).map(([k, n]) => [k, max(1, ceil(n * c[1]))]));
 
 // ---------- мебель: число мест каждого вида берётся из моделей ----------
-const slots = {}, titles = {}; export const nameOf = id => D.BUILD[id]?.n || titles[id] || id; export function setKit(kit) { for (const k in D.HOUSES) titles[k] = kit[k].title; for (const [k, m] of Object.entries(kit)) if (m.furn) { slots[k] = {}; for (const f of m.furn) slots[k][f[0]] = (slots[k][f[0]] || 0) + 1; if (/home|hall|barracks|clinic|food/.test(m.kind)) slots[k].cozy = 1; } }
+const slots = {}, titles = {}; export const nameOf = id => D.BUILD[id]?.n || titles[id] || id; export function setKit(kit) { for (const k in D.HOUSES) titles[k] = kit[k]?.title; for (const [k, m] of Object.entries(kit)) if (m.furn) { slots[k] = {}; for (const f of m.furn) slots[k][f[0]] = (slots[k][f[0]] || 0) + 1; if (/home|hall|barracks|clinic|food/.test(m.kind)) slots[k].cozy = 1; } }
 export const furnOf = type => slots[type] || {}, furLvl = (id, t) => R.S.b[id].f?.[t] || 1;
 const each = (t, f) => { for (const s of R.mine()) { const n = furnOf(s[1])[t]; if (n) f(D.FURN[t], furLvl(s[0], t) - 1, n); } };
 export const fsum = t => { let a = 0; each(t, (F, l, n) => a += F.v[l] * n); return a; }, fmax = (t, base = 0) => { let a = base; each(t, (F, l) => a = max(a, F.v[l])); return a; };

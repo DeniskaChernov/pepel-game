@@ -12,6 +12,7 @@ import { KIT, part, mat } from './gfx.js';
 const { hypot, sin, cos, min, max, abs, floor, round, random, PI, atan2 } = Math, dist = (a, b) => hypot(a.x - b.x, a.z - b.z), pick = L => L[random() * L.length | 0], $ = id => document.getElementById(id);
 let X, d; export const init = ctx => { X = ctx; };
 const now = () => R.S.day * 24 + R.S.t, mood = n => { R.S.morale = max(0, min(100, R.S.morale + n)); }, key = o => `${o.p.id}:${o.x | 0}:${o.z | 0}`, free = o => (d.use[key(o)] || 0) <= now(), used = (o, h) => { d.use[key(o)] = now() + h; }, mates = r => X.men.filter(m => m.folk && dist(m, X.hero) < r);
+export { used, mates };
 export const near = (id, x, z, r) => X.placed.some(o => o.p.id === id && hypot(o.x - x, o.z - z) < r);
 
 // ---------- соседство ----------
@@ -43,7 +44,7 @@ export function dance(m, dt) { const f = m.fest; if ((f.t -= dt) < 0 || X.foes.s
 // ---------- окно ловкости ----------
 let game = null; export const playing = () => game || race || ball;
 /** Бегунок и зона. n — раундов, speed — скорость, text(i) — подпись, hit(q, i) — q от 0 (мимо) до 1 (центр), end(сумма, попаданий) */
-function mini(o) { game = { ...o, i: 0, p: 0, v: 1, sum: 0, ok: 0, w: o.w || .24, wait: .6 }; zone(); const e = $('skill'); e.hidden = false; e.innerHTML = `<p></p><div class="mt"><i></i><b></b></div><button class="btn pri">${o.btn}</button>`; e.querySelector('button').onpointerdown = q => { q.preventDefault(); tap(); }; e.querySelector('p').textContent = o.text(0); draw(); }
+export function mini(o) { game = { ...o, i: 0, p: 0, v: 1, sum: 0, ok: 0, w: o.w || .24, wait: .6 }; zone(); const e = $('skill'); e.hidden = false; e.innerHTML = `<p></p><div class="mt"><i></i><b></b></div><button class="btn pri">${o.btn}</button>`; e.querySelector('button').onpointerdown = q => { q.preventDefault(); tap(); }; e.querySelector('p').textContent = o.text(0); draw(); }
 const zone = () => { game.c = .2 + random() * .6; }, draw = () => { const e = $('skill'), g = game, z = e.querySelector('.mt i'); z.style.left = (g.c - g.w / 2) * 100 + '%'; z.style.width = g.w * 100 + '%'; e.querySelector('.mt b').style.left = g.p * 100 + '%'; };
 export function tap() { const g = game; if (!g || g.wait > 0) return; const q = max(0, 1 - abs(g.p - g.c) / (g.w / 2)); g.sum += q; if (q > 0) g.ok++; g.hit?.(q, g.i); g.wait = .45; g.i++; }
 export function quit() { game = null; race = null; const e = $('skill'); if (e) e.hidden = true; }
@@ -111,6 +112,7 @@ function axes(o) {
 }
 const fly = []; function flyStep(dt) { for (const f of [...fly]) { f.t += dt; const k = min(1, f.t / .32); f.m.position.set(f.x0 + (f.x - f.x0) * k, f.y0 + (f.y1 - f.y0) * k + sin(k * PI) * .35, f.z0 + (f.z - f.z0) * k); if (k < 1) f.m.rotation.x += dt * 24; else if (!f.d) { f.d = 1; X.snd(f.q ? 'chop' : 'swing'); } if (f.t > 2.2) { f.m.removeFromParent(); fly.splice(fly.indexOf(f), 1); } } }
 
+export const extend = o => Object.assign(USE, o);
 const wait = o => { const n = Math.ceil(d.use[key(o)] - now()); ui.msg(`Уже было. Приходи через ${n} ч`, ''); }, USE = {
   banya: ['Париться', steam], goal: ['Играть в футбол', kickoff], stage: ['Петь', sing], roach: ['Тараканьи бега', bets], axes: ['Метать топоры', axes], swings: ['Качаться', o => { ride = { o, t: 0, w: 0 }; }],
   disco: ['Дискотека', o => R.S.t >= 18 || R.S.t < 4 ? disco(o) : ui.msg('Днём на танцполе сохнет бельё. Приходи после шести', '')],

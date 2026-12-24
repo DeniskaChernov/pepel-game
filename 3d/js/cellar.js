@@ -16,7 +16,7 @@ const now = () => R.S.day * 24 + R.S.t;
 // ---------- этажи ----------
 export const canFloor = b => b.sh > 2, floors = b => R.S.b[b.id].up || 0;
 /** Почему нельзя надстроить. Пустая строка — можно */
-export function whyFloor(b) { const s = R.S.b[b.id], n = s.up || 0; return n >= 3 ? 'Выше только совесть' : s.c < 60 ? 'Сначала почини здание' : n === 2 && !Fun.near('crane', b.x, b.z, 45) ? 'Третий этаж без крана не поднять: поставь кран в 45 метрах' : ''; }
+export function whyFloor(b) { const s = R.S.b[b.id], n = s.up || 0; return n >= 3 ? 'Выше только совесть' : s.c < 60 ? 'Сначала почини здание' : n === 2 && !Fun.near('towercrane', b.x, b.z, 45) ? 'Третий этаж без крана не поднять: поставь кран в 45 метрах' : ''; }
 export const floorCost = b => D.FLOORS[floors(b)];
 export function addFloor(b) { const e = whyFloor(b), s = R.S.b[b.id]; if (e) return ui.msg(e, 'bad'); if (!R.pay(floorCost(b))) return ui.msg('Не хватает материалов', 'bad'); s.up = (s.up || 0) + 1; R.xp(50); R.train('craft', 6); X.sync(); X.snd('good'); ui.msg(pick(['Этаж готов. Соседи снизу уже стучат по батарее', 'Этаж готов. Лифта нет и не будет', 'Этаж готов. Перила завтра, честно']), 'good'); R.check(); return true; }
 

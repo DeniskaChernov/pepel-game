@@ -1,5 +1,6 @@
 // Помощники для ручной проверки из консоли: await import('./js/dev.js')
 const P = window.__p3d, D = P.D; window.P2 = P;
+await P.G.ready();   // часть моделей догружается уже под меню
 window.go = (x, z, h, t) => { P.hero.x = x; P.hero.z = z; P.view.want = P.view.h = h; P.S.t = t ?? 13; P.S.h.hp = 100; P.foes.forEach(e => e.x = 9999); P.S.d.ash.at = 1e6; P.W.stream(x, z, 120, 1); P.step(12); const r = P.info(); return r.calls + ' ' + r.triangles; };
 window.drag = (id, pts) => { const c = document.getElementById('gl'), ev = (t, p) => c.dispatchEvent(new PointerEvent(t, { pointerId: 5, pointerType: 'touch', clientX: p[0], clientY: p[1], bubbles: true })); ev('pointerdown', pts[0]); for (const p of pts.slice(1)) { ev('pointermove', p); P.step(2); } ev('pointerup', pts.at(-1)); };
 window.mk = (id, x, z, a) => { const n = ['my' + id, id, x, z, a, 'me']; P.S.built.push(n); P.S.b[n[0]] = { o: 'me', l: 1, c: 90, k: [] }; P.Pl.addHouse(n); };

@@ -19,7 +19,7 @@ function ask(o, k) {
 }
 export function go(o, k) {
   const c = mine(o); if (!c) return ui.msg('Подгони свою машину: целую на 40% и с топливом', 'bad'); const plan = k === 'derby' ? ring(o) : track(o); if (typeof plan === 'string') return ui.msg(plan, 'bad'); if (!R.pay({ tokens: D.STAKE[k] })) return ui.msg(`Взнос ${D.STAKE[k]} жетонов, в долг не катают`, 'bad');
-  g = { k, o, t: -3, say: 0, me: c, hp0: c.s.hp, L: [], props: [], done: 0, ...plan }; if (k === 'derby') c.s.hp = 100; const R0 = [...D.RACERS].sort(() => random() - .5).slice(0, 3), T = ['sedan', 'pickup', 'muscle', 'niva', 'wagon', 'van', 'buggy'].filter(t => D.CARS[t]).sort(() => random() - .5);
+  g = { k, o, t: -3, say: 0, me: c, hp0: c.s.hp, cs: o.cs.splice(0), L: [], props: [], done: 0, ...plan }; if (k === 'derby') c.s.hp = 100; const R0 = [...D.RACERS].sort(() => random() - .5).slice(0, 3), T = ['sedan', 'pickup', 'muscle', 'niva', 'wagon', 'van', 'buggy'].filter(t => D.CARS[t]).sort(() => random() - .5);
   g.grid.forEach(([x, z, a], i) => { if (!i) return Object.assign(c.s, { x, z, a }); const s = { t: T[i], x, z, a, hp: 100, fuel: 40, col: D.PAINT[1 + (i * 3 + floor(random() * 3)) % 9], up: {} }, q = Car.model(s); X.scene.add(q.g); Object.assign(q, { r: R0[i - 1], i: 0, i0: i, kx: 0, kz: 0, bad: 0, rev: 0 }); g.L.push(q); Car.pose(q); });
   Object.assign(X.hero, { x: c.s.x, z: c.s.z }); Car.step(0); Car.sit(); c.v = 0; c.kx = c.kz = 0; const e = $('skill'); e.hidden = false; e.innerHTML = `<p></p>${k === 'derby' ? [c, ...g.L].map((q, i) => `<div class="hpb${i ? '' : ' my'}"><i></i><span>${i ? q.r.n : 'Ты'}</span></div>`).join('') : '<div class="way"><b>➤</b><span></span></div>'}`; X.snd('horn', .5); draw();
 }
@@ -50,8 +50,8 @@ function drive(q, dt, tx, tz, top) {
 /** Удар двух машин: кто бьёт носом, теряет меньше. Возвращает силу */
 function crash(A, B, hurt) {
   const a = A.s, b = B.s, dx = b.x - a.x, dz = b.z - a.z, d = hypot(dx, dz) || .01, R0 = (A.k.L + B.k.L) * .3; if (d >= R0) return 0; const n = atan2(dx, dz), nx = dx / d, nz = dz / d, push = (R0 - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
-  const va = A.v * cos(wrap(A.dir - n)), vb = B.v * cos(wrap(B.dir - n)), k = va - vb; if (k < 2.5) return 0; if (hurt) { const e = k * 1.05; for (const [q, w] of [[A, n], [B, n + PI]]) { const m = e * (cos(q.s.a - w) > .6 ? .45 : 1.25); q === g.me ? Car.hurt(m) : q.s.hp -= m; } }
-  A.v -= k * .55 * (cos(wrap(A.dir - n)) >= 0 ? 1 : -1); for (const [q, s] of [[A, -1], [B, 1]]) { q.kx += nx * s * k * .4; q.kz += nz * s * k * .4; } if (A.r && random() < .5) { A.rev = .7 + random() * .5; A.rs = random() < .5 ? 1 : -1; }
+  const va = A.v * cos(wrap(A.dir - n)), vb = B.v * cos(wrap(B.dir - n)), k = va - vb; if (k < 2.5) return 0; if (hurt) { const e = k * 1.05; for (const [q, w] of [[A, n], [B, n + PI]]) { const m = e * (cos(q.s.a - w) > .6 ? .45 : 1.25); q === g.me ? Car.hurt(m) : q.s.hp -= A === g.me || B === g.me ? m : m * .4;   /* друг друга соперники мнут слабее, победу надо заработать */ } }
+  A.v -= k * .55 * (cos(wrap(A.dir - n)) >= 0 ? 1 : -1); for (const [q, s] of [[A, -1], [B, 1]]) { q.kx += nx * s * k * .4; q.kz += nz * s * k * .4; } if (A.r && random() < (hurt ? .5 : .08)) { A.rev = .7 + random() * .5; A.rs = random() < .5 ? 1 : -1; }
   X.snd('crash', min(.8, k * .06)); for (let i = 0; i < 8; i++) X.puff((a.x + b.x) / 2, X.floorY(a.x, a.z) + .7, (a.z + b.z) / 2, { life: .5, size: .1, vy: 2, spread: 4, g: 7, a: 1, col: [1, .75, .3] }); if (A === g.me || B === g.me) { X.view.shake = max(X.view.shake, min(.3, k * .02)); const o = A === g.me ? B : A; if (o.r && random() < .35) X.float(o.s.x, X.floorY(o.s.x, o.s.z) + 2.4, o.s.z, pick(D.BUMPED), '#ffd98a', 1.6); } return k;
 }
 export function step(dt) {
@@ -70,15 +70,17 @@ function derby(dt, all) {
 function lane(q, p, all) {
   const c = q.s; q.ln ??= q.i0 % 2 ? -1.7 : 1.7; q.lt = (q.lt || 0) - 1; if (q.lt < 0) for (const o of all) { if (o === q) continue; const dx = o.s.x - c.x, dz = o.s.z - c.z, f = dx * sin(c.a) + dz * cos(c.a), s = dx * cos(c.a) - dz * sin(c.a); if (f > 1 && f < 10 && abs(s) < 2 && o.v < q.v + 2) { q.ln = s > 0 ? -2.6 : 2.6; q.lt = 45; break; } } const a = atan2(p.x - c.x, p.z - c.z); return [cos(a) * q.ln, -sin(a) * q.ln];
 }
+/** Застрял на пять секунд: переставляем на трассу чуть впереди, как будто сам выбрался */
+function unstick(q, dt) { if (q.li !== q.i) { q.li = q.i; q.lt5 = 0; } else if ((q.lt5 = (q.lt5 || 0) + dt) > 5) { const n = min(g.pts.length - 2, q.i + 2), a = g.pts[n], b = g.pts[n + 1]; if ([g.me, ...g.L].some(o => o !== q && dist(o.s, a) < 5)) return; q.lt5 = 3; Object.assign(q.s, { x: a.x, z: a.z, a: atan2(b.x - a.x, b.z - a.z) }); q.v = 5; q.rev = 0; q.kx = q.kz = 0; } }
 const ahead = (q, r) => { while (q.i < g.pts.length - 1 && dist(g.pts[q.i], q.s) < r) q.i++; return q.i >= g.pts.length - 1 && dist(g.pts.at(-1), q.s) < r + 2; };
 function race(dt) {
   const me = g.me; if (!g.flags) { g.flags = 1; for (let i = 16; i < g.pts.length - 8; i += 16) { const a = g.pts[i], b = g.pts[i + 1]; prop('checkpoint', a.x, a.z, atan2(b.x - a.x, b.z - a.z)); } const a = g.pts.at(-1), b = g.pts.at(-3); prop('startline', a.x, a.z, atan2(b.x - a.x, b.z - a.z)); me.i = 0; }
-  for (const q of g.L) { if (q.out) { q.v *= 1 - min(1, 2 * dt); continue; } const T = Car.stat(q.s), G = W.ground(q.s.x, q.s.z), k = q.i > me.i + 14 ? .82 : q.i < me.i - 12 ? 1.12 : 1, p = g.pts[min(g.pts.length - 1, q.i + 2)], u = lane(q, p, [me, ...g.L]); drive(q, dt, p.x + u[0], p.z + u[1], min(17, (G.road > .3 ? T.v : T.off * 1.2)) * q.r.k * k); if (ahead(q, 7)) { q.out = 1; g.done++; ui.msg(`${q.r.n}: финиш ${g.done}-м`, 'bad'); } }
+  for (const q of g.L) { if (q.out) { q.v *= 1 - min(1, 2 * dt); continue; } const T = Car.stat(q.s), G = W.ground(q.s.x, q.s.z), k = q.i > me.i + 14 ? .82 : q.i < me.i - 12 ? 1.12 : 1, p = g.pts[min(g.pts.length - 1, q.i + 2)], u = lane(q, p, [me, ...g.L]); drive(q, dt, p.x + u[0], p.z + u[1], min(17, (G.road > .3 ? T.v : T.off * 1.2)) * q.r.k * k); unstick(q, dt); if (ahead(q, 8)) { q.out = 1; g.done++; ui.msg(`${q.r.n}: финиш ${g.done}-м`, 'bad'); } }
   if (ahead(me, 13)) return finish(g.done + 1); if (g.t > 240) finish(0);
 }
 /** place: 0 — выбыл, 1 — победа, дальше место в гонке */
 export function finish(place) {
-  const q = g, S = D.STAKE[q.k], r = rec(); g = null; $('skill').hidden = true; for (const c of q.L) { c.g.removeFromParent(); c.m.dispose(); } for (const m of q.props) m.removeFromParent(); const c = q.me; if (q.k === 'derby') { c.s.hp = max(15, q.hp0 - (100 - c.s.hp) * .25); if (R.S.cars.includes(c.s)) Car.pose(c); } if (R.S.h.hp <= 0) return;
+  const q = g, S = D.STAKE[q.k], r = rec(); restore(q); g = null; $('skill').hidden = true; for (const c of q.L) { c.g.removeFromParent(); c.m.dispose(); } for (const m of q.props) m.removeFromParent(); const c = q.me; if (q.k === 'derby') { c.s.hp = max(15, q.hp0 - (100 - c.s.hp) * .25); if (R.S.cars.includes(c.s)) Car.pose(c); } if (R.S.h.hp <= 0) return;
   const win = place === 1, prize = win ? S * 4 : q.k === 'race' && place === 2 ? S * 2 : 0; if (prize) R.add('tokens', prize); if (win) { r[q.k === 'race' ? 'race' : 'won']++; R.xp(60); R.S.morale = min(100, R.S.morale + 3); X.snd('good'); } let best = ''; if (q.k === 'race' && place) { const t = +q.t.toFixed(1), b = r.best[q.key]; if (!b || t < b) { r.best[q.key] = t; best = b ? ` Рекорд трассы побит: было ${b} с.` : ' Первый рекорд этой трассы.'; } }
   ui.dialog(win ? 'Победа!' : place ? `Место: ${place}` : q.k === 'derby' ? 'Машина встала' : 'Сошёл с трассы', q.k === 'derby' ? win ? `Трое дымятся, один едет. Приз ${prize} жетонов и право сигналить в посёлке без повода.` : 'Тебя вытащили через окно. Зрители довольны, механик нет. Он обещал подлатать.' : place ? `${q.len} метров за ${q.t.toFixed(1)} с.${best}${prize ? ` Приз: ${prize} жетонов.` : ' Приза нет, зато есть опыт.'}` : 'Соперники помахали тебе рукой. Не всей рукой, одним пальцем.', [[win ? 'Круг почёта' : 'Ладно']]); R.check();
 }
@@ -86,5 +88,7 @@ function draw() {
   const e = $('skill'), p = e.querySelector('p'); if (g.t < 0) { p.textContent = `Старт через ${Math.ceil(-g.t)}`; } else if (g.k === 'derby') p.textContent = `На ходу: ${1 + g.L.filter(q => !q.out).length} из 4`; if (g.k === 'derby') return void e.querySelectorAll('.hpb i').forEach((b, i) => { b.style.width = max(0, i ? g.L[i - 1].s.hp : g.me.s.hp) + '%'; });
   const me = g.me, n = 1 + g.L.filter(q => q.out || q.i > (me.i || 0)).length, t = g.pts[min(g.pts.length - 1, (me.i || 0) + 5)], dx = t.x - me.s.x, dz = t.z - me.s.z; if (g.t >= 0) p.textContent = `Место ${n} из 4, ${g.t.toFixed(0)} с`; e.querySelector('.way b').style.transform = `rotate(${atan2(dx + dz, dx - dz)}rad)`; e.querySelector('.way span').textContent = `${round((g.pts.length - 1 - (me.i || 0)) / (g.pts.length - 1) * g.len)} м до финиша`;
 }
-export const quit = () => { if (!g) return; for (const c of g.L) { c.g.removeFromParent(); c.m.dispose(); } for (const m of g.props) m.removeFromParent(); g = null; $('skill').hidden = true; };
+/** Столбы вывески на время заезда не мешают */
+const restore = q => { for (const c of q.cs) if (X.placed.includes(q.o)) { W.addCollider(c); q.o.cs.push(c); } };
+export const quit = () => { if (!g) return; restore(g); for (const c of g.L) { c.g.removeFromParent(); c.m.dispose(); } for (const m of g.props) m.removeFromParent(); g = null; $('skill').hidden = true; };
 export function cand(c, f) { if (g || X.hero.car) return; for (const o of X.placed) { const k = { derby: 'derby', startline: 'race' }[o.p.id]; if (k && dist(o, f) < 4.6) c(1.2, { t: k === 'derby' ? 'Дерби' : 'Гонка', x: o.x, z: o.z, do: () => ask(o, k) }); } }
