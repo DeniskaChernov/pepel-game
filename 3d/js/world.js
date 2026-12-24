@@ -153,7 +153,16 @@ export class Building {
   get doors() { return this._d ||= this.m.doors.map(d => { const p = this.toWorld(d[0], d[1], {}), c = this.toWorld(0, 0, {}), out = this.toWorld(d[0] + Math.sign(d[0]) * (Math.abs(d[0]) > this.m.w / 2 - .3 ? 1.3 : 0), d[1] + Math.sign(d[1]) * (Math.abs(d[1]) > this.m.d / 2 - .3 ? 1.3 : 0), {}), inn = { x: 2 * p.x - out.x, z: 2 * p.z - out.z }; return { ...p, w: d[2], out, inn }; }); }
   /** Где обыскивать. Если у здания есть запись, а полки под неё нет, она лежит в столе */
   get spots() { if (this.at) return this._fs; if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
+  /** Двор растёт с домом: сначала хлам и коробки, потом фонарь и клумбы, скамейка, столик. Только у своих зданий и только где свободно */
+  court() {
+    const key = this.owner === 'me' && KIT.bloom1 ? this.level : 0; if (this.ck === key) return; this.ck = key; this.yard?.removeFromParent(); this.yard = null; if (!key) return;
+    const [dx, dz] = this.m.doors[0], f = this.m.d / 2, w = this.m.w / 2, g = this.yard = new THREE.Group(), front = dz > f - .5, v = hash(this.x, this.z), x0 = front ? dx : 0, b = 'bloom' + (1 + (v * 3 | 0)), q = {};
+    const L = key < 2 ? [['boxes', w - .4, f + 1, 20], ['bags', -w + .5, f + 1.1, 50], ['pallet', w + 1, 0, 80]] : [['lantern', x0 + 1.9, f + 2.2, 0], ['mailbox', x0 - 1.8, f + 2.3, 0], [b, x0 + 3, f + 1.9, 0], ...(key > 2 ? [['bench', x0 - 3.4, f + 2.1, 0], [b, x0 - 5, f + 1.9, 90]] : []), ...(key > 3 ? [['tub', x0 + 1.5, f + 3.4, 0], ['tub', x0 - 1.5, f + 3.4, 0], ['bloom2', x0 + 4.4, f + 2.1, 40]] : []), ...(key > 4 ? [['picnic', w + 2, f - 1.4, 90], ['lantern', x0 - 1.9, f + 4.4, 180], ['bloom3', w + 2, f - 3.4, 0]] : [])];
+    for (const [n, x, z, a] of L) { this.toWorld(x, z, q); if (Math.abs(x) > w + 2.5 || ground(q.x, q.z).road > .2 || buildingAt(q.x, q.z, .3)) continue; const m = part(n, mat(/bloom|tub/.test(n) ? 'leaf' : n === 'lantern' ? 'lit' : 'prop')); m.position.set(x, heightAt(q.x, q.z) - this.y, z); m.rotation.y = a * Math.PI / 180; g.add(m); }
+    this.obj.add(g); g.updateMatrixWorld(true);
+  }
   refresh() {   // внешний вид по уровню и состоянию
+    this.court();
     const lift = this.extra * this.sh; this._top = 0; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
     for (const n of [2, 3, 4, 5]) { const k = 'up' + n; if (!KIT[`${this.type}_${k}`]) continue; if (n !== 2 && n !== 4 && this[k] && this[k].position.y !== lift) { this[k].position.y = lift; this[k].updateMatrixWorld(true); } if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); if (n !== 2 && n !== 4) this[k].position.y = lift; this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
     const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? this.pw === false ? .06 : .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
@@ -360,6 +369,24 @@ function populate() {
   for (const b of batch.values()) if (b.name === 'berry' || b.name === 'log' || b.name === 'mushroom') for (const e of b.L) if (!e.node && isFree(e.x, e.z, .5)) { const n = { id: ++uid, x: e.x, z: e.z, kind: b.name === 'log' ? 'log' : 'berry', name: b.name, hp: b.name === 'log' ? 3 : 1, max: b.name === 'log' ? 3 : 1, e, r: .6 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   // стартовая поляна: сразу есть что собрать
   if (!FAR) for (const [n, x, z, k, hp] of [['log', -168.5, -151, 'log', 3], ['rock1', -174.5, -144, 'rock', 4], ['rock4', -170, -144.5, 'rock', 4], ['berry', -176.5, -149, 'berry', 1], ['stump', -167.5, -146, 0, 1]]) put(n, x, z, { a: x, mat: n === 'berry' ? 'leaf' : 'prop', kind: k, hp });
+  litter(ok, far);
+}
+
+/** Мелочи мира: папоротник и находки в лесу, цветы на лугу, брошенные вещи у дорог. Случайность своя (hash), ресурсов нет: старые сохранения не сдвигаются */
+let LQ = 1; function litter(ok, near) {
+  const WOOD = ['logmoss', 'anthill', 'twigs', 'fern', 'twigs', 'camp', 'fern', 'logmoss', 'stand', 'fern', 'twigs', 'picnic', 'fern', 'logmoss', 'case', 'fern'], SIDE = ['tires', 'case', 'twigs', 'cart', 'mattress', 'boxes', 'pram', 'bags', 'pallet', 'bags', 'tires', 'case'], TOWN = ['bags', 'boxes', 'pallet', 'bags', 'mailbox', 'cart', 'vending', 'boxes', 'pram', 'phonebox', 'bags', 'mattress', 'case', 'tires'], SOFT = /fern|twigs|bloom|case|cart|pram|bags|boxes|mattress/, G = 5;
+  const lay = (n, x, z, a, s = 1) => KIT[n] && (LQ || !SOFT.test(n) || hash(x, z) > .5) && put(n, x, z, { a, s, ghost: SOFT.test(n), ...(/bloom|fern/.test(n) ? { mat: 'leaf' } : {}) });
+  if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 12; gx < HALF - 12; gx += G) for (let gz = -HALF + 12; gz < HALF - 12; gz += G) {
+    const h = hash(gx * .37, gz * .91), k = hash(gz * .53, gx * .29), x = gx + (h - .5) * 5, z = gz + (k - .5) * 5; if (heightAt(x, z) < WATER_Y + .3 || !isFree(x, z, .15) || lavaAt(x, z) || inTown(x, z) && k > .3) continue; const w = wild(x, z), q = hash(x, z * 1.3);
+    if (w > .5) { if (q < .62 && ok(x, z, .9)) { const n = q < .38 ? (k < .7 ? 'fern' : 'twigs') : WOOD[k * 16 | 0]; lay(n, x, z, h * 6.28, .8 + k * .4); if (n === 'fern') for (const t of [1, 2]) lay('fern', x + Math.sin(h * 9 + t * 2.2) * 1.1, z + Math.cos(h * 9 + t * 2.2) * 1.1, t + k, .55 + h * .4); } }
+    else if (vnoise(x * .045 + 7, z * .045) > .5 ? q < .75 : q < .1) { if (!near(x, z, 1)) continue; const c = 1 + (vnoise(x * .02, z * .02 + 50) * 3 | 0) % 3; lay('bloom' + c, x, z, h * 6.28, .75 + k * .6); if (k < .5) lay('bloom' + (1 + c % 3), x + 1.2, z + h, k * 6, .6 + h * .4); }
+    else if (q > .994 && ok(x, z, 2)) lay('scare', x, z, h * 6.28);
+  }
+  for (const rd of roads) for (let i = 3; i < rd.p.length - 3; i++) for (const s of [1, -1]) {
+    const [x, z] = rd.p[i], [x2, z2] = rd.p[i + 1], a = Math.atan2(x2 - x, z2 - z), v = hash(x * 2.7 + s, z * 3.3), u = hash(z * 1.9, x * .7 + s), town = rd.town && !rd.run; if (v > (town ? .34 : rd.w > 8 ? .26 : .1)) continue;
+    const L = town ? TOWN : SIDE, n = !town && rd.w > 8 && u > .72 ? 'guard' : L[u * 1.38 * L.length % L.length | 0], fix = /mailbox|vending|phonebox|guard/.test(n), d = s * (rd.w / 2 + (n === 'guard' ? .9 : fix ? 1.3 : 1 + u * 2)), X = x + Math.cos(a) * d, Z = z - Math.sin(a) * d; if (ground(X, Z).road > .25 || heightAt(X, Z) < WATER_Y + .3 || lavaAt(X, Z) || nearOther(rd, X, Z, 2) || !ok(X, Z, n === 'guard' ? 2 : .9)) continue;
+    lay(n, X, Z, n === 'guard' ? a + Math.PI / 2 : fix ? a - s * Math.PI / 2 : v * 60);
+  }
 }
 
 // ---------- трава вокруг камеры ----------
@@ -382,7 +409,7 @@ class Grass {
   }
 }
 
-export function buildWorld(scene, quality = 1) {
+export function buildWorld(scene, quality = 1) { LQ = quality;
   root = scene;  FAR ? paintFar() : baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { const b = new Building(s); buildings.push(b); scene.add(b.obj); } if (FAR) for (const b of buildings) if (!under(b.z)) addPad(b); for (const l of SEA ? [...LAKES, [0, 0, 700, 1]] : LAKES) water(scene, l); if (V) lavaFlow(scene); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); markings(); return { grass: new Grass(scene, quality > 0 ? 6000 : 1100) };
 }
 /** Карта местности для экрана карты */

@@ -44,7 +44,7 @@ const fly = []; function flyStep(dt) { for (const f of [...fly]) { f.t += dt; co
 /** Кого поднять: вид из D.DEAD или null */
 export function kindFor() { if (!S || S.day < 2 && !W.FAR) return null; for (const [k, v] of Object.entries(D.DEAD).sort(() => random() - .5)) if ((S.day >= v.need || W.FAR && S.day + 3 >= v.need) && Dead.lives(v) && random() < v.p * min(1.6, .7 + S.day * .05)) return k; return null; }
 export function born(e, kind) { const V = D.DEAD[kind] || D.BOSSES[kind]; if (!V) return; e.kind = kind; e.V = V; for (const w of V.wear || []) e.A.wear(w); if (V.arm) e.A.hold(V.arm); if (D.BOSSES[kind]) { e.boss = 1; e.mv = 3; e.k = { ...e.k, dmg: V.dmg, run: e.k.run * V.run, v: e.k.v * 1.2, r: .6 }; e.hp = e.max = V.hp * (1 + S.day * .01); e.r = .6; } else { e.hp *= V.hp; e.k = { ...e.k, dmg: e.k.dmg * V.dmg, run: e.k.run * V.run }; } }
-export const armor = (e, kind) => kind === 'gun' && e.V?.gun ? e.V.gun : 1;
+export const armor = (e, kind) => { if (kind !== 'gun' || !e.V?.gun) return 1; if (e.boss && !e.told) { e.told = 1; ui.msg('Пули вязнут в туше: вблизи урон выше', 'bad'); } return e.V.gun; };
 /** Смерть: споры, взрыв, награда за главаря */
 export function died(e) {
   Dead.died(e); if (e.kind === 'spore') cloud(e.x, e.z); if (e.kind === 'gas') { const { x, z } = e; X.after(.5, () => boom(x, z, 3.4, 90)); } if (e.V && !d.seenDead.includes(e.kind) && !e.boss) { d.seenDead.push(e.kind); ui.msg(`${e.V.n}: ${e.V.t}`, 'good'); }

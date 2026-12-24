@@ -36,8 +36,10 @@ export function near(cand, f) {
 export function scaffold() {
   for (const [id, g] of scaf) if (!work(id)) { for (const m of g) m.removeFromParent(); scaf.delete(id); } if (!KIT.scaf) return;
   for (const w of d.works) { const b = X.building(w.id); if (!b || scaf.has(w.id)) continue; const L = [], put = (x, y, z, a, id = 'scaf') => { const m = part(id, mat('prop')); m.position.set(x, y, z); m.rotation.y = a; b.obj.add(m); m.updateMatrixWorld(true); L.push(m); }, H = b.m.h + b.extra * b.sh, W2 = b.m.w / 2 + .75, D2 = b.m.d / 2 + .75, door = b.m.doors[0];
-    for (let y = 0; y < H - .8; y += 2.2) { for (let x = -W2 + 1.4; x < W2; x += 2.5) if (y || Math.abs(x - door[0]) > 2) put(x, y, D2, 0); for (let z = -D2 + 1.6; z < D2 - 1; z += 2.5) put(W2, y, z, PI / 2); } put(-W2 - .6, 0, D2 + .6, .4, 'scaf_pile'); scaf.set(w.id, L); }
+    for (let y = 0; y < H - .8; y += 2.2) { for (let x = -W2 + 1.4; x < W2; x += 2.5) if (y || Math.abs(x - door[0]) > 2) put(x, y, D2, 0); for (let z = -D2 + 1.6; z < D2 - 1; z += 2.5) put(W2, y, z, PI / 2); } put(-W2 - .6, 0, D2 + .6, .4, 'scaf_pile'); if (KIT.pallet) { put(-W2 - .7, 0, D2 - 1.6, .2, 'pallet'); put(W2 + .9, 0, D2 + .9, -.3, 'boxes'); } scaf.set(w.id, L); } stages();
 }
+/** Стройка видна по ходу дела: леса растут ярусами, к концу материалы на земле кончаются */
+function stages() { for (const [id, L] of scaf) { const w = work(id), b = X.building(id); if (!w || !b) continue; const p = min(1, max(0, (Date.now() - w.t0) / (w.end - w.t0))), H = b.m.h + b.extra * b.sh; L.forEach((m, i) => { const low = m.position.y < .1, stuff = i >= L.length - (KIT.pallet ? 3 : 1); m.visible = stuff ? i < L.length - 3 * max(0, p - .72) * 3.6 : low || m.position.y < H * p * 1.8; }); } }
 /** Где стоит рабочий: первые жители занимаются стройкой */
 export function site(i) { const w = d?.works[floor(i / 2)]; if (!w || i > 3) return null; const b = X.building(w.id); if (!b) return null; const q = b.toWorld((i % 2 ? 1 : -1) * b.m.w * .3, b.m.d / 2 + 1.7, {}); return { ...q, stay: 1, work: 1, a: b.a + PI, key: w.id }; }
 
@@ -94,7 +96,7 @@ export function enter() { S = R.S; d = S.d.dl ||= {}; const F = fresh(); for (co
 export function step(dt) {
   if (!d) return; const h = X.hero; if (fight && !fight.open) { const f = fight, c = f.c, q = hypot(c.x - h.x, c.z - h.z), left = f.L.filter(m => X.men.includes(m)).length; if (!f.won) { f.t += dt; f.low = min(f.low, S.h.hp / R.maxHp()); ui.boss([`«${c.n}»: ${left} из ${f.L.length} · ${floor(f.t)} с`, left / f.L.length]); if (!left) { f.won = 1; f.stars = 1 + (f.t < best(c)) + (f.low > .5); ui.boss(null); X.snd('good'); ui.msg('Лагерь зачищен, забирай добычу у костра', 'good'); } } if (random() < dt * 20 && q < 45) X.fire(c.x, W.heightAt(c.x, c.z + 1.6) + .3, c.z + 1.6, dt * 4); if (q > 95) { if (!f.won) ui.msg('Ты отступил: лагерь снова готов к бою', 'bad'); retreat(); } }
   if (!fight) for (const c of d.camps) if (!c.st && hypot(c.x - h.x, c.z - h.z) < 34 && !h.ride) { assault(c); break; }
-  if ((sec += dt) < 1) return; sec = 0; d.last = Date.now(); for (const w of [...d.works]) if (w.end <= Date.now()) finish(w); if (d.key !== today() && !fight) newDay();
+  if ((sec += dt) < 1) return; sec = 0; d.last = Date.now(); for (const w of [...d.works]) if (w.end <= Date.now()) finish(w); if (d.key !== today() && !fight) newDay(); stages();
   for (const w of d.works) { const b = X.building(w.id); if (b && hypot(b.x - h.x, b.z - h.z) < 40) { const p = b.toWorld((random() - .5) * b.m.w, b.m.d / 2 + .6, {}); for (let i = 0; i < 3; i++) X.puff(p.x, b.y + random() * b.m.h, p.z, { life: 1.6, size: .3, grow: .8, spread: .5, vy: .3, a: .22, col: [.75, .68, .58] }); } } badge();
 }
 export const ready = () => !d ? 0 : (d.chest !== d.key) + d.jobs.filter(j => !j.got && progress(j) >= j.n).length;
