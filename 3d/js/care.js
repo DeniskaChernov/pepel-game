@@ -25,7 +25,7 @@ export const spooked = () => on() ? Object.keys(d.bad).length * 2 : 0;
 
 // ---------- утро ----------
 /** За утро показываем не больше одной бытовой сценки: остальное ждёт другого дня */
-let left = 0; const show = (n, f) => { if (left-- > 0) X.after(n, f); };
+let left = 0; const show = (n, f) => { if (left-- > 0) R.H.later(n, f); };
 const ROT = { veg: .1, meat: .25, fish: .3, milk: .3, bread: .14, egg: .1, berry: .2, mushroom: .2 };
 function rot() { const k = (num('icehouse') ? .2 : 1) * (R.mine().some(s => R.S.b[s[0]].cel?.k === 'store') ? .7 : 1) * [1.25, 1, .3, 1][Season.now()], L = []; for (const i in ROT) { const n = floor(max(0, (st()[i] || 0) - 8) * ROT[i] * k); if (n > 0) { st()[i] -= n; L.push(`${ui.name(i).toLowerCase()} ${n}`); } } d.rot = L.join(', '); if (L.length && !num('icehouse') && day() % 3 === 0) say(`Испортилось: ${d.rot}. Ледник сберёг бы почти всё`, 'bad'); }
 /** Быт тянется к равновесию, а не к краю: законы и постройки двигают сам уровень. Раньше всё только портилось, и посёлок без игрока вымирал за месяц */
