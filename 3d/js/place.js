@@ -41,10 +41,12 @@ export function enter() { S = R.S; for (const n of S.built) if (R.regOf(n[0]) ==
 /** Фасад к ближайшей дороге, если она рядом */
 function faceRoad(x, z) { let b = null, q = 26; for (const r of W.roads) for (const p of r.p) { const d = hypot(p[0] - x, p[1] - z); if (d < q) { q = d; b = p; } } return b ? round(atan2(b[0] - x, b[1] - z) / (PI / 12)) * PI / 12 : null; }
 export function place(id) {
-  stop(); S = R.S; okM ||= worldMat({ see: false, tint: '#7fe0b0' }); badM ||= worldMat({ see: false, tint: '#e0503c' }); okM.userData.u.uGhost.value = badM.userData.u.uGhost.value = 1; const h = X.hero, r0 = half(id) + 1.8; Object.assign(ghost, { id, held: 0, from: null, a: round((h.a + PI) / (PI / 12)) * PI / 12, x: h.x + sin(h.a) * r0, z: h.z + cos(h.a) * r0 });
+  stop(); S = R.S; okM ||= worldMat({ see: false, tint: '#2fff24' }); badM ||= worldMat({ see: false, tint: '#ff3a24' }); okM.userData.u.uGhost.value = badM.userData.u.uGhost.value = 1; const h = X.hero, r0 = half(id) + 1.8; Object.assign(ghost, { id, held: 0, from: null, a: round((h.a + PI) / (PI / 12)) * PI / 12, x: h.x + sin(h.a) * r0, z: h.z + cos(h.a) * r0 });
   if (isLine(id)) ghost.a = round((h.a + PI) / (PI / 4)) * PI / 4; if (D.HOUSES[id]) ghost.a = faceRoad(ghost.x, ghost.z) ?? ghost.a; bar(); update(1);
 }
 export function startEdit() { stop(); S = R.S; edit = { o: null }; ui.close(); bar(); }
+/** Сдвиг камеры от героя в режиме стройки: джойстик двигает её, а не героя */
+export const pan = { x: 0, z: 0 };
 export const mode = () => ghost.id ? 'place' : edit ? 'edit' : null;
 export function stop() { Layout.ring(); const K = ghost.keep; ghost.keep = null; if (K) { K.n ? addHouse(K.n) : addPlaced(K.p); if (PAVED[K.p?.id]) W.pave(ways(), 1); X.sync(); X.grass(); } for (const g of ghost.list) g.m.removeFromParent(); ghost.list = []; ghost.id = null; if (edit?.o) glow(edit.o, 0); edit = null; $('place').hidden = true; }
 const glow = (o, on) => { const m = o.obj ? o.mat : null; if (m) m.userData.u.uTint.value.set(on ? '#9ff0e6' : o.tint || '#ffffff'); else o.mesh?.children.forEach(c => c.scale.setScalar(on ? 1.05 : 1)); };
@@ -66,7 +68,7 @@ function why(q) {
   if (H) { let lo = 99, hi = -99, road = 0; for (const [a, b] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const px = q.x + (a * k.w * cos(q.a) + b * k.d * sin(q.a)) / 2, pz = q.z + (-a * k.w * sin(q.a) + b * k.d * cos(q.a)) / 2, h = W.heightAt(px, pz); road = max(road, W.ground(px, pz).road); lo = min(lo, h); hi = max(hi, h); } if (road > .3) return 'На дороге нельзя'; if (W.inLake(q.x + k.w / 2, q.z + k.d / 2) || W.inLake(q.x - k.w / 2, q.z - k.d / 2)) return 'Здесь вода'; if (hi - lo > 3.4) return 'Слишком крутой склон'; } else if (!PAVED[id] && !isLine(id) && !B.line && half(id) > 1 && W.ground(q.x, q.z).road > .6 && id !== 'arch' && id !== 'barricade') return 'На дороге нельзя'; return '';
 }
 export function update(force) {
-  if (!ghost.id) return; const h = X.hero; if (!ghost.held && !ghost.from) { const r0 = half(ghost.id) + 1.8; ghost.x = h.x + sin(h.a) * r0; ghost.z = h.z + cos(h.a) * r0; }
+  if (!ghost.id) return; const h = X.hero; if (!ghost.held && !ghost.from) { const r0 = half(ghost.id) + 1.8; ghost.x = h.x + sin(h.a) * r0 + pan.x; ghost.z = h.z + cos(h.a) * r0 + pan.z; }
   const L = pieces(), id = ghost.id; while (ghost.list.length > L.length) ghost.list.pop().m.removeFromParent(); while (ghost.list.length < L.length) { const m = new THREE.Group(); const n = PAVED[id] ? 'road' : id; m.add(part(n, okM, { cast: false })); for (const s of ['_roof']) if (KIT[n + s]) m.add(part(n + s, okM, { cast: false })); if (KIT[n].spin) { const v = part(KIT[n].spin[0], okM, { cast: false }); v.position.set(...KIT[n].spin.slice(1)); m.add(v); } X.scene.add(m); ghost.list.push({ m }); }
   const key = L.map(q => q.x.toFixed(2) + q.z.toFixed(2) + q.a.toFixed(2)).join(); ghost.t = (ghost.t || 0) - 1; if (key === ghost.key && !force && ghost.t > 0) return; ghost.key = key; ghost.t = 15; let left = 24; const cost = R.buildCost(id); while (left && !R.has(times(cost, left))) left--;
   let good = 0, err = ''; L.forEach((q, i) => { const g = ghost.list[i], e = why(q) || (good >= left ? 'Не хватает материалов' : ''); g.q = q; g.ok = !e; if (e) err = e; else good++; g.m.position.set(q.x, W.heightAt(q.x, q.z) + (PAVED[id] ? .02 : 0), q.z); g.m.rotation.y = q.a; g.m.scale.set(1, 1, id === 'path' ? .5 : 1); g.m.traverse(c => { if (c.isMesh) c.material = e ? badM : okM; }); });
@@ -87,6 +89,15 @@ function lane(c, a, q, d) {
   for (const [i, j, r] of L) { const p = { hp: D.BUILD.path.hp, ...mark, id: 'path', x: +(c.x + i * cos(a) + j * sin(a)).toFixed(2), z: +(c.z - i * sin(a) + j * cos(a)).toFixed(2), a: a + r }; if (X.zoneAt(p.x, p.z) !== 'me' || why(p) || placed.some(o => !PAVED[o.p.id] && dist(o, p) < o.half + 1)) continue; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, 1.4); R0.push(p); }
   ghost.id = null; if (R0.length) W.pave(R0);
 }
+/** Дорожки между своими зданиями: кратчайшая сеть от крыльца к крыльцу, по готовым дорогам бесплатно. path — поиск пути */
+export function roads(path) {
+  stop(); S = R.S; const B = W.buildings.filter(b => S.b[b.id]?.o === 'me' && dist(b, X.hero) < 140), door = b => b.toWorld(0, b.m.d / 2 + 1.6, {}); if (B.length < 2) return ui.msg('Соединять нечего: нужно хотя бы два своих здания', 'bad');
+  const D1 = B.map(door), on = [0], off = B.map((_, i) => i).slice(1), P = []; while (off.length) { let b = null, q = 1e9; for (const i of on) for (const j of off) { const d = dist(D1[i], D1[j]); if (d < q) { q = d; b = [i, j]; } } on.push(b[1]); off.splice(off.indexOf(b[1]), 1); if (q > 80) continue;
+    let L = path(D1[b[0]].x, D1[b[0]].z, D1[b[1]].x, D1[b[1]].z); if (!L) continue; L = [D1[b[0]], ...L]; for (let k = 0; k < 3; k++) L = L.map((p, i) => i && i < L.length - 1 ? { x: (L[i - 1].x + p.x * 2 + L[i + 1].x) / 4, z: (L[i - 1].z + p.z * 2 + L[i + 1].z) / 4 } : p);
+    let left = 0; for (let i = 1; i < L.length; i++) { const A = L[i - 1], C = L[i], l = dist(A, C), a = -atan2(C.z - A.z, C.x - A.x); while (left <= l) { const t = l ? left / l : 0; P.push({ x: +(A.x + (C.x - A.x) * t).toFixed(2), z: +(A.z + (C.z - A.z) * t).toFixed(2), a: +a.toFixed(2) }); left += 2.5; } left -= l; } }
+  ghost.id = 'path'; const cost = R.buildCost('path'), done = []; let lack = 0; for (const q of P) { if (W.pace(q.x, q.z) > 1.21 || placed.some(o => PAVED[o.p.id] ? dist(o, q) < 1.7 : dist(o, q) < o.half + .8) || W.buildingAt(q.x, q.z, .2)) continue; if (!R.pay(cost)) { lack++; continue; } const p = { hp: D.BUILD.path.hp, ...mark, id: 'path', ...q }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, 1.4); done.push(p); }
+  ghost.id = null; if (done.length) { W.pave(done); X.grass(); X.sync(); X.snd('chop'); R.train('craft', 2); } ui.msg(done.length ? `Проложено дорожек: ${done.length}${lack ? `. На ${lack} не хватило камня` : '. По ним ходят на 20% быстрее'}` : lack ? 'Не хватает камня' : 'Дома уже соединены', done.length ? 'good' : lack ? 'bad' : ''); return done.length;
+}
 /** Премьер строит сам, на своей земле, вокруг ратуши: дома лицом к площади, огороды и цеха дальше, вышки по краю. Проход к крыльцу свободен */
 const DECO = { lantern: 9, bench: 7, flowers: 6 }, RING = { well: 12, tent: 17, storage: 20, farm: 24, field: 30, tower: 36, market: 16 };
 export function auto(id, at) {
@@ -102,7 +113,7 @@ export function grid() { ghost.grid = ghost.grid ? 0 : 1; localStorage.setItem('
 // ---------- палец по земле ----------
 /** Нажатие и протяжка. p — точка земли, phase: 0 начало, 1 движение, 2 конец */
 export function touch(p, phase) {
-  if (!p) return; const far = dist(p, X.hero) > 34; if (edit) { if (phase === 0) pickAt(p); return; } if (!ghost.id || far) return; if (isLine(ghost.id)) { if (phase === 0) { ghost.from = snap(p, ghost.id); } } ghost.held = 1; ghost.x = p.x; ghost.z = p.z; if (D.HOUSES[ghost.id] && phase === 0) ghost.a = faceRoad(p.x, p.z) ?? ghost.a; update(1);
+  if (!p) return; const far = dist(p, X.hero) > 34 + hypot(pan.x, pan.z); if (edit) { if (phase === 0) pickAt(p); return; } if (!ghost.id || far) return; if (isLine(ghost.id)) { if (phase === 0) { ghost.from = snap(p, ghost.id); } } ghost.held = 1; ghost.x = p.x; ghost.z = p.z; if (D.HOUSES[ghost.id] && phase === 0) ghost.a = faceRoad(p.x, p.z) ?? ghost.a; update(1);
 }
 function pickAt(p) { if (edit.o) glow(edit.o, 0); let b = null, d = 2.2; for (const o of placed) { const k = dist(o, p) - o.half * .7; if (k < d) { d = k; b = o; } } const h = W.buildingAt(p.x, p.z, .6); if (h && S.b[h.id]?.o === 'me' && (!b || d > .6)) b = h; edit.o = b; if (b) glow(b, 1); bar(); }
 /** Вырубить лес вокруг героя на своей земле */
@@ -117,5 +128,5 @@ export function demolish(full) {
 export function paint() { const o = edit?.o; if (!o) return; const s = o.obj ? S.b[o.id] : o.p, i = (COLORS.indexOf(s.tint || '#ffffff') + 1) % COLORS.length; s.tint = i ? COLORS[i] : undefined; if (o.obj) { o.tint = s.tint; o.refresh(); } else o.mesh.children[0].material = matOf(o.p); X.snd('item'); }
 function bar() {
   const b = $('place'); b.hidden = false; const B = (a, t, c = '', off) => `<button data-a="${a}" ${a === 'p-ok' ? 'id="p-ok"' : ''} class="${c}" ${off ? 'disabled' : ''}>${t}</button>`; if (edit) { const o = edit.o; b.innerHTML = `<p id="p-info">${o ? `<b>${o.obj ? o.name : ui.name(o.p.id)}</b> ${canMove(o) ? 'вернётся: ' + (R.costText(back(o)) || 'ничего') : 'можно перекрасить'}` : 'Нажми на постройку, которую хочешь изменить'}</p>${o ? `${B('p-del', 'Снести', 'bad', !canMove(o))}${B('p-move', 'Перенести', '', !canMove(o))}${B('p-tint', 'Цвет', '', PAVED[o.p?.id])}` : ''}${o ? '' : B('p-wood', 'Расчистить поляну')}${B('p-no', 'Готово', 'pri')}`; return; }
-  b.innerHTML = `<p id="p-info"></p>${B('p-rot:-1', '↺')}${B('p-rot:1', '↻')}${B('p-grid', ghost.grid ? 'Сетка' : 'Свободно', ghost.grid ? 'on' : '')}${B('p-ok', 'Поставить', 'pri')}${B('p-no', 'Отмена')}`; $('p-rot-hint')?.remove();
+  b.innerHTML = `<p id="p-info"></p>${B('p-rot:-1', '↺')}${B('p-rot:1', '↻')}${B('p-grid', ghost.grid ? 'Сетка' : 'Свободно', ghost.grid ? 'on' : '')}${PAVED[ghost.id] ? B('roads', 'Соединить дома') : ''}${B('p-ok', 'Поставить', 'pri')}${B('p-no', 'Отмена')}`; $('p-rot-hint')?.remove();
 }

@@ -41,6 +41,12 @@ export const LOOT = {
 };
 export const NODES = { tree: { n: 'Срубить дерево', clip: 'Chop', get: [['wood', 1, 1, 1]], last: [['wood', 1, 2, 3]], back: 6 }, rock: { n: 'Долбить камень', clip: 'Chop', get: [['stone', 1, 1, 1]], last: [['stone', 1, 1, 2]], back: 6 }, log: { n: 'Собрать ветки', clip: 'Gather', get: [['wood', 1, 1, 2]], last: [['wood', 1, 1, 2]], back: 4 }, berry: { n: 'Собрать', clip: 'Gather', last: [['berry', 1, 2, 4]], back: 2 }, wreck: { n: 'Разобрать машину', clip: 'Build', get: [], back: 6, stay: 1 }, trash: { n: 'Обыскать', clip: 'Gather', back: 4, stay: 1 }, crate: { n: 'Вскрыть груз', clip: 'Gather', back: 6, stay: 1 } };
 
+/** Черты героя: плюс и минус. fx складывается с вещами в R.gear */
+export const NATURE = {
+  legs: { n: 'Лёгкие ноги', t: 'Всю жизнь от кого-то бегал', plus: 'Скорость +8%', minus: 'Груз −8 кг', fx: { run: .08, bag: -8 } }, ox: { n: 'Бык', t: 'Холодильник на пятый этаж, один', plus: 'Груз +14 кг', minus: 'Скорость −4%', fx: { bag: 14, run: -.04 } },
+  mad: { n: 'Псих', t: 'Справка потерялась вместе с больницей', plus: 'Урон +15%', minus: 'Получаемый урон +8%', fx: { dmg: .15, arm: -.08 } }, mouse: { n: 'Тихоня', t: 'На свадьбе его забыли. На своей', plus: 'Мертвецы замечают хуже', minus: 'Урон −6%', fx: { hide: .2, dmg: -.06 } },
+  lucky: { n: 'Везунчик', t: 'Выиграл в лотерею в день конца света', plus: 'Добычи больше на 15%', minus: 'Получаемый урон +5%', fx: { luck: .15, arm: -.05 } }, tank: { n: 'Толстокожий', t: 'Дантист плакал первым', plus: 'Получаемый урон −10%', minus: 'Скорость −4%', fx: { arm: .1, run: -.04 } },
+};
 export const SKILLS = { melee: { n: 'Ближний бой', t: '+14% урона в рукопашной' }, guns: { n: 'Стрельба', t: '+14% урона и точнее прицел' }, survival: { n: 'Выживание', t: 'Больше добычи и грузоподъёмность +5 кг' }, craft: { n: 'Ремесло', t: 'Новые рецепты, дешевле ремонт' }, vitality: { n: 'Живучесть', t: '+20 здоровья, медленнее голод' }, leader: { n: 'Лидерство', t: 'Жители довольнее, цены лучше' } };
 export const xpFor = l => Math.round(70 * l ** 1.45);
 
@@ -234,7 +240,7 @@ export const WAGE = [['Паёк', 0, 0, 'Люди работают за еду �
 // ================= НОВЫЕ ДОМА И ПОКРЫТИЯ =================
 KINDS.school = { f: 'Школа', v: [2, 4, 7], t: 'знаний в день' };
 Object.assign(HOUSES, { dacha: { cost: { wood: 24, stone: 4 } }, town: { cost: { brick: 20, planks: 14, metal: 2 } }, bar: { cost: { planks: 18, brick: 8, scrap: 6 } }, school: { cost: { brick: 26, planks: 18, metal: 4 }, tech: 'write' }, firest: { cost: { brick: 28, metal: 8, parts: 4 } }, hangar: { cost: { metal: 22, scrap: 40, parts: 6 }, tech: 'factory' } });
-Object.assign(BUILD, { path: { n: 'Гравийная дорожка', cost: { stone: 1 }, hp: 400, zone: 0, t: 'Тропа к дому. Немного ускоряет шаг' }, plaza: { n: 'Мощёная площадь', cost: { stone: 2 }, hp: 400, zone: 1, cheer: .3, t: 'Площадь или тротуар. Людям приятнее ходить' } });
+Object.assign(BUILD, { path: { n: 'Гравийная дорожка', cost: { stone: 1 }, hp: 400, zone: 0, t: 'Тропа к дому. Ходьба и бег быстрее на 20%' }, plaza: { n: 'Мощёная площадь', cost: { stone: 2 }, hp: 400, zone: 1, cheer: .3, t: 'Площадь или тротуар. Ходьба быстрее на 25%' } });
 BUILD.road.n = 'Асфальтовая дорога'; GROUPS['Хозяйство'] = GROUPS['Хозяйство'].filter(k => k !== 'road'); GROUPS['Дороги'] = ['road', 'path', 'plaza', 'lantern', 'lamp', 'arch'];
 
 // ================= БОЙ, БОССЫ, СОБЫТИЯ =================

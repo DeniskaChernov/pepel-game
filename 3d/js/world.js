@@ -61,6 +61,8 @@ export function pave(list, all) {
 }
 const px1 = (x, z) => { const u = Math.min(RES - 1.01, Math.max(0, toPx(x))), v = Math.min(RES - 1.01, Math.max(0, toPx(z))), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * RES + i; return ((flat[o] * (1 - f) + flat[o + 1] * f) * (1 - g) + (flat[o + RES] * (1 - f) + flat[o + RES + 1] * f) * g) / 255; };
 const px = (arr, x, z, ch) => { const u = Math.min(RES - 1.01, Math.max(0, toPx(x))), v = Math.min(RES - 1.01, Math.max(0, toPx(z))), i = u | 0, j = v | 0, f = u - i, g = v - j, q = (a, b) => arr[(b * RES + a) * 4 + ch]; return ((q(i, j) * (1 - f) + q(i + 1, j) * f) * (1 - g) + (q(i, j + 1) * (1 - f) + q(i + 1, j + 1) * f) * g) / 255; };
+/** Насколько быстрее идти по дороге: асфальт, плитка, гравий */
+export const pace = (x, z) => px(mask, x, z, 0) > .4 ? 1.3 : px(mask, x, z, 1) > .4 ? 1.25 : px(mask, x, z, 2) > .55 ? 1.2 : 1;
 export const ground = (x, z) => ({ road: px(mask, x, z, 0), slab: px(mask, x, z, 1), dirt: px(mask, x, z, 2) });
 export const isFree = (x, z, m = .12) => px(mask, x, z, 0) < m && px(mask, x, z, 1) < m && px(mask, x, z, 2) < m + .15;
 const AREA0 = FAR ? [] : AREAS.filter(a => !/sev|new/.test(a[0]));
@@ -191,10 +193,10 @@ const BIO = !FAR ? '' : `{ float L = dot(c, vec3(.35, .55, .1)), md = texture2D(
 function terrainMat() {
   const t = splatTex = new THREE.CanvasTexture(splatCanvas); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; const m = new THREE.MeshStandardMaterial({ roughness: 1 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uCol: U.uCol, uNrm: U.uNrm, uTime: U.uTime, uWet: U.uWet, uAsh: U.uAsh, uSeason: U.uSeason, uNight: U.uNight, uMyc: myc, uMycN: mycN, uMask: { value: t }, uMood: U.uMood, uZones: zones, uZoneN: zoneN, uZoneCol: zoneCol });
+    Object.assign(s.uniforms, { uCol: U.uCol, uNrm: U.uNrm, uTime: U.uTime, uWet: U.uWet, uAsh: U.uAsh, uSeason: U.uSeason, uNight: U.uNight, uMyc: myc, uMycN: mycN, uMask: { value: t }, uMood: U.uMood, uBuild: U.uBuild, uZones: zones, uZoneN: zoneN, uZoneCol: zoneCol });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWild; varying float vWild; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vWild = aWild;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uMask, uMood; uniform float uTime, uWet, uAsh, uNight; uniform vec2 uSeason; uniform vec4 uMyc[24]; uniform int uMycN; uniform vec4 uZones[24]; uniform int uZoneN; uniform vec3 uZoneCol[${ZCOL.length}]; varying float vWild; varying vec3 vW;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uMask, uMood; uniform float uTime, uWet, uAsh, uNight; uniform vec4 uBuild; uniform vec2 uSeason; uniform vec4 uMyc[24]; uniform int uMycN; uniform vec4 uZones[24]; uniform int uZoneN; uniform vec3 uZoneCol[${ZCOL.length}]; varying float vWild; varying vec3 vW;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       void lay(inout vec3 c, inout vec3 n, float k, float l, float sc) { if (k > .004) { vec2 u = vW.xz * vec2(1., -1.) / sc; c = mix(c, textureGrad(uCol, vec3(u, l), dX / sc, dY / sc).rgb, k); n = mix(n, textureGrad(uNrm, vec3(u, l), dX / sc, dY / sc).xyz * 2. - 1., k); } }`.replace('void lay(', 'vec2 dX, dY;\n void lay('))
@@ -296,6 +298,16 @@ function flush(b, scene) {
 }
 const _c = new THREE.Color();
 
+/** Разметка улиц: переходы, люки, стрелки. Одна сетка на весь город */
+function markings() {
+  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 128; const g = cv.getContext('2d'); g.fillStyle = '#e9e6dc'; for (let i = 0; i < 6; i++) g.fillRect(4 + i * 21, 3, 12, 122); g.fillRect(186, 40, 12, 84); g.beginPath(); g.moveTo(192, 4); g.lineTo(214, 46); g.lineTo(170, 46); g.fill();
+  g.fillStyle = '#26282a'; g.beginPath(); g.arc(320, 64, 58, 0, 7); g.fill(); g.strokeStyle = '#5d5f60'; g.lineWidth = 5; for (const r of [54, 36, 18]) { g.beginPath(); g.arc(320, 64, r, 0, 7); g.stroke(); } for (let a = 0; a < 6.28; a += .52) { g.beginPath(); g.moveTo(320 + 18 * Math.cos(a), 64 + 18 * Math.sin(a)); g.lineTo(320 + 54 * Math.cos(a), 64 + 54 * Math.sin(a)); g.stroke(); }
+  g.globalCompositeOperation = 'destination-out'; const r = rng(5); for (let i = 0; i < 900; i++) { g.globalAlpha = .25 + r() * .6; g.fillRect(r() * 256, r() * 128, 1 + r() * 5, 1 + r() * 4); } const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const P = [], V = [], I = [];
+  const quad = (x, z, a, w, l, u) => { const c = Math.cos(a), s = Math.sin(a), o = P.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const X = x + c * i * w / 2 + s * j * l / 2, Z = z - s * i * w / 2 + c * j * l / 2; P.push(X, heightAt(X, Z) + .045, Z); V.push((u + (i + 1) / 2) / 3, (1 + j) / 2); } I.push(o, o + 2, o + 1, o, o + 3, o + 2); };
+  for (const rd of roads) { if (!rd.town) continue; const n = rd.p.length; let run = 0, next = 9, k = 0; for (let i = 1; i < n - 1; i++) { const [x, z] = rd.p[i], [x2, z2] = rd.p[i + 1], [x0, z0] = rd.p[i - 1], a = Math.atan2(x2 - x0, z2 - z0); run += Math.hypot(x - x0, z - z0); if (run < next || px(mask, x, z, 0) < .5) continue; next = run + 17; const cr = Math.cos(a), sr = -Math.sin(a); if (k % 3 === 0) quad(x, z, a, rd.w * .92, 2.6, 0); else if (k % 3 === 1) quad(x + cr * rd.w * .22, z + sr * rd.w * .22, a, 1.05, 1.05, 2); else { quad(x + cr * rd.w * .25, z + sr * rd.w * .25, a, 1.1, 3.2, 1); quad(x - cr * rd.w * .25, z - sr * rd.w * .25, a + Math.PI, 1.1, 3.2, 1); } k++; } }
+  if (!P.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); G.setIndex(I); G.computeVertexNormals();
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .85, opacity: .72, polygonOffset: true, polygonOffsetFactor: -2 }); m.onBeforeCompile = s => { s.uniforms.uSeason = U.uSeason; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uSeason;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1. - uSeason.y * .85;'); }; const M = new THREE.Mesh(G, m); M.receiveShadow = true; root.add(M);
+}
 export const uiZoom = { v: 1 }; export const lamps = [], spins = [];   // {x,y,z}
 function populate() {
   const r = rng(77), pick = a => a[r() * a.length | 0], R = (a, b) => a + (b - a) * r(), far = (x, z, d) => !buildings.some(b => { b.toLocal(x, z, _l); return Math.abs(_l.x) < b.m.w / 2 + d && Math.abs(_l.z) < b.m.d / 2 + d + (b.type === 'gas' && _l.z > 0 ? 8 : 0); }) && (FAR || !(Math.abs(z + 154.5) < 8 && x > -66)), occ = []; const ok = (x, z, d) => far(x, z, 1.2) && !occ.some(o => (o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + d) ** 2) && (occ.push([x, z, d]), true);
@@ -348,7 +360,7 @@ class Grass {
 }
 
 export function buildWorld(scene, quality = 1) {
-  root = scene; FAR ? paintFar() : baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { const b = new Building(s); buildings.push(b); scene.add(b.obj); } if (FAR) for (const b of buildings) if (!under(b.z)) addPad(b); for (const l of SEA ? [...LAKES, [0, 0, 700, 1]] : LAKES) water(scene, l); if (V) lavaFlow(scene); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); return { grass: new Grass(scene, quality > 0 ? 2600 : 1100) };
+  root = scene;  FAR ? paintFar() : baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { const b = new Building(s); buildings.push(b); scene.add(b.obj); } if (FAR) for (const b of buildings) if (!under(b.z)) addPad(b); for (const l of SEA ? [...LAKES, [0, 0, 700, 1]] : LAKES) water(scene, l); if (V) lavaFlow(scene); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); markings(); return { grass: new Grass(scene, quality > 0 ? 2600 : 1100) };
 }
 /** Карта местности для экрана карты */
 export function drawMap(size) {
