@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { part, mat, grab } from './gfx.js';
+import { KIT, part, mat, grab } from './gfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { sin, cos, PI, max, min, abs } = Math;
 const eul = a => new THREE.Quaternion().setFromEuler(new THREE.Euler(a[0] || 0, a[1] || 0, a[2] || 0, 'YXZ')), arc = (a, b) => new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
@@ -171,10 +171,10 @@ export class Actor {
     this.add('spine_03', br, l.yaw * .22, 0); this.add('neck_01', -br * .6, l.yaw * .3, 0); this.add('head', l.nod - br * .5, l.yaw * .48, -l.roll * .5);
   }
   add(b, x, y, z) { const n = this.b[b]; if (!n) return; if (!this.was.some(w => w[0] === n)) this.was.push([n, n.quaternion.clone()]); const q0 = this.M.rig.q0[b]; _e.setFromEuler(_u.set(x, y, z, 'YXZ')); n.quaternion.multiply(_i.copy(q0).invert().multiply(_e).multiply(q0)); }
-  hold(id) { this.hand.clear(); if (id) this.hand.add(part('w_' + id, mat('held'))); }
+  hold(id) { this.hand.clear(); if (id && KIT['w_' + id]) this.hand.add(part('w_' + id, mat('held'))); }
   backpack(on) { this.bk.clear(); if (on) this.bk.add(part('w_backpack', mat('held'))); }
   /** Примета: шлем, каска, баллоны — z_<имя> на голове или груди */
-  wear(id) { const bone = /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
+  wear(id) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
   dispose() { this.obj.removeFromParent(); this.skel.dispose(); this.mix.stopAllAction(); }
 }
 export const clipDur = n => CLIPS[n].dur;

@@ -6,14 +6,14 @@ import * as ui from './ui.js';
 
 const { min, max, hypot, random } = Math;
 export const RAD = 26, kindOf = p => p.id.slice(5), list = () => R.S ? R.S.put.filter(p => p.id.startsWith('ward_')) : [], lim = () => 1 + C.rank().i;
-export const elder = p => R.S.folk.find(f => f.el === p.wid && !f.post), at = (x, z) => list().find(p => hypot(p.x - x, p.z - z) < RAD);
-const near = (p, id) => D.HOUSES[id] || !D.BUILD[id] ? R.mine().filter(s => s[1] === id && hypot(s[2] - p.x, s[3] - p.z) < RAD).length : R.S.put.filter(o => o.id === id && hypot(o.x - p.x, o.z - p.z) < RAD).length;
+export const elder = p => R.S.folk.find(f => f.el === p.wid && !f.post), at = (x, z) => list().find(p => R.here(p) && hypot(p.x - x, p.z - z) < RAD);
+const near = (p, id) => D.HOUSES[id] || !D.BUILD[id] ? R.mine().filter(s => s[1] === id && R.regOf(s[0]) === (p.r || 0) && hypot(s[2] - p.x, s[3] - p.z) < RAD).length : R.S.put.filter(o => o.id === id && (o.r || 0) === (p.r || 0) && hypot(o.x - p.x, o.z - p.z) < RAD).length;
 /** Очки: дом 2, постройка 1, одинаковых считается не больше трёх */
 export const score = p => D.WARDS[kindOf(p)].of.reduce((a, id) => a + min(3, near(p, id)) * (D.BUILD[id] ? 1 : 2), 0);
 export const STEPS = [3, 6, 10], level = p => STEPS.filter(n => score(p) >= n).length, boost = p => { const e = elder(p); return !e ? 1 : e.pro === D.WARDS[kindOf(p)].pro ? 2 : 1.5; };
 /** Сила районов одного вида: уровень на вклад старосты */
 export const pow = k => list().reduce((a, p) => a + (kindOf(p) === k ? level(p) * boost(p) : 0), 0);
-export function why(q, keep) { const L = list().filter(p => p !== keep); if (L.length >= lim()) return `Районов может быть ${lim()}: больше даст новый ранг`; return L.some(p => hypot(p.x - q.x, p.z - q.z) < RAD * 1.5) ? 'Слишком близко к другому району' : ''; }
+export function why(q, keep) { const L = list().filter(p => p !== keep); if (L.length >= lim()) return `Районов может быть ${lim()}: больше даст новый ранг`; return L.some(p => R.here(p) && hypot(p.x - q.x, p.z - q.z) < RAD * 1.5) ? 'Слишком близко к другому району' : ''; }
 
 /** После любой перемены в мире: имя новому району, рост уровня, выполненные просьбы */
 export function sync() {

@@ -20,7 +20,7 @@ export function lane(i) {
 }
 /** Поставить автобус в точку полосы; угол доворачивается плавно */
 function put(p, dt, v) { const s = q.s; if (dt) { const da = ((p.a - s.a + PI) % (2 * PI) + 2 * PI) % (2 * PI) - PI; s.a += da * min(1, dt * 3); } else s.a = p.a; s.x = p.x; s.z = p.z; Car.pose(q, 0); for (const w of q.wheels) w.w.rotation.x += v * (dt || 0) / q.k.wr; }
-export function enter() { if (q) { q.g.removeFromParent(); q.m.dispose(); Car.still.length = 0; } const d = st(); q = Car.model({ t: 'bus', hp: d.ok ? 100 : 25, x: 0, z: 0, a: 0 }); X.scene.add(q.g); Car.still.push(q); put(lane(d.at)(0)); }
+export function enter() { if (!BUS.length) return; if (q) { q.g.removeFromParent(); q.m.dispose(); Car.still.length = 0; } const d = st(); q = Car.model({ t: 'bus', hp: d.ok ? 100 : 25, x: 0, z: 0, a: 0 }); X.scene.add(q.g); Car.still.push(q); put(lane(d.at)(0)); }
 export function step() { if (!q) return; const h = X.hero, d = st(); if (!Cine.on()) q.g.visible = hypot(q.s.x - X.focus.x, q.s.z - X.focus.z) < 130; BUS.forEach(([n, x, z], i) => { if (!d.seen.includes(i) && hypot(h.x - x, h.z - z) < 14) { d.seen.push(i); if (d.ok) ui.msg(`Новая остановка: ${n}`, 'good'); } }); }
 export const here = () => BUS.findIndex(([, x, z]) => hypot(X.hero.x - x, X.hero.z - z) < 9);
 export function near(cand, f) { BUS.forEach(([, x, z]) => { const d = hypot(x - f.x, z - f.z); if (d < 3.2) cand(d - 1.6, { t: 'Остановка', x, z, do: () => ui.open('bus') }); }); if (q) { const d = hypot(q.s.x - f.x, q.s.z - f.z); if (d < 4.6) cand(d - 2.4, { t: st().ok ? 'Автобус' : 'Осмотреть автобус', x: q.s.x, z: q.s.z, do: () => ui.open('bus') }); } }

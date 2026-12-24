@@ -1,7 +1,8 @@
 // Правила игры: состояние, инвентарь, крафт, поселение, экономика, фракции, задания. Без графики.
 import * as Season from './season.js';
 import * as D from './data.js';
-import { SITES } from './world.js';
+import { SITES, REG, FAR, SPAWN } from './world.js';
+import { STATES } from './lands.js';
 import * as C from './city.js';
 import * as Ward from './ward.js';
 
@@ -10,16 +11,17 @@ export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() 
 const { min, max, floor, round, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1));
 const say = (t, k) => H.msg(t, k);
 
+const def = s => ({ o: s[5] === 'me' ? null : s[5], l: 1, c: s[5] ? 85 : 42 + s[0].length * 7 % 25, k: [] });
 export function newGame({ name, look, model, origin }) {
-  const o = D.ORIGINS[origin]; S = { v: 1, name, look, model, origin, h: { x: -121.2, z: -119.4, a: -.6, hp: 70, st: 100, hun: 62, thi: 66, regen: 0 }, xp: 0, lvl: 1, pts: 1, sk: Object.fromEntries(Object.keys(D.SKILLS).map(k => [k, o.sk[k] || 0])), inv: [], hot: [], wpn: null, day: 1, t: 7.4, q: 0, got: {}, notes: [], seen: ['wake'], kills: 0,
-    b: Object.fromEntries(SITES.map(s => [s[0], { o: s[5], l: 1, c: s[5] ? 85 : 42 + s[0].length * 7 % 25, k: [] }])), built: [], put: [], gone: {}, rel: Object.fromEntries(Object.entries(D.FACTIONS).map(([k, f]) => [k, f.rel])), routes: [], folk: [], stock: {}, morale: 60, px: {}, cars: [{ t: 'uaz', x: -61, z: 11.5, a: 2.2, hp: 18, fuel: 0 }], raid: 3, d: deepState() }; garage();
+  const o = D.ORIGINS[origin]; S = { v: 1, name, look, model, origin, reg: REG, regs: {}, abroad: [], h: { ...(FAR ? SPAWN : { x: -121.2, z: -119.4 }), a: -.6, hp: 70, st: 100, hun: 62, thi: 66, regen: 0 }, xp: 0, lvl: 1, pts: 1, sk: Object.fromEntries(Object.keys(D.SKILLS).map(k => [k, o.sk[k] || 0])), inv: [], hot: [], wpn: null, day: 1, t: 7.4, q: 0, got: {}, notes: [], seen: ['wake'], kills: 0,
+    b: Object.fromEntries(SITES.map(s => [s[0], def(s)])), built: [], put: [], gone: {}, rel: Object.fromEntries([...Object.entries(D.FACTIONS), ...Object.entries(STATES)].map(([k, f]) => [k, f.rel])), routes: [], folk: [], stock: {}, morale: 60, px: {}, cars: FAR ? [] : [{ t: 'uaz', x: -61, z: 11.5, a: 2.2, hp: 18, fuel: 0 }], raid: 3, d: deepState() }; garage();
   S.name = String(name || 'Выживший').slice(0, 14); for (const [k, n] of Object.entries(o.inv)) add(k, n); return S;
 }
 export const save = () => { if (S) try { localStorage.setItem(D.SAVE, JSON.stringify(S)); } catch { say('Не удалось сохранить: нет места', 'bad'); } };
 export const peek = () => { try { const s = JSON.parse(localStorage.getItem(D.SAVE)); return s?.v === 1 ? s : null; } catch { return null; } };
-export const load = () => { S = peek(); if (S) { const old = !S.d?.qv; S.d = { ...deepState(), ...S.d }; for (const s of SITES) S.b[s[0]] ??= { o: s[5], l: 1, c: 60, k: [] }; for (const k in D.CONTACTS) if (S.d.con.includes(k)) S.rel[k] ??= D.CONTACTS[k].rel; if (old && S.q > D.QUESTS.findIndex(q => q.id === 'pop')) S.q += 2; garage(); } return S; };
+export const load = () => { S = peek(); if (S) { const old = !S.d?.qv; S.d = { ...deepState(), ...S.d }; S.reg ??= 0; S.regs ??= {}; S.abroad ??= []; for (const k in STATES) S.rel[k] ??= STATES[k].rel; for (const s of SITES) { const b = S.b[s[0]] ??= def(s); if (FAR && b.o !== 'me') b.o = def(s).o; } S.abroad = S.abroad.filter(s => S.b[s[0]] && regOf(s[0]) !== REG); for (const k in D.CONTACTS) if (S.d.con.includes(k)) S.rel[k] ??= D.CONTACTS[k].rel; if (old && S.q > D.QUESTS.findIndex(q => q.id === 'pop')) S.q += 2; garage(); } return S; };
 /** Брошенные машины, которые можно поднять. Старым сохранениям добавляются */
-function garage() { for (const [t, x, z, a, col] of D.CAR_SPOTS) if (!S.cars.some(c => c.t === t)) S.cars.push({ t, x, z, a, col, hp: 12 + t.length * 3, fuel: 0 }); }
+function garage() { if (REG || S.d.gar === D.CAR_SPOTS.length) return; S.d.gar = D.CAR_SPOTS.length; for (const [t, x, z, a, col] of D.CAR_SPOTS) if (!S.cars.some(c => c.t === t)) S.cars.push({ t, x, z, a, col, hp: 12 + t.length * 3, fuel: 0 }); }
 function deepState() { return { nodes: null, inf: 0, filt: 0, ash: { at: 24 + 24 + 15, len: 5 }, use: { gun: 0, melee: 0, car: 0, fire: 0 }, trait: null, res: 0, burnt: 0, sick: 0, laws: { sick: 0, food: 0, night: 0, work: 0 }, rail: [0, 0, 0, 0], train: { x: 54, ok: 0 }, tips: [], end: null, past: [], ghost: null, hab: [], ...C.fresh() }; }
 
 // ---------- инвентарь: ячейки {id, n, d — прочность} ----------
@@ -67,9 +69,19 @@ export function mark(s) { if (!s?.by) return { dmg: 1, wear: 1, t: '' }; const f
 export function craft(r, at) { if ((r.lvl || 0) > S.sk.craft || (r.res || 0) > S.d.res || r.at && !at[r.at] || r.tech && !C.tech(r.tech)) return false; if (!has(r.cost)) return say('Не хватает материалов', 'bad'), false; if (perk('thrift') && random() < .25) say('Обошлось без материалов', 'good'); else pay(r.cost); add(r.id, D.ITEMS[r.id].wpn || D.ITEMS[r.id].gear ? 1 : perk('serial') && /ammo|shells|bolts|arrow|bandage|medkit|grenade/.test(r.id) ? Math.ceil((r.n || 1) * 1.5) : r.n || 1); const by = D.ITEMS[r.id].wpn && at.bench && master(); if (by) S.inv.findLast(s => s.id === r.id).by = by.n; say(`Готово: ${D.ITEMS[r.id].n}${by ? `. Клеймо: ${by.n}` : ''}`, 'good'); xp(5); check(); return true; }
 
 // ---------- здания ----------
-export const site = id => SITES.find(s => s[0] === id) || S.built.find(s => s[0] === id);
-export const mine = () => [...SITES, ...S.built].filter(s => S.b[s[0]].o === 'me');
-const kindOf = {}; export const setKinds = kit => { for (const k in D.HOUSES) kindOf[k] = kit[k].kind; for (const s of SITES) kindOf[s[1]] = kit[s[1]].kind; C.setKit(kit); }; export const kind = type => D.KINDS[kindOf[type]] ? kindOf[type] : 'home';
+export const site = id => SITES.find(s => s[0] === id) || S.built.find(s => s[0] === id) || S.abroad.find(s => s[0] === id);
+/** Участок мира, где стоит здание; here — вещь стоит на этом участке */
+export const regOf = id => S.b[id]?.r ?? +(/^(?:c(\d+)_|r(\d))/.exec(id)?.slice(1).find(Boolean) || 0), here = p => (p.r || 0) === REG, near = () => mine().filter(s => regOf(s[0]) === REG);
+/** Участок, где стоит главное поселение: там живут люди */
+export const baseReg = () => { const m = mine(), h = m.find(s => s[1] === 'hall') || m[0]; return h ? regOf(h[0]) : S.put.find(p => p.id === 'flag')?.r || 0; };
+/** Переезд на другой участок: местное складываем в коробку, тамошнее достаём. Страница потом перезапускается уже там */
+export function travel(to, arr, car) {
+  const d = S.d; S.regs[REG] = { gone: S.gone, cars: S.cars.filter(c => c !== car), nodes: d.nodes, tips: d.tips, far: d.far };
+  for (const s of SITES) { const b = S.b[s[0]]; if (b.o === 'me') { if (!S.abroad.some(q => q[0] === s[0])) S.abroad.push(s.slice(0, 7)); } else if (b.o === def(s).o && b.l === 1 && !b.k.length && !b.f) delete S.b[s[0]]; }
+  const n = S.regs[to] || {}; delete S.regs[to]; S.gone = n.gone || {}; S.cars = [...n.cars || [], ...(car ? [car] : [])]; Object.assign(d, { nodes: n.nodes || null, tips: n.tips || [], far: n.far, acts: [] }); S.reg = to; S.arr = arr; save();
+}
+export const mine = () => [...SITES, ...S.built, ...S.abroad].filter(s => S.b[s[0]].o === 'me');
+const kindOf = {}; export const setKinds = kit => { for (const k in kit) if (kit[k].kind) kindOf[k] = kit[k].kind; C.setKit(kit); }; export const kind = type => D.KINDS[kindOf[type]] ? kindOf[type] : 'home';
 export const less = c => { const m = (S.origin === 'builder' ? .75 : 1) * (C.tech('carp') ? .9 : 1) * (1 - C.off('build') * .15); return m < 1 ? Object.fromEntries(Object.entries(c).map(([k, n]) => [k, max(1, round(n * m))])) : c; };
 export const buildCost = id => less(D.BUILD[id]?.cost || D.HOUSES[id].cost), upgCost = l => less(D.UPG[l - 1]), claimCost = () => less(D.CLAIM);
 export function repairCost(b) { const k = (100 - b.c) / 100; return cheap({ wood: max(1, round(k * 14 * b.l)), scrap: max(1, round(k * 5 * b.l)) }); }
@@ -133,3 +145,6 @@ export const costText = c => Object.entries(c).map(([k, n]) => `${D.ITEMS[k].n.t
 const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, hall: () => C.hall(), tech: () => S.d.tech.length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= 2, route: () => S.routes.length, free: () => false, signal: () => S.d.con.length, supply: () => Object.entries(D.SHIP.need).every(([k, n]) => total(k) >= n), convoy: () => S.d.ship, myc: () => S.d.burnt > 0, cure: () => S.d.end };
 export const doneQuest = id => D.NOTES[id] ? S.notes.includes(id) : DONE[id]();
 export function check() { let q; while ((q = D.QUESTS[S.q]) && doneQuest(q.id)) { S.q++; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(q.id, D.QUESTS[S.q]?.id); } }
+// лавки государств торгуют своим; у ручных участков есть ещё четыре особые
+for (const [k, s] of Object.entries(STATES)) GOODS[k] = [...new Set(s.goods.map(g => g === 'molotov' ? 'flask' : g))].filter(g => D.ITEMS[g]);
+Object.assign(GOODS, { arms: ['ak', 'lmg', 'dmr', 'revolver', 'smg', 'shotgun', 'ammo7', 'ammo9', 'shells', 'grenade', 'rpg', 'rocket'], nord: ['can', 'bow', 'arrow', 'cloth', 'herb', 'fuel', 'medkit'], volc: ['flask', 'metal', 'stone', 'fuel', 'mask', 'filter'], ref: ['can', 'water', 'cloth', 'bandage', 'knife'] });

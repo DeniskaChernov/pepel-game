@@ -1,12 +1,14 @@
 // Времена года: по семь дней каждое, начинаем летом. Хранить нечего, всё считается от дня
 import * as R from './game.js';
+import { FAR } from './plan.js';
 
 const LEN = 7, ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 export const at = () => { const S = R.S; return S ? (S.day - 1 + S.t / 24) / LEN % 4 : 0; };
 export const now = () => Math.floor(at()), left = () => LEN - (R.S.day - 1) % LEN;
 /** Для шейдера: насколько пожелтела листва и сколько лежит снега */
-export const fall = () => { const t = at(); return ramp(.9, 1.4, t) * (1 - ramp(3, 3.35, t)); };
-export const snow = () => { const t = at(); return ramp(1.93, 2.2, t) * (1 - ramp(2.9, 3.15, t)); };
+const WARM = FAR && (FAR.sand || FAR.trop || FAR.rock);
+export const fall = () => { if (WARM || FAR?.snow) return 0; const t = at(); return ramp(.9, 1.4, t) * (1 - ramp(3, 3.35, t)); };
+export const snow = () => { if (WARM) return 0; if (FAR?.snow) return 1; const t = at(); return ramp(1.93, 2.2, t) * (1 - ramp(2.9, 3.15, t)); };
 export const winter = () => now() === 2;
 /** Урожай на открытых грядках */
 export const crop = () => [1, 1.25, .45, 1.1][now()];
