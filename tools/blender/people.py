@@ -32,14 +32,14 @@ def dress(h, item, Z, dirt):
     for m in list(c.modifiers): c.modifiers.remove(m)
     mw = c.matrix_world.copy(); c.parent = None; c.matrix_world = mw; activate(c); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); c.data.uv_layers[0].name = 'src'
     for k in list(c.data.color_attributes): c.data.color_attributes.remove(k)
-    mm = os.path.join(os.path.dirname(path), fields(path, 'material')['material']); f = fields(mm, 'diffuseTexture', 'normalmapTexture'); at = lambda p: os.path.join(os.path.dirname(mm), p)
+    mm = os.path.join(os.path.dirname(path), fields(path, 'material').get('material') or next(f for f in os.listdir(os.path.dirname(path)) if f.endswith('.mhmat'))); f = fields(mm, 'diffuseTexture', 'normalmapTexture'); at = lambda p: os.path.join(os.path.dirname(mm), p)
     m = bpy.data.materials.new('own_' + n); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N, L = nt.nodes.new, nt.links.new
     uv = N('ShaderNodeUVMap'); uv.uv_map = 'src'; t = N('ShaderNodeTexImage'); t.image = picture(at(f['diffuseTexture']), gray); L(uv.outputs[0], t.inputs[0]); col = t.outputs[0]; geo = N('ShaderNodeNewGeometry')
     def spots(col, scale, a, b, tint, k, stretch=1):
         mp = N('ShaderNodeVectorMath'); mp.operation = 'MULTIPLY'; mp.inputs[1].default_value = (1, 1, stretch); L(geo.outputs['Position'], mp.inputs[0]); no = N('ShaderNodeTexNoise'); no.inputs['Scale'].default_value = scale; no.inputs['Detail'].default_value = 6; L(mp.outputs[0], no.inputs['Vector'])
         r = N('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = a, b, 0, k; L(no.outputs[0], r.inputs[0]); mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; L(r.outputs[0], mx.inputs[0]); L(col, mx.inputs[6]); mx.inputs[7].default_value = (*rgb(tint), 1); return mx.outputs[2]
-    if part != 'hair':
-        col = spots(col, 7, .5, .72, '3a2d20', dirt)
+    if not part.startswith('hair'):
+        col = spots(col, 7, .5, .72, '3a2d20', dirt) if Z else spots(col, 2.6, .42, .8, '5b4a36', dirt * .6)
         if Z: col = spots(spots(col, 5, .56, .62, '3a0806', .85, .5), 16, .6, .68, '1c1512', .7)
     e = N('ShaderNodeEmission'); L(col, e.inputs[0]); ou = N('ShaderNodeOutputMaterial'); L(e.outputs[0], ou.inputs[0]); m['alpha'] = 0
     df = N('ShaderNodeBsdfDiffuse'); m['emit'], m['diff'], m['out'], m['tex'] = e.name, df.name, ou.name, t.name
@@ -177,12 +177,12 @@ def build(name, S):
                 c2 = take(c, nm, ~up); bpy.data.objects.remove(c); c = c2
             c.name = c.data.name = nm; own[nm + ('2' if nm in own else '')] = c
         for nm, c in own.items():
-            c.data.calc_loop_triangles(); k = len(c.data.loop_triangles); tr = {'jacket': 2300, 'pants': 1700, 'boots': 900, 'hair': 2600}.get(nm, 900) * S.get('tris', 1)
+            c.data.calc_loop_triangles(); k = len(c.data.loop_triangles); tr = {'jacket': 2300, 'pants': 1700, 'boots': 900}.get(nm, 2600 if nm.startswith('hair') else 900) * S.get('tris', 1)
             if k > tr: modifier(c, 'DECIMATE', ratio=tr / k)
-            if nm != 'hair': c.data.polygons.foreach_set('use_smooth', [True] * len(c.data.polygons))
+            if not nm.startswith('hair'): c.data.polygons.foreach_set('use_smooth', [True] * len(c.data.polygons))
         if 'cover' in S:                                                      # вещь без списка скрытых вершин: прячем тело под ней сами
             torso = (co[:, 2] < neckZ - .07) & (co[:, 2] > hipZ - .05) & (wa < .5); hid |= torso | ((wa >= .5) & (tA < S['cover']) & (co[:, 2] < neckZ - .02)) | ((wl > .4) & (tL < S.get('coverleg', 0)))
-        openskin = ~hid
+        openskin = openskin & ~hid if S.get('sculpt') else ~hid
     skin = take(h, 'skin', body & openskin)
     toneB = rgb(S['skin'])
     lipsW = lambda o: weight(o, 'lips');
@@ -226,7 +226,8 @@ def build(name, S):
         paint(o, c)
     pieces.append(('eyes', eyes, 240, 3, do_eyes, .003))
 
-    if not W:
+    have = {it[1] for it in W or []}
+    if not W or S.get('sculpt'):                                             # sculpt — чего нет в наборе вещей, лепим сами
         # --- ткань: складки там, где она сминается
         def folds(p, t, joint, amp, ang):
             """Поперечные складки у сустава: резкие гребни, вытянутые вокруг конечности."""
@@ -267,7 +268,8 @@ def build(name, S):
             if S.get('stripe'):
                 st = ss(.024, .02, np.abs(p[:, 2] - (neckZ - .21))) * (w < .5); c = mix(c, rgb(S['stripe']), st * .9)
             setco(o, p2); paint(o, c)
-        pieces.append(('jacket', jk, S.get('tris', 1) * 2700, 3, do_jacket, .032))
+        if 'jacket' in have: bpy.data.objects.remove(jk)
+        else: pieces.append(('jacket', jk, S.get('tris', 1) * 2700, 3, do_jacket, .032))
 
         # --- штаны
         bootTop = footZ + S.get('boot', .14)
@@ -281,10 +283,12 @@ def build(name, S):
             x = np.abs(p[:, 0]); e = np.maximum(np.abs(p[:, 1] - 0) - .055, np.abs(T - .52) * .44 - .085); out = (n[:, 0] * np.sign(p[:, 0]) > .5); inn = ss(.002, -.003, e) * out * (S.get('cargo', 1)); d += inn * .008; sm = ss(.0035, .001, np.abs(e + .006)) * out * S.get('cargo', 1); dark += sm * .5; d -= sm * .002
             knee = np.exp(-((T - 1.02) / .1) ** 2) * (n[:, 1] < -.3); c = cloth(S['pants'], p, np.clip(knee + ss(.006, .012, d) * .6, 0, 1), 80); c = mix(c, c * .4, np.clip(dark, 0, 1)); c = mix(c, rgb('46382a'), ss(1.2, 1.9, T) * fbm(p, 14, 83) * .75)
             setco(o, p + n * d[:, None]); paint(o, c)
-        pieces.append(('pants', pn, S.get('tris', 1) * 1900, 3, do_pants, .022))
+        if 'pants' in have: bpy.data.objects.remove(pn)
+        else: pieces.append(('pants', pn, S.get('tris', 1) * 1900, 3, do_pants, .022))
 
         # --- ботинки (у части зомби — босые ноги)
-        if S.get('boots'):
+        if 'boots' in have: pass
+        elif S.get('boots'):
             bt = take(h, 'boots', tights & (co[:, 2] < bootTop + .03) & (wl > .4)); cut(bt, bootTop, False)
             p = coords(bt); n = normals(bt); zf = p[:, 2] - p[:, 2].min(); off = .0175 + .006 * ss(.05, .0, zf) + .011 * ss(.09, .14, zf); p = p + n * off[:, None]; zmin = p[:, 2].min(); p[:, 2] = np.where(p[:, 2] < zmin + .012, zmin, p[:, 2]); p[:, 2] -= zmin; setco(bt, p)
             modifier(bt, 'SOLIDIFY', thickness=.008, offset=-1, use_rim_only=True)
@@ -343,29 +347,31 @@ def build(name, S):
         if mt > tris: modifier(b, 'DECIMATE', ratio=tris / mt)
         b.data.polygons.foreach_set('use_smooth', [True] * len(b.data.polygons)); lo[nm] = b
         a.data.polygons.foreach_set('use_smooth', [True] * len(a.data.polygons))
-    bpy.data.objects.remove(h); own = {('hair_own' if k == 'hair' else k): o for k, o in own.items()}; lo.update(own)
+    bpy.data.objects.remove(h); own = {('hair_own' if k == 'hair' else k): o for k, o in own.items()}; lo.update(own); HO = [k for k in own if k.startswith('hair')]
     # ---------- развёртка в один атлас ----------
     for nm, o in lo.items():
         if nm in own: src = o.data.uv_layers['src']; o['bake'] = o.data.materials[0].name; u = np.empty(len(o.data.loops) * 2); src.data.foreach_get('uv', u)
         o.data.materials.clear(); m = bpy.data.materials.new(nm); m.use_nodes = True; o.data.materials.append(m)
         for l in [l.name for l in o.data.uv_layers if nm not in own or l.name != 'src']: o.data.uv_layers.remove(o.data.uv_layers[l])
         l = o.data.uv_layers.new(name='UVMap'); o.data.uv_layers.active = l; l.active_render = True
-        if nm == 'hair_own': l.data.foreach_set('uv', u)
+        if nm in HO: l.data.foreach_set('uv', u)
         for ca in list(o.data.color_attributes): o.data.color_attributes.remove(ca)
     bpy.ops.object.select_all(action='DESELECT')
-    for k, o in lo.items(): o.select_set(k != 'hair_own')
+    for k, o in lo.items(): o.select_set(k not in HO)
     bpy.context.view_layer.objects.active = lo['skin']; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=.002); bpy.ops.object.mode_set(mode='OBJECT')
     for o in lo.values(): o.select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
     for nm, o in lo.items():
-        k = {'skin': 1.35, 'eyes': 1.6, 'hair_own': 1.0}.get(nm, (1.1 if nm in ('hair_short', 'hair_long') else .75) if nm.startswith('hair') or nm == 'beard' else 1.); u = np.empty(len(o.data.loops) * 2); l = o.data.uv_layers['UVMap']; l.data.foreach_get('uv', u); l.data.foreach_set('uv', u * k)
-    if 'hair_own' in own:                                                    # пряди в наборе лежат стопкой: их укладываем отдельно, чтобы не слиплись с остальным
-        ho = lo['hair_own']; ho.select_set(False); bpy.context.view_layer.objects.active = lo['skin']
+        k = 1. if nm in HO else {'skin': 1.35, 'eyes': 1.6}.get(nm, (1.1 if nm in ('hair_short', 'hair_long') else .75) if nm.startswith('hair') or nm == 'beard' else 1.); u = np.empty(len(o.data.loops) * 2); l = o.data.uv_layers['UVMap']; l.data.foreach_get('uv', u); l.data.foreach_set('uv', u * k)
+    if HO:                                                    # пряди в наборе лежат стопкой: их укладываем отдельно, чтобы не слиплись с остальным
+        for k in HO: lo[k].select_set(False)
+        bpy.context.view_layer.objects.active = lo['skin']
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
         def dens(o):
             o.data.calc_loop_triangles(); l = o.data.uv_layers['UVMap']; u = np.empty(len(o.data.loops) * 2); l.data.foreach_get('uv', u); u = u.reshape(-1, 2); t = np.array([list(t.loops) for t in o.data.loop_triangles]); p = u[t]; A = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).sum() / 2; return math.sqrt(A / sum(t.area for t in o.data.loop_triangles)), u, l
-        d1 = dens(lo['jacket'])[0]; d2, u, l = dens(ho); u = u * min(.55 / np.ptp(u, 0).max(), d1 / d2 * 1.1); l.data.foreach_set('uv', (u - u.min(0) + [3, 0]).ravel()); ho.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True, **({'merge_overlap': True} if W else {})); bpy.ops.object.mode_set(mode='OBJECT')
+        d1 = dens(lo['jacket'])[0]
+        for i, k in enumerate(HO): d2, u, l = dens(lo[k]); u = u * min(.55 / np.ptp(u, 0).max(), d1 / d2 * 1.1); l.data.foreach_set('uv', (u - u.min(0) + [3 + 2 * i, 0]).ravel()); lo[k].select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True, **({'merge_overlap': True} if HO else {})); bpy.ops.object.mode_set(mode='OBJECT')
     # ---------- запекание ----------
     sc_ = bpy.context.scene; sc_.render.engine = 'CYCLES'; sc_.cycles.device = 'CPU'; sc_.cycles.samples = 1; sc_.render.bake.margin = 6
     img = {k: bpy.data.images.new(k, AT, AT, alpha=(k == 'col'), float_buffer=False, is_data=(k != 'col')) for k in ('col', 'nrm', 'ao', 'alp')}
@@ -376,13 +382,13 @@ def build(name, S):
     hairs = [k for k in lo if k.startswith('hair')]
     al = np.ones(AT * AT, np.float32)
     for nm, o in own_items(lo, own):                                          # вещь из набора: её же карты переносим в общий атлас
-        for k, q in lo.items(): q.hide_render = False
+        for k, q in lo.items(): q.hide_render = k != nm and k.startswith('hair')
         for q in hi.values(): q.hide_render = True
         m = bpy.data.materials[o['bake']]; nt = m.node_tree; N_ = nt.nodes; t = N_.new('ShaderNodeTexImage'); final = o.data.materials[0]; texn[nm] = final.node_tree.nodes.active; o.data.materials[0] = m
         bpy.ops.object.select_all(action='DESELECT'); activate(o); ln = nt.links.new
         for key, typ, smp in (('col', 'EMIT', 1), ('alp', 'EMIT', 1), ('nrm', 'NORMAL', 1), ('ao', 'AO', 24)):
             if key == 'alp':
-                if nm != 'hair_own': continue
+                if nm not in HO: continue
                 ln(N_[m['tex']].outputs['Alpha'], N_[m['emit']].inputs[0])
             if key == 'col': ln(N_[m['emit']].outputs[0], N_[m['out']].inputs[0])                    # рубашка и штаны делят один материал
             if key == 'nrm': ln(N_[m['diff']].outputs[0], N_[m['out']].inputs[0])
@@ -391,23 +397,24 @@ def build(name, S):
     for nm in lo:
         if nm in own: continue
         ext = next(x[5] for x in pieces if x[0] == nm)
-        for k, o in lo.items(): o.hide_render = k != nm and k not in own
+        for k, o in lo.items(): o.hide_render = k != nm and (k not in own or k in HO)     # иначе тень всех причёсок ляжет на лицо и спину
         for k, o in hi.items(): o.hide_render = k != nm and (k.startswith('hair') )
         bpy.ops.object.select_all(action='DESELECT'); hi[nm].select_set(True); lo[nm].select_set(True); bpy.context.view_layer.objects.active = lo[nm]
         for key, typ, smp in (('col', 'EMIT', 1), ('nrm', 'NORMAL', 1), ('ao', 'AO', 24)):
             texn[nm].image = img[key]; sc_.cycles.samples = smp
             bpy.ops.object.bake(type=typ, use_selected_to_active=True, cage_extrusion=ext, max_ray_distance=ext * 2.5, use_clear=False, margin=6)
     a = np.empty(AT * AT * 4, np.float32); img['col'].pixels.foreach_get(a); b = np.empty_like(a); img['ao'].pixels.foreach_get(b); a = a.reshape(-1, 4); b = b.reshape(-1, 4); a[:, :3] *= .35 + .65 * b[:, :3]; a[:, 3] = 1
-    if 'hair_own' in own:                                                    # прозрачны только места между прядями
-        q = np.empty(AT * AT * 4, np.float32); img['alp'].pixels.foreach_get(q); q = q.reshape(-1, 4); used = mask_of(lo['hair_own'], AT); a[:, 3] = np.where(used, np.clip(q[:, 0], 0, 1), 1)
+    if HO:                                                    # прозрачны только места между прядями
+        q = np.empty(AT * AT * 4, np.float32); img['alp'].pixels.foreach_get(q); q = q.reshape(-1, 4); used = np.any([mask_of(lo[k], AT) for k in HO], 0); a[:, 3] = np.where(used, np.clip(q[:, 0], 0, 1), 1)
     img['col'].pixels.foreach_set(a.ravel()); img['col'].update()
+    n_ = np.empty(AT * AT * 4, np.float32); img['nrm'].pixels.foreach_get(n_); n_ = n_.reshape(-1, 4); n_[n_[:, :3].sum(1) < .3, :3] = .5, .5, 1; img['nrm'].pixels.foreach_set(n_.ravel()); img['nrm'].update()   # глубина ноздрей и век: лучи не попали, без этого она светится
     if AT < 1024: img['nrm'].scale(AT // 2, AT // 2)
     # ---------- готовые материалы ----------
     for i in ('col', 'nrm'): img[i].name = f'{name}_{i}'; img[i].pack()
     ROUGH = {'skin': .55, 'feet': .6, 'eyes': .15, 'boots': .6}
     for nm, o in lo.items():
         m = o.data.materials[0]; nt = m.node_tree; pr = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); texn[nm].image = img['col']; nt.links.new(texn[nm].outputs[0], pr.inputs['Base Color'])
-        if nm == 'hair_own': nt.links.new(texn[nm].outputs[1], pr.inputs['Alpha'])
+        if nm in HO: nt.links.new(texn[nm].outputs[1], pr.inputs['Alpha'])
         t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = img['nrm']; nn = nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(t2.outputs[0], nn.inputs['Color']); nt.links.new(nn.outputs[0], pr.inputs['Normal']); pr.inputs['Roughness'].default_value = ROUGH.get(nm, .88)
         o.hide_render = nm.startswith('hair') and nm != (hairs or [nm])[0]; m.name = nm
         for g in [g for g in o.vertex_groups if g.name not in J]: o.vertex_groups.remove(g)
@@ -436,12 +443,12 @@ def preview(name, rig):
 
 E = 'expression/units/caucasian/'
 CAST = {
-    'hero_m': dict(macro=dict(gender=1, age=.5, muscle=.68, weight=.48, height=.55, proportions=.75), skin='c48e6c', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='2b1d13', stubble=.55, hair=['short', 'hat', 'crop', 'mohawk', 'long', 'beard'], iris='4d6472'),
-    'hero_f': dict(macro=dict(gender=0, age=.45, muscle=.6, weight=.42, height=.55, proportions=.8, cupsize=.4), skin='cf9b7b', lips='b0625a', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='3a281b', hair=['long', 'hat', 'short', 'bob'], iris='52633f', loose=.8, dirt=.22),
+    'hero_m': dict(macro=dict(gender=1, age=.5, muscle=.68, weight=.48, height=.55, proportions=.75), skin='c48e6c', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='2b1d13', stubble=.55, hair=['hat', 'crop', 'mohawk', 'beard'], iris='4d6472', sculpt=1, wear=[('cortu_cargo_pants', 'pants', .6), ('toigo_ankle_boots_male', 'boots', None), ('short04', 'hair_short', .5), ('short02', 'hair_long', .5)]),
+    'hero_f': dict(macro=dict(gender=0, age=.45, muscle=.6, weight=.42, height=.55, proportions=.8, cupsize=.4), skin='cf9b7b', lips='b0625a', jacket='b4b0a6', pants='a9a9a9', boots='4a3524', hairc='8c8078', brow='3a281b', hair=['hat'], iris='52633f', loose=.8, dirt=.22, sculpt=1, wear=[('cortu_cargo_pants', 'pants', .6), ('toigo_ankle_boots_female', 'boots', None), ('long01', 'hair_long', .5), ('bob02', 'hair_bob', .5), ('braid01', 'hair_short', .5)]),
     'trader': dict(macro=dict(gender=1, age=.82, muscle=.5, weight=.72, height=.5, proportions=.4), skin='b98062', jacket='5d6245', pants='4a4438', boots='2f251c', hairc='8b8781', brow='77716a', stubble=1.5, hair=['short'], iris='5b6b74', jhem=-.03, scalp=.4),
-    'zombie_m': dict(zombie=1, macro=dict(gender=1, age=.6, muscle=.42, weight=.28, height=.6, proportions=.4), skin='8f927b', jacket='6b7078', pants='4a4a4e', boots='332a22', hairc='3a332b', hair=['short'], sleeve=1.35, sleeve2=.75, leg2=1.45, dirt=.75, jstyle='shirt', collar=0, tris=.62, scalp=.5),
-    'zombie_f': dict(zombie=1, macro=dict(gender=0, age=.55, muscle=.4, weight=.3, height=.5, proportions=.4), skin='9a9785', jacket='7d4a44', pants='4b5568', boots=None, hairc='4a3a2c', hair=['long'], sleeve=.7, sleeve2=1.2, leg=1.5, dirt=.75, jstyle='shirt', collar=0, tris=.62, loose=.7),
-    'zombie_b': dict(zombie=1, macro=dict(gender=1, age=.62, muscle=.95, weight=.95, height=.92, proportions=.3), skin='84806c', jacket='a85f2a', stripe='c9c7a4', pants='3b3d3a', boots='241e1a', hairc='2b2520', hair=['short'], sleeve=.6, sleeve2=.45, dirt=.8, jstyle='jacket', collar=.01, tris=.75, scalp=.6),
+    'zombie_m': dict(zombie=1, macro=dict(gender=1, age=.6, muscle=.42, weight=.28, height=.6, proportions=.4), skin='8f927b', jacket='6b7078', pants='4a4a4e', boots='332a22', hairc='3a332b', hair=['short'], sleeve=1.35, sleeve2=.75, leg2=1.45, dirt=.75, jstyle='shirt', collar=0, tris=1., scalp=.5),
+    'zombie_f': dict(zombie=1, macro=dict(gender=0, age=.55, muscle=.4, weight=.3, height=.5, proportions=.4), skin='9a9785', jacket='7d4a44', pants='4b5568', boots=None, hairc='4a3a2c', sculpt=1, wear=[('long01', 'hair_long', .5)], sleeve=.7, sleeve2=1.2, leg=1.5, dirt=.75, jstyle='shirt', collar=0, tris=1., loose=.7),
+    'zombie_b': dict(zombie=1, macro=dict(gender=1, age=.62, muscle=.95, weight=.95, height=.92, proportions=.3), skin='84806c', jacket='a85f2a', stripe='c9c7a4', pants='3b3d3a', boots='241e1a', hairc='2b2520', hair=['short'], sleeve=.6, sleeve2=.45, dirt=.8, jstyle='jacket', collar=.01, tris=1., scalp=.6),
 }
 # Люди из наборной одежды. Часть, яркость серого: jacket и pants в игре красит цвет персонажа, None — цвет как есть
 G_, P_ = .68, .6; tone = dict(african=0, asian=.1, caucasian=.9)
@@ -457,6 +464,12 @@ CAST.update({
     'f_dress': woman(.4, .45, .4, [('toigo_shift_dress', 'jacket', G_), ('toigo_ballet_flats', 'boots', None), ('bob02', 'hair', .5)]),
     'f_skirt': woman(.75, .45, .72, [('toigo_long_full_skirt', 'pants', P_), ('toigo_fisherman_sweater', 'jacket', G_), ('toigo_ballet_flats', 'boots', None), ('rehmanpolanski_hair_bun_brown', 'hair', .5)], cover=1.7, coverleg=1.3),
     'f_suit': woman(.5, .5, .5, [('toigo_female_suit', 'jacket', G_), ('toigo_mj_cloth_shoes', 'boots', None), ('ponytail01', 'hair', .5)], split='toigo_female_suit', **AFR),
+    'm_old': man(.8, .5, .7, [('male_casualsuit06', 'jacket', G_), ('shoes02', 'boots', None)], split='male_casualsuit06', stubble=1.4, brow='8a857c', scalp=.3),
+    'm_medic': man(.55, .5, .5, [('male_casualsuit02', 'jacket', G_), ('shoes04', 'boots', None), ('short02', 'hair', .5), ('joepal_medical_mouth_protection', 'mask', None)], split='male_casualsuit02', **ASN),
+    'f_jeans': woman(.4, .5, .45, [('female_casualsuit01', 'jacket', G_), ('shoes05', 'boots', None), ('braid01', 'hair', .5)], split='female_casualsuit01'),
+    'f_sport': woman(.45, .65, .4, [('female_sportsuit01', 'jacket', G_), ('shoes04', 'boots', None), ('cortu_straight_bangs', 'hair', .5)], split='female_sportsuit01', **ASN),
+    'z_groom': man(.45, .45, .4, [('toigo_suit_with_jacket_and_bowtie', 'jacket', .3), ('toigo_ankle_boots_male', 'boots', None), ('short01', 'hair', .4)], split='toigo_suit_with_jacket_and_bowtie', zombie=1, skin='8a8f7c', dirt=.8, atlas=512, tris=.8),
+    'z_jeans': woman(.45, .4, .35, [('female_casualsuit02', 'jacket', G_), ('shoes05', 'boots', None), ('long01', 'hair', .4)], split='female_casualsuit02', zombie=1, skin='9a9785', dirt=.8, atlas=512, tris=.8),
     'z_office': man(.6, .4, .35, [('toigo_male_suit_3', 'jacket', G_), ('toigo_ankle_boots_male', 'boots', None), ('short04', 'hair', .4)], split='toigo_male_suit_3', zombie=1, skin='8f927b', dirt=.8, atlas=512, tris=.7),
     'z_work': man(.65, .6, .7, [('male_worksuit01', 'jacket', G_), ('shoes03', 'boots', None), ('short03', 'hair', .4)], split='male_worksuit01', zombie=1, skin='8a8d74', dirt=.8, atlas=512, tris=.7),
     'z_dress': woman(.5, .4, .3, [('toigo_camisole_dress_with_full_skirt', 'jacket', G_), ('toigo_flats', 'boots', None), ('long01', 'hair', .4)], zombie=1, skin='9a9785', dirt=.8, atlas=512, tris=.7),
