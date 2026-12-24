@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { part, mat } from './gfx.js';
+import { part, mat, grab } from './gfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { sin, cos, PI, max, min, abs } = Math;
 const eul = a => new THREE.Quaternion().setFromEuler(new THREE.Euler(a[0] || 0, a[1] || 0, a[2] || 0, 'YXZ')), arc = (a, b) => new THREE.Quaternion().setFromUnitVectors(a.clone().normalize(), b.clone().normalize());
@@ -103,7 +103,7 @@ class Rig {
 
 const MODELS = {}, loader = new GLTFLoader();
 export async function loadModel(name) {
-  const g = await loader.loadAsync(`models/${name}.glb`); g.scene.updateMatrixWorld(true); const M = MODELS[name] = { parts: {}, clips: {} };
+  const g = await loader.parseAsync(await grab(`models/${name}.glb.gz`), ''); g.scene.updateMatrixWorld(true); const M = MODELS[name] = { parts: {}, clips: {} };
   g.scene.traverse(o => { if (o.isSkinnedMesh) { M.parts[o.material.name] = o; M.skel ||= o.skeleton; M.map ||= o.material.map; M.nrm ||= o.material.normalMap; } });
   M.rootBone = M.skel.bones.find(b => !b.parent?.isBone); const bones = []; M.rootBone.traverse(b => b.isBone && bones.push(b)); M.rig = new Rig(bones); M.arma = M.rootBone.parent; const p = M.rig.p0; M.h = p.head.y * 1.09;
   const m4 = new THREE.Matrix4(), hr = M.rig.hb.r, N = V().crossVectors(hr.T, hr.F); m4.compose(p.hand_r.clone().addScaledVector(hr.F, .082 * M.rig.k).addScaledVector(N, .03), hr.q, V(1, 1, 1)); M.grip = M.rig.b.hand_r.matrixWorld.clone().invert().multiply(m4);

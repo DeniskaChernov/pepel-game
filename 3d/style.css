@@ -172,9 +172,13 @@ body:has(#zone.go) :is(#chip,#boss){visibility:hidden}
 .pn{min-height:78px;padding-left:176px!important;position:relative}.pn img{position:absolute;left:10px;top:10px;width:152px;height:58px;object-fit:cover;border-radius:5px}
 #start{z-index:5}
 @media (max-height:310px){.dlg.art .pic{height:62px}.dlg.art{padding-bottom:12px}}
+.side .chips .chp{padding:6px 9px;min-height:0;align-content:center}
 .ph{display:grid;place-items:center;font-style:normal;color:var(--dim);font-size:22px}.row.wr{flex-wrap:wrap}.row.wr>div:first-child{flex:1 1 100%}.row.wr .step{width:100%}.row.wr .step .btn{flex:1}
 
 /* Кнопки разговора всегда под рукой: текст длиннее экрана уходит под них */
 .dlg>div:last-child{position:sticky;bottom:-18px;margin:4px 0 -18px;padding:12px 0 18px;background:linear-gradient(#171c1f00,#171c1f 12px)}
 @media (max-height:310px){.dlg>div:last-child{padding-bottom:12px;bottom:-12px;margin-bottom:-12px}.dlg{padding-bottom:12px}}
 .row.wide{margin-bottom:8px}.row.due{box-shadow:inset 3px 0 var(--amb)}
+
+/* ---------- загрузка и сбой графики ---------- */
+#lost{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:10px;background:#0f1315ee;text-align:center}#lost b{font-size:22px}#lost p{color:var(--dim)}#lost .btn{width:auto;padding:0 24px}

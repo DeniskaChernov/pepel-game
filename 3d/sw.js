@@ -1,11 +1,16 @@
-// Игра без сети: сначала свежее из интернета, при обрыве — сохранённая копия. Библиотека three.js лежит по адресу с номером версии и не меняется
-const BOX = 'pepel-1';
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Игра открывается из копии в телефоне сразу, новая версия качается рядом и включается целиком при следующем запуске. Список файлов пишет tools/release.py
+const V = '5dd60057', FILES = {"img/a3.jpg":"fa04f81ca7","img/b4.jpg":"3c35c42e29","img/burn.jpg":"98b12552e3","img/cure.jpg":"2954e2f127","img/gas.jpg":"b4b83dc07e","img/hospital.jpg":"45601cc201","img/hut.jpg":"b8d4ff0119","img/icon-192.png":"c3e9e446bb","img/icon-512.png":"b5bc69ca2c","img/k4.jpg":"e2d74bf76f","img/lab.jpg":"4ec80dbf3b","img/light.jpg":"662275ec3a","img/m2.jpg":"3fb2705a72","img/medpoint.jpg":"6bf602d5b7","img/p3.jpg":"ba4374b505","img/polar.jpg":"7a617886e0","img/police.jpg":"18971f0996","img/road.jpg":"e5b48cfe5a","img/school.jpg":"7d45216b0a","img/station.jpg":"d6ebac3843","img/sym.jpg":"1597b8102a","index.html":"7dd0d1a6ff","js/action.js":"7f7a09a8b2","js/anim.js":"61348fcd27","js/auto.js":"79fcbca159","js/beast.js":"a38eb5ddb7","js/bus.js":"ccee6ea863","js/car.js":"02ec16219f","js/cine.js":"8ca0f7a8b1","js/city.js":"1eb7416e5a","js/court.js":"0f4c2b6198","js/data.js":"9292e2af6e","js/deep.js":"878b6efaea","js/game.js":"7a49d0fc18","js/gfx.js":"75c2c83008","js/hall.js":"3c9e6e9e17","js/look.js":"1a50184bf2","js/main.js":"e68c4b9cce","js/memory.js":"c6e883eccd","js/pics.js":"af479e7bae","js/place.js":"4cb2bddd59","js/plan.js":"dc8c8b37bd","js/season.js":"bcbce66378","js/sound.js":"337d077dd2","js/tales.js":"8c01e86cb4","js/ui.js":"7ad5bee31b","js/ward.js":"c3c033ab1a","js/world.js":"43e60a363c","kit/kit.bin.gz":"ad186fee1c","kit/kit.json":"e5e40c5e12","kit2/kit.bin.gz":"8b04b7f743","kit2/kit.json":"47d8e97591","kit3/kit.bin.gz":"8e8872008d","kit3/kit.json":"e16368c0ae","kit4/kit.bin.gz":"be52911eb3","kit4/kit.json":"53e8134e2b","kit5/kit.bin.gz":"401fad5d49","kit5/kit.json":"fefeb29fdd","kit6/kit.bin.gz":"fc0fc0d1c9","kit6/kit.json":"6de95f4bb9","manifest.webmanifest":"ca9bd44971","models/hero_f.glb.gz":"6fa418eb5e","models/hero_m.glb.gz":"49381c55cd","models/trader.glb.gz":"91f97c1b7f","models/zombie_b.glb.gz":"9654710d7f","models/zombie_f.glb.gz":"e2e36bfaed","models/zombie_m.glb.gz":"084a6e725e","style.css":"4050547036","tex/leaves.webp":"5f3712cf92","tex/world_col.webp":"9c7f872012","tex/world_nrm.webp":"4f92bc2a07"};
+const BOX = 'pepel-' + V, ROOT = self.registration.scope, key = f => `${ROOT}${f}?h=${FILES[f]}`, LIB = /cdn\.jsdelivr\.net/;
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const box = await caches.open(BOX), old = (await caches.keys()).length > 1, L = Object.keys(FILES);
+  await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (L.length) { const f = L.shift(), k = key(f), had = await caches.match(k); if (had) { await box.put(k, had); continue; } const a = await fetch(ROOT + (f === 'index.html' ? '' : f), { cache: old ? 'no-cache' : 'default' }); if (!a.ok) throw new Error(f); await box.put(k, a); } }));
+  if (!old || await caches.has('pepel-1')) await self.skipWaiting();   // иначе ждём, пока страница догрузится и скажет «go»
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('pepel-') && k !== BOX && k !== 'pepel-lib') await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', e => {
-  const q = e.request; if (q.method !== 'GET' || !q.url.startsWith('http')) return; const fixed = q.url.includes('cdn.jsdelivr.net');
-  e.respondWith((async () => {
-    const box = await caches.open(BOX), old = await box.match(q, { ignoreSearch: q.mode === 'navigate' }); if (fixed && old) return old;
-    try { const a = await fetch(q); if (a.ok) e.waitUntil(box.put(q, a.clone()).catch(() => { })); return a; } catch (err) { if (old) return old; throw err; }
-  })());
+  const q = e.request; if (q.method !== 'GET' || !q.url.startsWith('http')) return; const u = new URL(q.url);
+  if (LIB.test(u.host)) return e.respondWith((async () => { const box = await caches.open('pepel-lib'), had = await box.match(q.url); if (had) return had; const a = await fetch(q); if (a.ok) e.waitUntil(box.put(q.url, a.clone())); return a; })());
+  if (!q.url.startsWith(ROOT) || /[?&]test/.test(u.search)) return; const f = u.href.slice(ROOT.length).split(/[?#]/)[0] || 'index.html'; if (!FILES[f]) return;
+  e.respondWith((async () => (await (await caches.open(BOX)).match(key(f))) || fetch(q))());
 });
+self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });

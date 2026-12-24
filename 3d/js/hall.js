@@ -1,12 +1,13 @@
 // Экраны ратуши: обзор, совет, вылазки, связь, технологии, хозяйство, законы. Только разметка и нажатия, правила в city.js и game.js.
 import * as Court from './court.js';
 import * as Memory from './memory.js';
+import * as Ward from './ward.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
 
 const { round, floor, min, max, abs } = Math, cap = s => s[0].toUpperCase() + s.slice(1);
-export const HALL = { hall: 'Обзор', council: 'Совет', trips: 'Вылазки', radio: 'Связь', science: 'Технологии', econ: 'Хозяйство', laws: 'Законы' };
+export const HALL = { hall: 'Обзор', council: 'Совет', wards: 'Районы', trips: 'Вылазки', radio: 'Связь', science: 'Технологии', econ: 'Хозяйство', laws: 'Законы' };
 let post = 'premier', mix = [], team = {};
 const now = () => R.S.day * 24 + R.S.t, num = v => (v > 0 ? '+' : '') + (abs(v) < 10 && v % 1 ? v.toFixed(1) : round(v));
 
@@ -33,6 +34,7 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
       return ['Совет', `Занято ${n} из ${C.seats()} мест. Больше мест даёт стол совета`, `${C.hasSchool() ? `<div class="row np wide"><div><b>Школа: ${S.d.kid ? `выпуск через ${max(0, S.d.kid.at - S.day)} дн.` : 'занятия начнутся утром'}</b><p>Кем станет ученик</p><div class="chips">${Object.entries(D.PROS).map(([k, p]) => `<button class="chp ${S.d.kid?.pro === k ? 'on' : ''}" data-a="kid:${k}" ${S.d.kid ? '' : 'disabled'}>${p[0]}</button>`).join('')}</div></div></div>` : ''}<div class="two"><div class="list one">${Object.entries(D.OFFICES).map(([k, o]) => { const f = C.officer(k); return `<button class="row np pick ${k === post ? 'on' : ''}" data-a="post:${k}"><div class="pers">${f ? face(f) : '<i class="ph">?</i>'}<div><b>${o.n}</b><p>${f ? `${esc(f.n)}${C.off(k) > 1 ? ', мастер своего дела' : ''}` : 'Место свободно'}</p><p>${o.t}. Плата ${o.pay} жет. в день</p></div></div></button>`; }).join('')}</div>
         <div class="side"><h3>${O.n}</h3><p>${O.pro ? `Лучше всего подойдёт ${D.PROS[O.pro][0].toLowerCase()}: пользы в полтора раза больше.` : 'Справится любой.'}</p>${cur ? btn(`app:${post}:-1`, `Снять: ${esc(cur.n)}`, 'bad') : ''}${L.map(({ f, i }) => `<button class="cand" data-a="app:${post}:${i}">${face(f)}<span><b>${esc(f.n)}</b>${D.PROS[f.pro]?.[0] || 'Житель'}${O.pro && O.pro === f.pro ? ', подходит' : ''}</span></button>`).join('') || '<p>Нет свободных людей.</p>'}</div></div>`];
     },
+    wards: () => Ward.page({ btn, img, esc, face }),
     trips() {
       const S = R.S, d = S.d, free = S.folk.filter(f => !f.post && f.job !== 'away').length;
       return ['Вылазки', `Групп в пути ${d.trips.length} из ${C.slotsTrip()}. Свободных людей ${free}, еды на складе ${floor(S.stock.can || 0)}`, `${d.trips.length ? `<div class="list">${d.trips.map(t => { const T = D.TRIPS[t.k], k = (now() - t.at) / (t.until - t.at); return `<div class="row np"><div><b>${T.n}</b><p>${S.folk.filter(f => f.trip === t.id).map(f => esc(f.n)).join(', ')}</p><i class="bar" style="margin-top:7px;--c:var(--cy)"><u style="width:${min(100, k * 100)}%"></u></i></div><span class="dim">ещё ${max(1, round(t.until - now()))} ч</span></div>`; }).join('')}</div><h3 class="t">Отправить ещё</h3>` : ''}<div class="list">${Object.entries(D.TRIPS).map(([k, T]) => { const n = team[k] || 1, risk = round(T.risk * (C.tech('ai') ? .5 : 1) * (1 - C.off('scout') * .3) / (1 + (n - 1) * .25) * 100); return `<div class="row np"><div><b>${T.n}</b><p>${T.t}</p><p>${T.h} ч, риск ${risk}%, еды нужно ${n * 2}</p></div><div class="ctl"><div class="step"><button data-a="team:${k}:-1" aria-label="Меньше людей">−</button><b>${n}</b><button data-a="team:${k}:1" aria-label="Больше людей">+</button></div>${btn('trip:' + k, 'Отправить', 'pri', free < n || d.trips.length >= C.slotsTrip())}</div></div>`; }).join('')}</div>`];
@@ -65,9 +67,10 @@ export function pages({ btn, img, cost, name, esc, G, face, stat }) {
 /** Нажатия. Возвращают false, если экран перерисовывать не надо */
 export const acts = (open, G) => ({
   post: k => { post = k; open('council'); }, app: (k, i) => C.appoint(k, +i), duty: k => { R.S.d.duty[k] = R.S.d.duty[k] ? 0 : 1; }, team: (k, n) => { team[k] = max(1, min(4, (team[k] || 1) + +n)); }, trip: k => C.send(k, team[k] || 1), ear: () => C.listen(), talk: id => C.talk(id), vol: (id, n) => C.volume(id, +n), ally: id => C.ally(id),
+  ward: id => Ward.pickWard(id), wapp: i => Ward.appoint(Ward.picked(), +i), wself: () => { const p = Ward.picked(); p.self = p.self ? 0 : 1; },
   lx: n => C.learnXp(+n), lp: () => C.learnPt(), kid: k => { if (R.S.d.kid && D.PROS[k]) R.S.d.kid.pro = k; }, court: () => { Court.open(); return false; }, tech: id => C.study(id), mix: id => { const i = mix.indexOf(id); i >= 0 ? mix.splice(i, 1) : (mix.length > 1 && mix.shift(), mix.push(id)); }, fuse: () => { if (C.fuse(...mix) !== undefined) mix = []; },
   tax: n => { R.S.d.tax = +n; }, wage: n => { R.S.d.wage = +n; }, air: n => { R.S.d.air = +n; }, prod: (id, p) => C.produce(id, p), shut: i => { const p = R.S.put[+i]; p.off = p.off ? 0 : 1; }, look: id => G.inspect(id),
   ord: (k, w) => { const o = R.S.d.ord[k] ||= {}, L = w === 'lo' ? [0, 10, 25, 50, 100] : [0, 40, 80, 150, 300]; o[w] = L[(L.indexOf(o[w] || 0) + 1) % L.length]; },
 });
-export const typed = { cname: v => { R.S.d.name = v.trim().slice(0, 18) || 'Рассвет'; } };
+export const typed = { cname: v => { R.S.d.name = v.trim().slice(0, 18) || 'Рассвет'; }, wname: v => { const p = Ward.picked(); if (p && v.trim()) p.n = v.trim().slice(0, 18); } };
 export { cap };

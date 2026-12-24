@@ -52,5 +52,5 @@ export function run(P) {
     const put0 = S.put.length, ev = R.H.event, ids = () => S.put.map(p => p.id); R.H.event = (k, L) => k === 'build' ? ev(k, L) : 0; for (const k of ['wood', 'stone', 'scrap', 'cloth', 'can', 'water', 'tokens']) S.stock[k] = 90; for (let i = 0; i < 14; i++) R.time(24); ok('премьер строит', S.put.length > put0 + 3 && ids().includes('well')); ok('под премьером не голодают', R.town().pop >= 6 && S.stock.can > 0);
     ok('постройки не налезают друг на друга', P.placed.every((a, i) => P.placed.every((b, j) => j <= i || a.half < .4 || b.half < .4 || Math.hypot(a.x - b.x, a.z - b.z) > .5))); const h = P.W.buildings.find(b => b.id === P.C.hall()[0]); for (const id of ['path', 'road', 'plaza']) { const p = { id, x: h.x + 14, z: h.z + 14, a: 0, hp: 1 }; S.put.push(p); P.Pl.addPlaced(p); } let e = ''; try { for (const t of [12, 23]) { S.t = t; tp(h.x + 12, h.z + 12); P.step(20); } } catch (q) { e = q.message; } ok('дорожки днём и ночью ' + e, !e); R.H.event = ev;
   }
-  window.TEST = bad; ok('числа целы', ![S.h.hp, S.morale, S.xp].some(isNaN)); console.log(bad.length ? 'ОШИБКИ: ' + bad.join('; ') : 'Проверка пройдена');
+  window.TEST = bad; ok('числа целы', ![S.h.hp, S.morale, S.xp].some(isNaN)); const t = bad.length ? 'ОШИБКИ: ' + bad.join('; ') : 'Проверка пройдена'; console.log(t); document.title = t;
 }

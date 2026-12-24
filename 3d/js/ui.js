@@ -1,4 +1,5 @@
 // Интерфейс: показатели, пояс, панели (сумка, крафт, стройка, посёлок, фракции, карта), диалоги.
+import * as Ward from './ward.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as Memory from './memory.js';
@@ -10,7 +11,7 @@ import * as tales from './tales.js';
 import * as Bus from './bus.js';
 import { HALL, pages, acts, typed } from './hall.js';
 import * as look from './look.js';
-const tech = C.tech;
+const tech = id => C.tech(id);
 import { PLACES, SIZE, HALF, lands, ZCOL } from './world.js';
 
 const $ = i => document.getElementById(i), { floor, round, min, max } = Math, esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -120,6 +121,7 @@ function science() { const d = R.S.d, n = D.SCIENCE[d.res], med = R.town().med >
 function marks(g, k, big) {   // общие отметки большой и малой карты; k — точек на метр, начало в (0,0) мира
   for (const n of R.S.d.nodes || []) { g.beginPath(); g.arc(n.x * k, n.z * k, n.r * k, 0, 7); g.fillStyle = n.tame ? '#e3a54d70' : '#b8b2a870'; g.fill(); if (big) { g.strokeStyle = n.tame ? '#ffcf8a' : '#ded8cc'; g.lineWidth = 1.5; g.setLineDash([4, 4]); g.stroke(); g.setLineDash([]); } }
   for (const z of lands) { g.beginPath(); g.arc(z.x * k, z.z * k, z.r * k, 0, 7); g.fillStyle = ZCOL[z.c] + '3c'; g.fill(); g.strokeStyle = ZCOL[z.c]; g.lineWidth = big ? 2.5 : 2; if (big) g.stroke(); }
+  if (big) for (const p of Ward.list()) { g.beginPath(); g.arc(p.x * k, p.z * k, Ward.RAD * k, 0, 7); g.strokeStyle = D.WARDS[Ward.kindOf(p)].c; g.lineWidth = 2.5; g.stroke(); }
   for (const c of R.S.cars) { const q = big ? 6 : 4; g.fillStyle = '#14181b'; g.fillRect(c.x * k - q - 1.5, c.z * k - q - 1.5, q * 2 + 3, q * 2 + 3); g.fillStyle = c.hp >= 40 ? '#e8e2d4' : '#8a9094'; g.fillRect(c.x * k - q, c.z * k - q, q * 2, q * 2); } for (const m of [...deep.mark(), ...Memory.marks(), ...events.marks(), ...tales.marks()]) { g.beginPath(); g.moveTo(m.x * k, m.z * k - 10); g.lineTo(m.x * k + 9, m.z * k); g.lineTo(m.x * k, m.z * k + 10); g.lineTo(m.x * k - 9, m.z * k); g.closePath(); g.fillStyle = m.c; g.fill(); g.strokeStyle = '#14181b'; g.lineWidth = 2; g.stroke(); } const q = deep.questPos(D.QUESTS[R.S.q]?.id) || PLACES[D.QUESTS[R.S.q]?.go]; if (q) { g.beginPath(); g.arc(q[0] * k, q[1] * k, big ? 10 : 8, 0, 7); g.fillStyle = '#e3a54d'; g.fill(); g.strokeStyle = '#14181b'; g.lineWidth = 3; g.stroke(); }
 }
 function hero(g, k, s) { const h = G.hero(); g.save(); g.translate(h.x * k, h.z * k); g.rotate(-h.a + Math.PI); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .7, s * .8); g.lineTo(0, s * .4); g.lineTo(-s * .7, s * .8); g.closePath(); g.fillStyle = '#fff'; g.strokeStyle = '#14181b'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore(); }

@@ -25,8 +25,22 @@ export async function loadTextures() {
 // ---------- набор моделей ----------
 export const KIT = {};
 /** Наборы качаются разом, а раскладываются по порядку: одноимённые детали поздних заменяют ранние */
-export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5'].map(d => Promise.all([fetch(d + '/kit.json').then(r => r.json()), fetch(d + '/kit.bin.gz').then(r => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]))) unpack(await p); };
+/** Качает файл и считает байты для полосы загрузки. Обрыв связи: ещё две попытки */
+let got = 0; export async function grab(url, n = 0) {
+  let here = 0; try {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(), L = []; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); here += value.length; got += value.length; window.BOOT?.beat(); const b = document.getElementById('loadBar'); if (b) b.style.width = Math.min(78, 3 + got / window.TOTAL * 75) + '%'; }
+    return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
+}
+export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6'].map(d => Promise.all([fetch(d + '/kit.json').then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+/** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
+function unzip(buf, vb) {
+  const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
+  for (let c = 0; c < 10; c++) { let a = 0; for (let i = 0, k = c * rows; i < rows; i++, k++) { const z = src[k] | src[n + k] << 8; a += z >> 1 ^ -(z & 1); out[i * 10 + c] = a; } }
+  let a = 0; for (let i = 0, k = vb; i < m; i++, k++) { const z = src[k] | src[m + k] << 8; a += z >> 1 ^ -(z & 1); out[n + i] = a; } return out.buffer;
+}
 function unpack([meta, buf]) {
+  buf = unzip(buf, meta.vbytes);
   for (const [name, m] of Object.entries(meta.parts)) {
     const g = new THREE.BufferGeometry(), S = 20, v = new DataView(buf, m.vo, m.v * S), P = new Float32Array(m.v * 3), uv = new Float32Array(m.v * 2);
     for (let i = 0; i < m.v; i++) {

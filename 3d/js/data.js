@@ -392,3 +392,14 @@ export const PAST = {
   wood: ['На делянке нас было восемь. Валили сухостой после пожара. Пилы вязли, будто в мясе, а не в дереве.', 'Бригадир запретил снимать маски. Смеялись над ним. Я не смеял{ся|ась}, вот и стою тут.', 'Лес не виноват. Я хожу к одной сосне, она выжила посреди гари. Кладу руку и стою. Не говори никому, засмеют.'],
   hunt: ['Зверь ушёл первым. За неделю до пепла на тропе не осталось ни следа. Надо было идти за ними.', 'Первого я узнал{|а}. Лесник, вместе чай пили. Он шёл ко мне, как будто хотел что-то сказать. Я выстрелил{|а}.', 'У меня была собака, Искра. Осталась держать дверь, чтобы я успел{|а}. С тех пор стреляю только наверняка. Ради неё.'],
 };
+
+// ---------- районы ----------
+export const WARDS = {
+  craft: { n: 'Ремесленный район', c: '#c98a4a', pro: 'mech', fx: v => `Производство и сбор лома +${Math.round(v * 6)}%`, names: ['Кузнечный ряд', 'Дымный край', 'Мастеровая', 'Железный двор'], of: ['workbench', 'storage', 'generator', 'sawmill', 'mill', 'kiln', 'smelter', 'weaver', 'still', 'garage', 'warehouse', 'barn', 'factory', 'hangar'] },
+  farm: { n: 'Полевой район', c: '#84a857', pro: 'agro', fx: v => `Урожай +${Math.round(v * 6)}%`, names: ['Зелёный клин', 'Огородная', 'Медовый луг', 'Нивы'], of: ['farm', 'field', 'greenhouse', 'apiary', 'well', 'mill', 'barn', 'dacha'] },
+  trade: { n: 'Торговый район', c: '#e3b14d', pro: 'hunt', fx: v => `Доход в жетонах +${Math.round(v * 8)}%`, names: ['Торжок', 'Меновой двор', 'Весы', 'Ярмарочная'], of: ['stall', 'market', 'plaza', 'arch', 'booth', 'board', 'shop', 'diner', 'bar', 'gas', 'station'] },
+  guard: { n: 'Сторожевой район', c: '#c0573f', pro: 'guard', fx: v => `Оборона +${Math.round(v * 7)}%`, names: ['Застава', 'Щитовая', 'Северный вал', 'Дозорная'], of: ['tower', 'turret', 'gate', 'mgate', 'wall', 'swall', 'mwall', 'barricade', 'sandbags', 'spikes', 'wire', 'flame', 'police', 'barracks', 'bunker', 'firest'] },
+  home: { n: 'Жилой район', c: '#7fa3c8', pro: 'wood', fx: v => `Настроение +${Math.round(v * 2)}, мест для людей +${Math.floor(v)}`, names: ['Тихая', 'Печная', 'Соседская', 'Берёзовая'], of: ['tent', 'flowers', 'bench', 'lantern', 'fountain', 'well', 'fire', 'hut', 'dacha', 'house', 'brickhouse', 'town', 'flats', 'villa', 'church'] },
+  sci: { n: 'Учёный район', c: '#7fc8c0', pro: 'med', fx: v => `Знания +${(v * .7).toFixed(1)} в день`, names: ['Академия', 'Книжная', 'Светлая', 'Пробирная'], of: ['workbench', 'generator', 'mast', 'booth', 'board', 'statue', 'lab', 'school', 'clinic'] },
+};
+GROUPS['Районы'] = Object.keys(WARDS).map(k => 'ward_' + k); for (const [k, w] of Object.entries(WARDS)) BUILD['ward_' + k] = { n: w.n, cost: { wood: 16, stone: 10, cloth: 2 }, hp: 420, zone: 1, t: `Собирает постройки вокруг. ${w.fx(1)} за уровень` };

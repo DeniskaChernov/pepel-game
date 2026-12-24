@@ -1,6 +1,7 @@
 // Город: технологии и сплавы, мебель, должности и премьер, вылазки, дальние поселения, союз, предприятия. Состояние в S.d.
 import * as D from './data.js';
 import * as R from './game.js';
+import * as Ward from './ward.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
 export const fresh = () => ({ mem: [], hunted: 0, kid: null, windy: 0, know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 0, eat: 1, heal: 1, fight: 0 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, court: null, cust: { mercy: 0, order: 0, deal: 0 }, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
@@ -25,7 +26,7 @@ export function cap() { let c = 6; for (const s of R.mine()) { const k = R.kind(
 export const xpMul = () => 1 + fmax('train') / 100;
 export function learnXp(n) { const S = R.S; if (S.xp < n) return say('Не хватает опыта', 'bad'); S.xp -= n; S.d.know += n / 10; say(`+${n / 10} знаний`, 'good'); return true; }
 export function learnPt() { const S = R.S; if (S.pts < 1) return; S.pts--; S.d.know += 15; say('+15 знаний', 'good'); }
-export const know = () => (R.S.folk.length ? 1 : 0) + (tech('write') ? 2 : 0) + R.val('lab') + R.val('school') + fsum('lab') + fsum('desk') + off('sci') * 3 + R.S.d.mem.filter(q => q.got).length * .5 + R.S.d.union.reduce((a, id) => a + (D.CONTACTS[id]?.kn || 0) * .5, 0);
+export const know = () => (R.S.folk.length ? 1 : 0) + (tech('write') ? 2 : 0) + R.val('lab') + R.val('school') + fsum('lab') + fsum('desk') + off('sci') * 3 + Ward.pow('sci') * .7 + R.S.d.mem.filter(q => q.got).length * .5 + R.S.d.union.reduce((a, id) => a + (D.CONTACTS[id]?.kn || 0) * .5, 0);
 export const techCost = id => D.ERACOST[D.TECH[id].e], open = id => (D.TECH[id].need || []).every(tech);
 export function study(id) { const d = R.S.d, c = techCost(id); if (tech(id) || !open(id) || d.know < c) return; d.know -= c; d.tech.push(id); say(`Открыто: ${D.TECH[id].n}`, 'good'); R.xp(20); R.H.sync(); R.check(); return true; }
 /** Сплав: попытка стоит 4 знания, удачная открывает третью технологию */
