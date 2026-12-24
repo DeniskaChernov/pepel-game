@@ -228,11 +228,34 @@ def yards():
             b.box((x - .1, 1., 2.46), (x + .1, 1.2, 2.52), 'rust', 'b0a890', .02, bottom=True)
     text(b, 'ТУТ НИЧЕГО НЕТ', -3.3, 1.45, 2.47, .24, NP, 'e8e0cc', .01); b.meta = dict(box=[9.7, 5.]); b.done('garages')
 
+# ================= ТРАМВАЙНАЯ ЛИНИЯ: рельсы вдоль z, ось пути x = 0 =================
+def tramline():
+    b = B(); H = 6.
+    for i in range(12):      # плиты между рельсами; часть просела
+        z = -H + i; q = R.uniform(-.006, .006); b.box((-1.16, -.03, z + .02), (1.16, .026 + q, z + .98), 'slabs', R.choice(('8a857a', '7c786e', '938d80')), .01, 1.4)
+    for s in (1, -1):
+        x = s * .76; b.box((x - .11, -.03, -H), (x + .11, .032, H), 'plain', '1c1e20', .004); b.box((x - .045, .0, -H), (x + .045, .062, H), 'rust', 'a8a49c', .008); b.box((x - s * .085 - .012, .0, -H), (x - s * .085 + .012, .05, H), 'rust', '7a746c', .004)
+    b.meta = dict(noground=1); b.done('tramrail')
+    b = B(); W_ = 5.3         # столб стоит в x = 0, рука тянется в +x до оси пути
+    b.cyl((0, 0, 0), (0, .5, 0), .16, seg=14, layer='concrete', col='9a968c'); b.cyl((0, .4, 0), (0, 5.3, 0), .085, .06, seg=12, layer='paint', col='4a5a52'); b.cyl((0, 5.3, 0), (0, 5.42, 0), .08, .02, seg=12, layer='paint', col='4a5a52')
+    b.tube([(0, 4.42, 0), (W_ + .3, 4.42, 0)], .034, 7, 'paint', '4a5a52'); b.tube([(0, 5.2, 0), (W_ * .72, 4.46, 0)], .016, 5, 'rust', '6a6a66'); b.tube([(0, 3.9, 0), (.9, 4.4, 0)], .024, 6, 'paint', '4a5a52')
+    for x in (W_, .55): b.cyl((x, 4.06, 0), (x, 4.42, 0), .014, seg=6, layer='rust', col='5a5a58'); [b.cyl((x, 4.14 + k * .07, 0), (x, 4.18 + k * .07, 0), .05, seg=10, layer='tiles', col='d8dcd4') for k in range(3)]
+    b.box((-.02, 1.7, .08), (.24, 2.05, .11), 'paint', 'd8b83a', .006, bottom=True); b.meta = dict(r=.2); b.done('trampole')
+    b = B(); GL = '6a8a92'    # павильон: открыт в +z
+    b.box((-1.9, 0, -.85), (1.9, .1, .85), 'concrete', '8f8a80', .02)
+    for x in (-1.75, 1.75):
+        for z in (-.72, .62): b.box((x - .04, .1, z - .04), (x + .04, 2.42, z + .04), 'paint', 'b8362a', .01)
+        b.box((x - .012, .35, -.66), (x + .012, 2.1, .56 if x < 0 else -.1), GLASS, GL, .003)
+    b.box((-1.7, .35, -.735), (-.1, 2.1, -.71), GLASS, GL, .003); b.box((-1.9, 2.42, -.92), (1.9, 2.52, .92), 'paint', 'e4d8b8', .02, bottom=True); b.box((-1.95, 2.36, .88), (1.95, 2.66, .94), 'paint', 'b8362a', .012, bottom=True); text(b, 'ТРАМВАЙ 13', 0, 2.43, .945, .2, 'paint', 'fff0d0', .006)
+    b.box((.1, .7, -.74), (1.6, 1.9, -.7), 'paint', 'd8d0b8', .006, bottom=True); [b.box((.25, 1.65 - k * .16, -.695), (.25 + R.uniform(.6, 1.2), 1.7 - k * .16, -.69), 'plain', INK, .001) for k in range(6)]
+    [b.box((-1.5, .5, -.58 + k * .16), (.2, .54, -.46 + k * .16), 'planks', 'a07a4c', .008, bottom=True) for k in range(3)]; [b.box((x - .03, .1, -.55), (x + .03, .5, -.12), 'rust', '3a3c3e', .008) for x in (-1.3, 0)]
+    b.cyl((1.4, .1, .3), (1.4, .72, .3), .17, .2, seg=14, layer='rust', col='5a6a5c'); b.meta = dict(box=[3.9, 1.8]); b.done('tramstop')
+
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     kit.OUT.clear(); Bld.__init__, Bld.shell = FL.init, FL.shell; H = [f() for f in (pharm, bakery, post, cinema, stalin)]; Bld.__init__, Bld.shell = FL.i0, FL.sh0
     for o in H: FL.storey(o); FL.dress(o)
-    for f in (blades, street, yards): f(); print('OK', f.__name__, len(kit.OUT))
+    for f in (blades, street, yards, tramline): f(); print('OK', f.__name__, len(kit.OUT))
     if 'only' in a: kit.OUT[:] = [q for q in kit.OUT if q[0] in a]
     bake_and_save(a[0], 'fast' in a)

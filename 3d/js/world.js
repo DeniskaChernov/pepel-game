@@ -165,7 +165,7 @@ export class Building {
     this.court();
     const lift = this.extra * this.sh; this._top = 0; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
     for (const n of [2, 3, 4, 5]) { const k = 'up' + n; if (!KIT[`${this.type}_${k}`]) continue; if (n !== 2 && n !== 4 && this[k] && this[k].position.y !== lift) { this[k].position.y = lift; this[k].updateMatrixWorld(true); } if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); if (n !== 2 && n !== 4) this[k].position.y = lift; this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
-    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? this.pw === false ? .06 : .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
+    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? this.pw === false ? .06 : .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : this.neon ? .02 : 0;
   }
   /** Этажи: sh — высота, extra — достроено уровнями, floors — всего доступно (у многоэтажек есть и свои) */
   get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) + (this.sh > 2 && this.plus || 0) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
@@ -312,8 +312,10 @@ export function hideNode(n) { setM(n.e, 0); if (n.e.c) n.e.c.off = true; n.gone 
 export function showNode(n) { setM(n.e, 1); if (n.e.c) n.e.c.off = false; n.gone = false; n.hp = n.max; }
 const wreckMat = worldMat({ car: 1 }); wreckMat.userData.u.uDamage.value = .62; const goodMat = worldMat({ car: 1 }); goodMat.userData.u.uDamage.value = .2;
 const special = { wreck: wreckMat, good: goodMat };
+/** Низкая мелочь тени не бросает: её не видно, а рисовать пришлось бы дважды */
+const LOW = /^(grass|tramrail|debris|bloom|weed|fern|twigs|mushroom|sapling|manhole|body)/;
 function flush(b, scene) {
-  { const m = special[b.mk] || mat(b.mk), me = b.mesh = new THREE.InstancedMesh(KIT[b.name].g, m, b.L.length); me.castShadow = b.name !== 'grass' && !b.name.startsWith('debris'); me.receiveShadow = true; if (b.mk === 'leaf') me.customDepthMaterial = depthLeaf(); const cols = b.L.some(e => e.col); b.L.forEach((e, i) => { setM(e); if (cols) me.setColorAt(i, _c.set(e.col || '#ffffff')); }); me.boundingSphere = null; me.computeBoundingSphere(); me.matrixAutoUpdate = false; scene.add(me); }
+  { const m = special[b.mk] || mat(b.mk), me = b.mesh = new THREE.InstancedMesh(KIT[b.name].g, m, b.L.length); me.castShadow = !LOW.test(b.name); me.receiveShadow = true; if (b.mk === 'leaf') me.customDepthMaterial = depthLeaf(); const cols = b.L.some(e => e.col); b.L.forEach((e, i) => { setM(e); if (cols) me.setColorAt(i, _c.set(e.col || '#ffffff')); }); me.boundingSphere = null; me.computeBoundingSphere(); me.matrixAutoUpdate = false; scene.add(me); }
 }
 const _c = new THREE.Color();
 
@@ -327,7 +329,7 @@ function markings() {
   if (!P.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); G.setIndex(I); G.computeVertexNormals();
   const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .85, opacity: .72, polygonOffset: true, polygonOffsetFactor: -2 }); m.onBeforeCompile = s => { s.uniforms.uSeason = U.uSeason; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uSeason;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a *= 1. - uSeason.y * .85;'); }; const M = new THREE.Mesh(G, m); M.receiveShadow = true; root.add(M);
 }
-export const uiZoom = { v: 1 }; export const lamps = [], spins = [];   // {x,y,z}
+export const uiZoom = { v: 1 }; export const lamps = [], spins = [], neons = [];   // {x,y,z}
 function populate() {
   const r = rng(77), R0 = r, pick = a => a[r() * a.length | 0], R = (a, b) => a + (b - a) * r(), far = (x, z, d) => !buildings.some(b => { b.toLocal(x, z, _l); return Math.abs(_l.x) < b.m.w / 2 + d && Math.abs(_l.z) < b.m.d / 2 + d + (b.type === 'gas' && _l.z > 0 ? 8 : 0); }) && (FAR || !(Math.abs(z + 154.5) < 8 && x > -66)), occ = []; const ok = (x, z, d) => far(x, z, 1.2) && !occ.some(o => (o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + d) ** 2) && (occ.push([x, z, d]), true);
   const wreck = (t, X, Z, A, col, r = R0, o = { kind: 'wreck', hp: 4 }) => { put('car_' + t, X, Z, { a: A, col: /sedan|wagon/.test(t) ? col : 0, mat: 'wreck', ...o }); const k = KIT['car_' + t]; for (const wz of k.wz) for (const sx of [1, -1]) if (r() < .85) put(k.wr > .43 ? 'wheel_big' : 'wheel', X + Math.sin(A) * wz + Math.cos(A) * sx * k.wx, Z + Math.cos(A) * wz - Math.sin(A) * sx * k.wx, { a: A, y: heightAt(X, Z) + k.wr, ghost: 1 }); };
@@ -374,14 +376,23 @@ function populate() {
   // стартовая поляна: сразу есть что собрать
   if (!FAR) for (const [n, x, z, k, hp] of [['log', -168.5, -151, 'log', 3], ['rock1', -174.5, -144, 'rock', 4], ['rock4', -170, -144.5, 'rock', 4], ['berry', -176.5, -149, 'berry', 1], ['stump', -167.5, -146, 0, 1]]) put(n, x, z, { a: x, mat: n === 'berry' ? 'leaf' : 'prop', kind: k, hp });
   const late = SITES.filter(q => q[7]).map(q => { const b = new Building(q); buildings.push(b); root.add(b.obj); return b; }); wipe(e => late.some(b => { b.toLocal(e.x, e.z, _l); return Math.abs(_l.x) < b.m.w / 2 + 1.4 && Math.abs(_l.z) < b.m.d / 2 + 1.8; }));
-  litter(ok, far); signs();
+  litter(ok, far); signs(); if (TRAM) tramway(ok);
 }
 /** Убрать уже расставленное с занятого места; номера остальных находок не меняются */
 function wipe(hit) { for (const b of batch.values()) for (const e of b.L) if (hit(e)) { e.k = 0; if (e.c) e.c.off = true; if (e.node) nodes.delete(e.node.id); } }
+/** Трамвай: ось пути z, концы, остановки, места обрыва провода. Только в родном крае */
+export const TRAM = FAR ? null : { z: 20, x0: 38, x1: 470, stops: [[64, 'Аптека'], [122, 'Больница'], [166, 'Универсам'], [246, 'Заправка'], [336, 'Новый Северск'], [396, 'Торговый дом'], [456, 'Поликлиника']], wires: [90, 224, 372] }, tramPoles = [], tramStops = [];
+function tramway(ok) {
+  const { z, x0, x1, stops } = TRAM; if (!KIT.tramrail) return; wipe(e => Math.abs(e.z - z) < 3.1 && e.x > x0 && e.x < x1 && !/^(car_|wr_|wheel|manhole)/.test(e.b.name)); for (let x = x0 + 6; x < x1; x += 12) put('tramrail', x, z, { a: Math.PI / 2, ghost: 1 });
+  for (let x = x0 + 2; x <= x1; x += 24) for (const [k, s] of [[0, 1], [0, -1], [4, 1], [4, -1], [-4, 1], [-4, -1]]) { const X = x + k, Z = z + s * 5.3; if (ground(X, Z).road > .3 || !ok(X, Z, .3)) continue; put('trampole', X, Z, { a: s * Math.PI / 2 }); tramPoles.push(X); break; }
+  for (const [x] of stops) for (const [k, s] of [...Array(27).keys()].map(i => (i + 1 >> 1) * (i % 2 ? 1 : -1)).flatMap(k => [[k, 1], [k, -1]])) { const X = x + k, Z = z + s * 6.6; if (ground(X, Z).road > .3 || !ok(X, Z, 1.9)) continue; put('tramstop', X, Z, { a: s > 0 ? Math.PI : 0 }); tramStops.push([X, Z]); break; }
+}
+/** Спрятать мелочь набора в круге: колёса убранной машины */
+export function sweep(x, z, r, re) { for (const b of batch.values()) if (re.test(b.name)) for (const e of b.L) if ((e.x - x) ** 2 + (e.z - z) ** 2 < r * r) setM(e, 0); }
 /** Вывески, объявления и пожарные лестницы на городских домах: живут на стене и прячутся вместе с ней */
 function signs() {
   for (const b of buildings) { if (!KIT.blade1 || !/^(flats|panel|stalin|town|pharm|bakery|sky\d)$/.test(b.type) || !inTown(b.x, b.z)) continue; const v = hash(b.x * 1.3, b.z * 2.1), { w, d } = b.m, L = [];
-    if (v < .75) L.push([b.roof, 'blade' + (1 + (v * 997 % 5 | 0)), (v * 31 % 1 > .5 ? 1 : -1) * (w / 2 - .35), 3.5, d / 2, 0, 1]); if (v * 53 % 1 < .7) L.push([b.shell, 'posters', w / 2 + .01, .95, 0, 90, .72]); if (w > 14 && v * 17 % 1 < .6) L.push([b.roof, 'fireesc', -w / 2, 3.1, 0, -90, 1]);
+    if (v < .75) { b.neon = v < .55; L.push([b.roof, 'blade' + (1 + (v * 997 % 5 | 0)), (v * 31 % 1 > .5 ? 1 : -1) * (w / 2 - .35), 3.5, d / 2, 0, 1]); if (b.neon) { const q = b.toWorld(L[0][2], d / 2 + .6, {}); neons.push({ x: q.x, y: b.y, z: q.z, r: 4.6, h: -1, k: .8, col: ['#7ad8ff', '#ffb84a', '#ff7ac8', '#ffe070', '#7affc0'][v * 997 % 5 | 0], b, f: v * 71 % 1 < .4 ? v * 9 : 0 }); b.refresh(); } } if (v * 53 % 1 < .7) L.push([b.shell, 'posters', w / 2 + .01, .95, 0, 90, .72]); if (w > 14 && v * 17 % 1 < .6) L.push([b.roof, 'fireesc', -w / 2, 3.1, 0, -90, 1]);
     for (const [g, n, x, y, z, a, k] of L) { const m = part(n, b.mat); m.position.set(x, y, z); m.rotation.y = a * Math.PI / 180; m.scale.setScalar(k); g.add(m); m.updateMatrixWorld(true); } }
 }
 
