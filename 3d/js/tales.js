@@ -5,6 +5,7 @@ import * as C from './city.js';
 import * as W from './world.js';
 import * as ui from './ui.js';
 import * as Cine from './cine.js';
+import * as Friend from './friend.js';
 import { part, mat } from './gfx.js';
 import { WATER_Y } from './plan.js';
 
@@ -76,7 +77,8 @@ export const side = k => R.S.d.side[k] ||= { s: 0 }, stepOf = k => D.SIDE[k]?.st
 export const ready = k => { const q = stepOf(k), o = side(k); if (!q || !o.on) return false; return q.need ? R.has(q.need) : q.kill ? R.S.kills - o.from >= q.kill : q.boss ? !!R.S.d.bosses[q.boss] && R.S.d.bosses[q.boss] >= o.day : !!o.been; };
 export const goal = k => { const q = stepOf(k), o = side(k); return !q ? '' : q.need ? `Принести: ${R.costText(q.need)}` : q.kill ? `Уложить мертвецов: ${min(q.kill, R.S.kills - o.from)} из ${q.kill}` : q.boss ? `Победить главаря: ${D.BOSSES[q.boss].n}` : `Побывать: ${W.PLACES[q.visit][2]}${o.been ? ', сделано' : ''}`; };
 export function talk(m) {
-  const k = m.shop, [n, phrase] = D.HOSTS[k], q = stepOf(k), o = side(k), who = { m: m.model, look: m.look, hat: m.hat }, shop = ['Торговать', () => ui.open('shop', k)];
+  const k = m.shop, pal = k === 'pal', [n, phrase] = D.HOSTS[k], q = stepOf(k), o = side(k), who = { m: m.model, look: m.look, hat: m.hat }, shop = pal ? ['Что делать дальше?', () => ui.dialog(n, Friend.tip(), [['Понятно']], who)] : ['Торговать', () => ui.open('shop', k)];
+  if (pal && !q) return ui.dialog(n, R.hasBase() ? 'Нога зажила, руки чешутся. Возьмёшь к себе? Я чинить умею всё, что тарахтит.' : 'Заведём свою землю, и я первый жилец. А пока посторожу порог.', [...(R.hasBase() ? [['Живи с нами', () => Friend.join(m)]] : []), shop, ['Бывай']], who);
   if (!q) return ui.dialog(n, `${phrase}\n\n${D.SIDE[k].done}.`, [k === 'air' ? ['Лететь', () => ui.open('fly')] : shop, ...(k === 'air' ? [shop] : []), ['Бывай']], who);
   if (!o.on) return ui.dialog(n, `${o.s ? '' : phrase + '\n\n'}${q.q}`, [['Возьмусь', () => { Object.assign(o, { on: 1, from: R.S.kills, day: R.S.day, been: 0 }); ui.msg(goal(k), 'good'); if (ready(k)) talk(m); }], shop, ['Не сейчас']], who);
   if (!ready(k)) return ui.dialog(n, `${q.q}\n\n${goal(k)}.`, [shop, ['Помню']], who);

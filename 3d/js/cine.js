@@ -3,26 +3,30 @@ import * as D from './data.js';
 import { Actor } from './anim.js';
 
 const { sin, cos, PI, random, min, max } = Math, $ = id => document.getElementById(id), mix = (a, b, k) => a + (b - a) * k, ease = k => k * k * (3 - 2 * k);
-let X, run = null; export function init(ctx) { X = ctx; $('cine').onclick = e => e.target.closest('button') ? stop() : next(); }
+let X, run = null; export function init(ctx) { X = ctx; $('cine').onclick = e => { const b = e.target.closest('button'); if (!b) return run?.s.ask && !run.said ? 0 : next(); if (b.dataset.q === undefined) return stop(); run.said = 1; $('cineQ').innerHTML = ''; say(run.s.ask[b.dataset.q][1]); run.s = { ...run.s, t: run.t + 7, k: run.k }; }; }
+const say = t => { const p = $('cine').querySelector('p'); p.textContent = t; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; };
 export const on = () => !!run;
 const JACK = ['#4a6a94', '#8a4a3a', '#5f7048', '#6a6a70', '#b09060', '#3a3f4a'], look = i => ({ hair: i % 2 ? 'hair_long' : 'hair_short', hairColor: ['#3a2a20', '#6a4a2a', '#1c1a1a'][i % 3], jacket: JACK[i % 6], pants: ['#3c4450', '#5a5a50', '#2c2f36'][i % 3], skin: '#ffffff' });
 /** Кадр: t секунд; a и b — начало и конец [x, z, даль, поворот°, наклон°, высота]; hour, ash, cap — подпись, big — заголовок, sub; cast — [модель, x, z, угол, движение, скорость]; fx — дым, огонь */
 /** Живой фон меню: кадры по кругу, без полос и подписей */
 export function back(shots) { stop(1); run = { shots, i: -1, loop: 1, cast: [] }; document.body.classList.add('film'); next(); }
 export function play(shots, done) { stop(1); run = { shots, i: -1, done, cast: [] }; $('cine').hidden = false; document.body.classList.add('film'); next(); }
-function clear() { for (const c of run.cast) c.A.dispose(); run.cast = []; }
+function clear() { for (const c of run.cast) c.A ? c.A.dispose() : c.m.removeFromParent(); run.cast = []; }
 function next() {
   if (!run) return; clear(); if (run.loop && run.i + 1 >= run.shots.length) run.i = -1; const s = run.shots[++run.i]; if (!s) return stop(); run.t = 0; run.s = s; run.off = 0; s.start?.();
-  for (const [i, [m, x, z, a, mv, v]] of (s.cast || []).entries()) { const A = new Actor(m, look(i)); A.obj.rotation.y = a; A.move(mv || 'Idle', v ? .6 + v * .3 : 1); A.update(random() * 2); X.scene.add(A.obj); run.cast.push({ A, x, z, a, v: v || 0 }); }
-  const c = $('cine'); c.classList.toggle('big', !!s.big); c.classList.toggle('low', !!s.low); c.querySelector('h2').textContent = s.big || ''; c.querySelector('i').textContent = s.sub || ''; c.querySelector('p').textContent = s.cap || ''; for (const e of c.querySelectorAll('h2,i,p')) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } const f = $('cineF'); f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
+  for (const q of (s.cast || []).filter(q => q.m)) { const A = new Actor(q.m, q.look); if (q.hat) A.wear(q.hat); A.move(q.mv, 1, 0); if (q.act && !q.late) A.do(q.act, { full: true, fade: .01 }); A.update(.01); X.scene.add(A.obj); run.cast.push({ ...q, A, v: 0, x0: q.x, z0: q.z, a0: q.a }); }
+  for (const [n, x, z, a, y] of s.props || []) { const m = X.part(n); m.position.set(x, X.floorY(x, z) + y, z); m.rotation.y = a; X.scene.add(m); m.updateMatrixWorld(true); run.cast.push({ m }); }
+  run.said = 0; $('cineQ').innerHTML = (s.ask || []).map((q, i) => `<button data-q="${i}">${q[0]}</button>`).join('');
+  for (const [i, [m, x, z, a, mv, v]] of (s.cast || []).filter(q => !q.m).entries()) { const A = new Actor(m, look(i)); A.obj.rotation.y = a; A.move(mv || 'Idle', v ? .6 + v * .3 : 1); A.update(random() * 2); X.scene.add(A.obj); run.cast.push({ A, x, z, a, v: v || 0 }); }
+  const c = $('cine'); c.classList.toggle('big', !!s.big); c.classList.toggle('low', !!s.low); c.querySelector('h2').textContent = s.big || ''; c.querySelector('i').textContent = s.sub || ''; c.querySelector('p').textContent = s.cap || ''; for (const e of c.querySelectorAll('h2,i,p')) { e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; } const f = $('cineF'); f.className = s.black ? 'black' : s.lids ? 'lids' : ''; f.style.animation = 'none'; void f.offsetWidth; f.style.animation = '';
 }
-export function stop(quiet) { if (!run) return; const d = run.done; clear(); run = null; $('cine').hidden = true; document.body.classList.remove('film'); if (!quiet) d?.(); }
+export function stop(quiet) { if (!run) return; const d = run.done; clear(); run = null; $('cine').hidden = true; $('cineF').className = ''; document.body.classList.remove('film'); if (!quiet) d?.(); }
 /** Состояние камеры в этот миг или null */
 export function step(dt) {
   if (!run) return null; const s = run.s; run.t += dt; if (run.t > s.t) { next(); return run ? step(0) : null; } const k = s.lin ? run.t / s.t : ease(min(1, run.t / s.t)), at = s.at?.() || [0, 0], v = s.a.map((q, i) => mix(q, (s.b || s.a)[i], k));
-  for (const c of run.cast) { c.x += sin(c.a) * c.v * dt; c.z += cos(c.a) * c.v * dt; c.A.obj.position.set(c.x, X.floorY(c.x, c.z), c.z); c.A.update(dt); }
-  for (const [kind, x, z, y] of s.fx || []) { const g = X.floorY(x, z) + (y || 0); if (kind === 'fire') X.fire(x, g, z, dt * 2); if (kind === 'smoke' && random() < dt * 9) X.puff(x + random() * 3 - 1.5, g, z + random() * 3 - 1.5, { life: 7, size: 2.2, grow: 1.5, vy: 2.4, spread: .9, a: .34, col: [.2, .19, .19] }); }
-  s.step?.(dt, run.t); return { x: v[0] + at[0], z: v[1] + at[1], dist: v[2], yaw: v[3] * PI / 180, pitch: v[4] * PI / 180, up: v[5] || 0, hour: s.hour ?? null, ash: s.ash || 0, wet: s.wet || 0 };
+  for (const c of run.cast) if (c.A) { if (c.late && run.t > c.late) { c.late = 0; c.A.do(c.act, { full: true, fade: .2 }); } if (c.to) { const q = ease(min(1, max(0, (run.t - 1.6) / 1.7))); c.a = mix(c.a0, c.turn, q); c.x = mix(c.x0, c.to[0], q); c.z = mix(c.z0, c.to[1], q); } if (c.y !== undefined) { c.A.obj.position.set(c.x, X.floorY(c.x, c.z) + c.y, c.z); c.A.obj.rotation.y = c.a; c.A.update(dt); continue; } c.x += sin(c.a) * c.v * dt; c.z += cos(c.a) * c.v * dt; c.A.obj.position.set(c.x, X.floorY(c.x, c.z), c.z); c.A.update(dt); }
+  for (const [kind, x, z, y] of s.fx || []) { const g = X.floorY(x, z) + (y || 0); if (kind === 'fire') X.fire(x, g, z, dt * 2); if (kind === 'ember' && random() < dt * 5) X.puff(x + random() * 2 - 1, g, z + random() * 2 - 1, { life: 3.5, size: .03, grow: 0, vy: .12, spread: .2, a: .5, col: [.95, .75, .45] }); if (kind === 'smoke' && random() < dt * 9) X.puff(x + random() * 3 - 1.5, g, z + random() * 3 - 1.5, { life: 7, size: 2.2, grow: 1.5, vy: 2.4, spread: .9, a: .34, col: [.2, .19, .19] }); }
+  s.step?.(dt, run.t); return { x: v[0] + at[0], z: v[1] + at[1], dist: v[2], yaw: v[3] * PI / 180, pitch: v[4] * PI / 180, up: v[5] || 0, hour: s.hour ?? null, ash: s.ash || 0, wet: s.wet || 0, room: s.room };
 }
 export const MENU = [
   { t: 16, lin: 1, a: [10, 20, 34, 85, 9, 2], b: [28, 20, 26, 87, 7, 1.800], hour: 19, ash: .3 }, { t: 16, lin: 1, a: [-120, -116, 19, 86, 12, 1.800], b: [-120, -116, 16, 66, 11, 1.900], hour: 18.7, ash: .1 },
@@ -35,5 +39,3 @@ export const INTRO = () => [
   { t: 8, a: [120, 14, 24, 25, 11, 2], b: [120, 18, 14, -8, 7, 1.700], hour: 22.6, cap: 'Через неделю в больнице начали подниматься мёртвые.', cast: [Z('zombie_m', 118, 17, .2), Z('zombie_f', 121.500, 15.500, -.1, .5), Z('zombie_b', 123.500, 18, -.3, .4), Z('zombie_f', 115.500, 14.500, .4, .6), Z('zombie_m', 120, 12.800, .1, .5)] },
   { t: 8, a: [62, -139, 40, 150, 16, 3], b: [60, -139, 24, 196, 9, 2.200], hour: 18.6, ash: .6, cap: 'Живым велели ждать поезд. Поезд не пришёл.', cast: [['hero_m', 55, -139.500, 3.300, 'Idle'], ['hero_f', 56, -139.800, 3, 'Idle'], ['hero_m', 58.600, -140, 3.200, 'Idle'], ['hero_f', 59.500, -139.200, 2.900, 'Idle'], ['trader', 62, -139.800, 3.100, 'Idle'], ['hero_f', 63.200, -140.200, 3.300, 'Idle'], ['hero_m', 65, -139.300, 3, 'Idle'], ['hero_f', 61, -137.800, 3.100, 'Idle']] },
 ];
-/** Герой приходит в себя на поляне */
-export const WAKE = (hero, title) => [{ t: 6.5, a: [0, 0, 9, 80, 24, .4], b: [0, 0, 5.500, 40, 14, .5], at: () => [hero.x, hero.z], hour: 7.2, ash: .15, cap: 'Ты не помнишь, как оказался в лесу. Только дым, крики на трассе и голос по рации: «Не дыши пеплом».', start: () => hero.A.move('Lie', 1, 0), step: dt => hero.A.update(dt) }, { t: 5, a: [0, 0, 5.500, 40, 14, .5], b: [0, 0, 16, 45, 34, 1], at: () => [hero.x, hero.z], hour: 7.4, ash: .1, big: title, sub: 'Глава первая', start: () => hero.A.do('Rise', { full: true, fade: .02 }), step: dt => hero.A.update(dt) }];

@@ -11,7 +11,7 @@ const { min, max, floor, round, random } = Math, clamp = (v, a, b) => max(a, min
 const say = (t, k) => H.msg(t, k);
 
 export function newGame({ name, look, model, origin }) {
-  const o = D.ORIGINS[origin]; S = { v: 1, name, look, model, origin, h: { x: -172, z: -148, a: .8, hp: 70, st: 100, hun: 62, thi: 66, regen: 0 }, xp: 0, lvl: 1, pts: 1, sk: Object.fromEntries(Object.keys(D.SKILLS).map(k => [k, o.sk[k] || 0])), inv: [], hot: [], wpn: null, day: 1, t: 7.4, q: 0, got: {}, notes: [], seen: ['wake'], kills: 0,
+  const o = D.ORIGINS[origin]; S = { v: 1, name, look, model, origin, h: { x: -121.2, z: -119.4, a: -.6, hp: 70, st: 100, hun: 62, thi: 66, regen: 0 }, xp: 0, lvl: 1, pts: 1, sk: Object.fromEntries(Object.keys(D.SKILLS).map(k => [k, o.sk[k] || 0])), inv: [], hot: [], wpn: null, day: 1, t: 7.4, q: 0, got: {}, notes: [], seen: ['wake'], kills: 0,
     b: Object.fromEntries(SITES.map(s => [s[0], { o: s[5], l: 1, c: s[5] ? 85 : 42 + s[0].length * 7 % 25, k: [] }])), built: [], put: [], gone: {}, rel: Object.fromEntries(Object.entries(D.FACTIONS).map(([k, f]) => [k, f.rel])), routes: [], folk: [], stock: {}, morale: 60, px: {}, cars: [{ t: 'uaz', x: -61, z: 11.5, a: 2.2, hp: 18, fuel: 0 }], raid: 3, d: deepState() }; garage();
   S.name = String(name || 'Выживший').slice(0, 14); for (const [k, n] of Object.entries(o.inv)) add(k, n); return S;
 }

@@ -1,5 +1,6 @@
 // Графика: набор моделей (kit), материал с лентой текстур, прозрачность заслонов, свет, время суток.
 import * as THREE from 'three';
+import { SIZE, mood } from './plan.js';
 
 export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug', 'shingle', 'tar', 'concrete', 'tiles', 'rust', 'bark', 'asphalt', 'slabs', 'grass', 'forest', 'gravel', 'fabric', 'paint', 'birch'];
 export const U = {                                    // общие юниформы всех материалов мира
@@ -73,6 +74,10 @@ const HOLE = `
     if (vWorld.y > uHeroPos.y + .42 && (l.x * sign(c.x) > uBox.z || l.y * sign(c.y) > uBox.w)) discard;
   } else if (uCut > .5 && vWorld.y > uHeroPos.y + .85 && dot(vWorld.xz - uHeroPos.xz, uCamDir) > .55 ) discard;
   #endif`;
+/** Цвет места: в мрачных углах краски гаснут и холодеют, в светлых теплеют. Поле настроения из plan.js, одна маленькая текстура */
+{ const N = 160, a = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = Math.round(127.5 + 127.5 * mood(((i + .5) / N - .5) * SIZE, ((j + .5) / N - .5) * SIZE)); const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.uMood = { value: t }; }
+export const GRADE = (p, u = '') => `#include <opaque_fragment>
+  { ${u} float md = texture2D(uMood, ${p}.xz / ${SIZE}. + .5).r * 2. - 1., gl = max(0., -md), sn = max(0., md), lu = dot(gl_FragColor.rgb, vec3(.3, .58, .12)); vec3 cc = gl_FragColor.rgb; cc = mix(cc, lu * vec3(.78, .96, 1.06), gl * .36) * (1. - .12 * gl); cc = mix(vec3(lu), cc, 1. + .26 * sn) * mix(vec3(1.), vec3(1.07, 1.04, .94), sn); gl_FragColor.rgb = max(cc, 0.); }`;
 export function worldMat(o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
   m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 } };
@@ -102,7 +107,7 @@ export function worldMat(o = {}) {
       vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform sampler2D uMood; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox;
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`)
@@ -154,7 +159,7 @@ export function worldMat(o = {}) {
         if (lay > 105.) normal = normalize(vNormal);
       #endif`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += emi;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(.35, 1., ao);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= mix(.35, 1., ao);').replace('#include <opaque_fragment>', o.studio ? '#include <opaque_fragment>' : GRADE('vWorld'));
   };
   m.customProgramCacheKey = () => 'w' + JSON.stringify(m.defines);
   return m;
@@ -197,7 +202,7 @@ export class Sky {
   /** hour 0..24, c — центр кадра, span — полуширина кадра */
   update(hour, c, span, rain = 0) {
     let i = 0; while (KEY[i + 1][0] < hour) i++; const a = KEY[i], b = KEY[i + 1], t = (hour - a[0]) / (b[0] - a[0]), f = k => a[k] + (b[k] - a[k]) * t;
-    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * 1.25; U.uNight.value = this.night = f(7);
+    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * 1.25; U.uNight.value = this.night = f(7); { const m = this.mood || 0, g = max(0, -m), s = max(0, m), w = this.night; this.sun.intensity *= 1.1 - g * .26 + s * .1; this.hemi.intensity *= .88 - g * .1 + s * .14; this.sun.color.lerp(_g.set(m < 0 ? '#c4d4dc' : '#ffdf9e'), m < 0 ? g * .55 * (1 - w) : s * .3 * (1 - w)); this.fog.color.lerp(_g.set(m < 0 ? '#3d4a4e' : '#d6cba6'), m < 0 ? g * .6 * (1 - w * .7) : s * .3 * (1 - w)); this.scene.background.copy(this.fog.color); }
     const day = this.night < .8, ang = day ? (hour - 13) / 12 * Math.PI : -.5, d = _v.set(Math.sin(ang) * .85 - .25, Math.max(.42, Math.cos(ang) * .95), .28).normalize();
     const cam = this.sun.shadow.camera, r = Math.min(46, span * 1.12 + 5); if (cam.right !== r) { cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.updateProjectionMatrix(); }
     const g = r * 2 / this.sun.shadow.mapSize.x * 4; this.sun.target.position.set(Math.round(c.x / g) * g, c.y, Math.round(c.z / g) * g); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 70); this.sun.target.updateMatrixWorld();
@@ -208,7 +213,7 @@ export class Sky {
     this.pool.forEach((p, i) => { const q = L[i]; if (!q) { p.intensity = 0; return; } const l = q[0]; p.position.set(l.x, l.y, l.z); p.color.set(l.color || '#ffb066'); p.distance = l.range || 13; p.intensity = (l.power || 26) * (l.always ? Math.max(.35, this.night) : this.night) * (l.flick ? .8 + .2 * Math.sin(time * 11 + l.x) * Math.sin(time * 7.3 + l.z) : 1); });
   }
 }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _g = new THREE.Color(), { max } = Math;
 
 /** Пятна света на земле и ореолы у фонарей: настоящих ламп всего пять, а светиться должна вся улица. Пятно умножает цвет земли, а не красит её. */
 export class Glow {
