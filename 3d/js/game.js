@@ -39,7 +39,9 @@ export const total = id => count(id) + floor(S.stock[id] || 0);
 export function haul(cost) { const b = base; base = true; const ok = pay(cost); base = b; return ok; }
 export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of Object.entries(cost)) { const m = min(n, count(k)); take(k, m); if (n > m) S.stock[k] -= n - m; } return true; }
 /** Выбранный перк; сумма свойства k по надетому снаряжению */
-export const perk = id => S.d.perk.includes(id), gear = k => Object.values(S.d.eq).reduce((a, id) => a + (D.ITEMS[id]?.[k] || 0), 0) + S.d.perk.reduce((a, id) => a + (D.SYN[id]?.fx[k] || 0), 0) + (D.NATURE[S.trait]?.fx[k] || 0), course = k => S.d.course === k;
+/** Правила выживания, протез и память: то же, что вещи, только снять нельзя */
+const capFx = k => { const c = S.d.cp; return !c ? 0 : [...c.on.map(i => D.RULES[i]), D.LIMBS[c.arm], ...c.sold.map(i => D.MEMS[i]), ...c.got.map(i => D.MEMBUY[i])].reduce((a, q) => a + (q?.fx[k] || 0), 0); };
+export const perk = id => S.d.perk.includes(id), gear = k => Object.values(S.d.eq).reduce((a, id) => a + (D.ITEMS[id]?.[k] || 0), 0) + S.d.perk.reduce((a, id) => a + (D.SYN[id]?.fx[k] || 0), 0) + (D.NATURE[S.trait]?.fx[k] || 0) + capFx(k), course = k => S.d.course === k;
 export const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? b : c;
 export const freePerk = () => Object.keys(D.PERKS).flatMap(k => D.PERKS[k].map((L, i) => [k, i, L]).filter(([, i, L]) => S.sk[k] >= [3, 5][i] && !L.some(p => perk(p[0]))));
 export function takePerk(id) { for (const [, , L] of freePerk()) if (L.some(p => p[0] === id)) { S.d.perk.push(id); say(`Перк: ${L.find(p => p[0] === id)[1]}`, 'good'); return true; } }

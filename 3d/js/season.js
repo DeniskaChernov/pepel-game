@@ -2,7 +2,7 @@
 import * as R from './game.js';
 import { FAR } from './plan.js';
 
-const LEN = 7, ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+export const LEN = 7; const ramp = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 export const at = () => { const S = R.S; return S ? (S.day - 1 + S.t / 24) / LEN % 4 : 0; };
 export const now = () => Math.floor(at()), left = () => LEN - (R.S.day - 1) % LEN;
 /** Для шейдера: насколько пожелтела листва и сколько лежит снега */

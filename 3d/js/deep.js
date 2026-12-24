@@ -5,6 +5,7 @@ import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
+import * as Capers from './capers.js';
 import * as ui from './ui.js';
 
 const { sin, cos, PI, max, min, hypot, floor, random, round, abs } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v));
@@ -99,12 +100,12 @@ export function dawn() { tollDawn(); grow(); adapt(); folkDawn(); war(); }
 
 // ---------- поезд ----------
 const T = { g: null, gaps: [], cars: [] }, RZ = W.RAIL_Z;
-function makeTrain() { T.g?.removeFromParent(); T.gaps.forEach(m => m.removeFromParent()); T.g = new THREE.Group(); const l = part('loco', mat('lit')); T.g.add(l); [-14.6, -28].forEach(z => { const w = part('wagon', mat('prop')); w.position.z = z; T.g.add(w); }); T.g.rotation.y = PI / 2; X.scene.add(T.g); T.gaps = []; W.RAIL_GAPS.forEach((g, i) => g.forEach(x => { const m = part(d.rail[i] ? 'rail' : 'rail_broken', mat('prop')); m.position.set(x, W.heightAt(x, RZ), RZ); m.rotation.y = PI / 2; X.scene.add(m); T.gaps.push(m); })); trainPose(); }
+function makeTrain() { T.g?.removeFromParent(); T.gaps.forEach(m => m.removeFromParent()); T.g = new THREE.Group(); const l = part('loco', mat('lit')); T.g.add(l); [-14.6, -28].forEach(z => { const w = part('wagon', mat('prop')); w.position.z = z; T.g.add(w); }); Capers.trim(T.g); T.g.rotation.y = PI / 2; X.scene.add(T.g); T.gaps = []; W.RAIL_GAPS.forEach((g, i) => g.forEach(x => { const m = part(d.rail[i] ? 'rail' : 'rail_broken', mat('prop')); m.position.set(x, W.heightAt(x, RZ), RZ); m.rotation.y = PI / 2; X.scene.add(m); T.gaps.push(m); })); trainPose(); }
 const trainPose = () => T.g.position.set(d.train.x, W.heightAt(clamp(d.train.x, -54, W.RAIL_END), RZ) + .2, RZ);
-export const blocked = to => W.RAIL_GAPS.findIndex((g, i) => !d.rail[i] && (g[0] - d.train.x) * (g[0] - to) < 0);
+export const retrain = () => makeTrain(), blocked = to => Capers.wag('ram') ? -1 : W.RAIL_GAPS.findIndex((g, i) => !d.rail[i] && (g[0] - d.train.x) * (g[0] - to) < 0);
 export function fixLoco() { if (!R.pay(D.LOCOFIX)) return; d.train.ok = 1; X.snd('crash', .4); ui.msg('Паровоз снова на ходу', 'good'); R.xp(80); }
 export function go(i) { const to = D.STOPS[i][0]; if (abs(to - d.train.x) < 2) return ui.msg('Поезд уже здесь'); if (blocked(to) >= 0) return ui.msg('Путь разбит, сначала почини его', 'bad'); if (!R.pay({ fuel: 2 })) return ui.msg('Нужно 2 топлива', 'bad'); ui.close(); X.hero.ride = { to, v: 0, n: D.STOPS[i][1] }; X.hero.A.obj.visible = false; X.snd('groan', .2); }
-export function ride(dt) { const h = X.hero, r = h.ride, q = r.to - d.train.x, dir = Math.sign(q); r.v += clamp(min(19, Math.sqrt(abs(q) * 3) + .3) - r.v, -9 * dt, 3 * dt); d.train.x += dir * r.v * dt; h.x = d.train.x; h.z = RZ; h.a = dir * PI / 2; h.noise = 20; const y = T.g.position.y; if (random() < dt * 22) X.puff(d.train.x + 3.3, y + 4.2, RZ, { life: 2.6, size: .5, grow: 2.2, vy: 2.2, vx: -dir * r.v * .4, a: .5, col: [.62, .62, .62] }); X.motor(true, r.v); for (const e of [...X.foes]) if (abs(e.z - RZ) < 1.8 && e.x > d.train.x - 34 && e.x < d.train.x + 6) X.hitFoe(e, 400, h.a, 1, 'car'); if (abs(q) < .4) { d.train.x = r.to; h.ride = null; h.x = r.to; h.z = RZ + 3; h.A.obj.visible = true; X.motor(false); ui.msg('Станция: ' + r.n, 'good'); R.save(); } trainPose(); }
+export function ride(dt) { const h = X.hero, r = h.ride, q = r.to - d.train.x, dir = Math.sign(q); r.v += clamp(min(19, Math.sqrt(abs(q) * 3) + .3) - r.v, -9 * dt, 3 * dt); d.train.x += dir * r.v * dt; h.x = d.train.x; h.z = RZ; h.a = dir * PI / 2; h.noise = 20; const y = T.g.position.y; if (random() < dt * 22) X.puff(d.train.x + 3.3, y + 4.2, RZ, { life: 2.6, size: .5, grow: 2.2, vy: 2.2, vx: -dir * r.v * .4, a: .5, col: [.62, .62, .62] }); X.motor(true, r.v); for (const e of [...X.foes]) if (abs(e.z - RZ) < 1.8 && e.x > d.train.x - 34 && e.x < d.train.x + 6) X.hitFoe(e, 400, h.a, 1, 'car'); Capers.ride(dt, dir, r.v); if (abs(q) < .4) { Capers.arrived(); d.train.x = r.to; h.ride = null; h.x = r.to; h.z = RZ + 3; h.A.obj.visible = true; X.motor(false); ui.msg('Станция: ' + r.n, 'good'); R.save(); } trainPose(); }
 export const atTrain = () => d && T.g && !X.hero.ride && abs(X.hero.z - RZ) < 5 && X.hero.x > d.train.x - 35 && X.hero.x < d.train.x + 7;
 /** Поезд не проходим насквозь */
 export function push(h) { if (h.ride || !d) return; if (abs(h.z - RZ) < 1.85 && h.x > d.train.x - 34.6 && h.x < d.train.x + 5.8) h.z = RZ + (h.z > RZ ? 1.85 : -1.85); }

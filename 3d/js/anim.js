@@ -138,7 +138,11 @@ export async function loadModel(name) {
   const at = (b, x, y, z, s) => M.rig.b[b].matrixWorld.clone().invert().multiply(m4.compose(V(x, y, z), Q(), V(s, s, s))); M.wear = { head: at('head', 0, p.head.y + .075 * M.rig.k, p.head.z + .025, M.rig.k * 1.02), spine_03: at('spine_03', 0, p.spine_03.y + .05 * M.rig.k, p.spine_03.z + .02, M.rig.k) }; return M;
 }
 const matCache = {};
-function skinMat(name, M) { return matCache[name] ||= new THREE.MeshStandardMaterial({ map: M.map, normalMap: M.nrm, vertexColors: true, roughness: .82, metalness: 0 }); }
+function skinMat(name, M) { return matCache[name] ||= new THREE.MeshStandardMaterial({ map: M.map, normalMap: M.nrm, vertexColors: true, roughness: .82, metalness: 0, ...(M.parts.hair_own ? { alphaTest: .42, side: THREE.DoubleSide } : {}) }); }
+/** Другие люди и мертвецы: догружаются после старта. vary — кто из них этот человек; у кого лицо выбрано вручную, тот не меняется */
+const MORE = { hero_m: ['m_coat', 'm_work', 'm_shirt', 'm_suit', 'm_afro'], hero_f: ['f_dress', 'f_skirt', 'f_suit'], zombie_m: ['z_office', 'z_work'], zombie_f: ['z_dress', 'z_nana'] }; let more = 0;
+export async function loadMore() { for (const n of Object.values(MORE).flat()) { await loadModel(n); await new Promise(f => setTimeout(f, 120)); } more = 1; }
+export const vary = (model, l = {}, k) => { const L = more && MORE[model]; if (!L || l.face !== undefined) return model; k ??= hash([l.hairColor, l.skin, l.jacket, l.pants, 'v'].join()) >> 4 & 255; return [model, ...L][k % (L.length + 1)]; };
 
 /** Одна сетка из частей модели. look: {имяЧасти: цвет}, части с false пропускаются. */
 const HAIRS = { hero_m: ['hair_short', 'hair_crop', 'hair_short', 'hair_long', 'hair_crop'], hero_f: ['hair_long', 'hair_bob', 'hair_short', 'hair_bob', 'hair_long'] }, hash = s => { let h = 7; for (const c of s) h = h * 31 + c.charCodeAt(0) | 0; return h >>> 0; }, ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -156,7 +160,7 @@ function shape(M, g, face) {
 }
 function body(name, look) { look = person(name, look);
   const M = MODELS[name], G = []; for (const [n, o] of Object.entries(M.parts)) {
-    const c0 = (n === 'beard' ? undefined : look[n]) ?? (n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : n === 'beard' ? !!look.beard && look.hairColor : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); if (look.face && /skin|eyes|hair|beard/.test(n)) shape(M, g, look.face); G.push(g);
+    const c0 = (n === 'beard' ? undefined : look[n]) ?? (n === 'hair_own' ? look.hairColor : n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : n === 'beard' ? !!look.beard && look.hairColor : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); if (look.face && /skin|eyes|hair|beard/.test(n)) shape(M, g, look.face); G.push(g);
   }
   return mergeGeometries(G);
 }

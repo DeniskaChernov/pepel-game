@@ -35,7 +35,7 @@ let got = 0; export async function grab(url, n = 0) {
     return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
 }
-export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
