@@ -19,7 +19,7 @@ export function why(n) {
   if (n.t === 'skill' && S.sk[n.k] < n.i - 1) return 'Сначала предыдущий узел'; if (n.t === 'syn') { const no = n.of.find(k => S.sk[k] < 3); if (no) return `Нужны обе ветви на 3 ступени: ${D.SKILLS[no].n.toLowerCase()}`; } return S.pts ? '' : 'Нет свободных очков';
 }
 export function grow(id) { const n = at(id); if (!n || n.t === 'core' || why(n)) return false; if (n.t === 'skill') R.learn(n.k); else if (n.t === 'perk') R.takePerk(id); else { R.S.pts--; R.S.d.perk.push(id); R.H.msg(`Синапс: ${D.SYN[id].n}`, 'good'); } fresh = id; return true; }
-let fresh = null, view = null; const HOW = { melee: 'Растёт от ударов по врагам', guns: 'Растёт от попаданий', craft: 'Растёт от ремонта, стройки и верстака', leader: 'Растёт от торговли, новых людей и жизни посёлка', survival: 'Растёт от добычи и обыска', vitality: 'Растёт от полученных ран' };
+let fresh = null, view = null, size = ''; const HOW = { melee: 'Растёт от ударов по врагам', guns: 'Растёт от попаданий', craft: 'Растёт от ремонта, стройки и верстака', leader: 'Растёт от торговли, новых людей и жизни посёлка', survival: 'Растёт от добычи и обыска', vitality: 'Растёт от полученных ран' };
 const wire = (a, b, on, col, d = '') => { const mx = (a.x + b.x) / 2 + (a.y - b.y) * .12, my = (a.y + b.y) / 2 + (b.x - a.x) * .12, p = `M${round(a.x)} ${round(a.y)}Q${round(mx)} ${round(my)} ${round(b.x)} ${round(b.y)}`; return `<path class="w ${on ? 'on' : ''} ${d}" style="--h:${col}" d="${p}"/>` + (on ? `<path class="p" style="--h:${col}" d="${p}"/>` : ''); };
 const GLYPH = { core: 'M-9-3q0-8 9-8t9 8-4 8q0 5-5 5t-5-5q-4 0-4-8zM0-11v21M-9-3h5M4-3h5', melee: 'M-8 8L6-6M6-6l3-3M-4 2l5 5M-9 5l4 4', guns: 'M-9-3h17v4H-1l-2 7h-5l1-7h-2zM8-3v-3', craft: 'M-8 8l8-8M0 0a5 5 0 107-7l-3 4-3-1-1-3 4-3a5 5 0 00-4 10', leader: 'M-7 9V-9M-7-8h13l-4 4 4 4H-7', survival: 'M0 10V-2M0-10l7 9H-7zM0-3l8 9H-8z', vitality: 'M0 8C-14-2-7-11 0-5 7-11 14-2 0 8z', syn: 'M-8 0a4 4 0 118 0 4 4 0 118 0 4 4 0 11-8 0 4 4 0 11-8 0' };
 export function page(sel, btn) {
@@ -33,6 +33,6 @@ export function page(sel, btn) {
 const title = n => n.t === 'core' ? 'Ядро' : n.t === 'skill' ? `${D.SKILLS[n.k].n} ${n.i}` : n.t === 'perk' ? n.p[1] : D.SYN[n.id].n;
 /** После отрисовки: поле можно таскать пальцем, положение запоминается */
 export function mount(el) {
-  const f = el.querySelector('.field'); if (!f) return; if (!view) view = [(W * Z - f.clientWidth) / 2, (H * Z - f.clientHeight) / 2]; [f.scrollLeft, f.scrollTop] = view; f.onscroll = () => view = [f.scrollLeft, f.scrollTop];
+  const f = el.querySelector('.field'); if (!f) return; const key = f.clientWidth + 'x' + f.clientHeight; if (!view || size !== key) { size = key; view = null; } if (!view) view = [(W * Z - f.clientWidth) / 2, (H * Z - f.clientHeight) / 2]; [f.scrollLeft, f.scrollTop] = view; f.onscroll = () => view = [f.scrollLeft, f.scrollTop];
   let p = null; f.onpointerdown = e => { if (e.pointerType === 'mouse') p = [e.clientX + f.scrollLeft, e.clientY + f.scrollTop]; }; f.onpointermove = e => { if (p) { f.scrollLeft = p[0] - e.clientX; f.scrollTop = p[1] - e.clientY; } }; f.onpointerup = f.onpointerleave = () => p = null;
 }

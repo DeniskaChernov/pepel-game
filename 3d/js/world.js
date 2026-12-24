@@ -111,7 +111,7 @@ export function collide(p, r, skip) {
       if (c === skip || c.off || c.gate && skip === 'me') continue; const dx = p.x - c.x, dz = p.z - c.z; if (c.r) { const R = c.r + r, d = dx * dx + dz * dz; if (d < R * R && d > 1e-8) { const q = R / Math.sqrt(d); p.x = c.x + dx * q; p.z = c.z + dz * q; hit = true; } }
       else { _l.x = dx * c.k - dz * c.s; _l.z = dx * c.s + dz * c.k; if (pushBox(_l, r, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2)) { p.x = c.x + _l.x * c.k + _l.z * c.s; p.z = c.z - _l.x * c.s + _l.z * c.k; hit = true; } }
     }
-    for (const b of buildings) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w[0], w[1], w[2], w[3])) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
+    for (const b of cellB(p.x, p.z) || []) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w[0], w[1], w[2], w[3])) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
   }
   if (under(p.z)) { const b = buildings.reduce((a, q) => q.type === 'subway' && (!a || Math.abs(q.x - p.x) < Math.abs(a.x - p.x)) ? q : a, null); if (b) { p.x = Math.max(b.x - b.m.w / 2 - 1.6, Math.min(b.x + b.m.w / 2 + 1.6, p.x)); p.z = Math.max(b.z - b.m.d / 2 + .5, Math.min(b.z + b.m.d / 2 - .5, p.z)); } return hit; }
   const lim = HALF - 8; p.x = Math.max(-lim, Math.min(lim, p.x)); p.z = Math.max(-lim, Math.min(lim, p.z));
@@ -131,7 +131,9 @@ const _a = {}, _d = {}, walls = new Set(), slab = (A, D, x0, z0, x1, z1) => {
 };
 /** Есть ли прямая видимость: для выстрелов, ударов и слуха */
 export const clear = (ax, az, bx, bz, low, me) => cast(ax, az, bx, bz, low, me) === 1;
-export const buildingAt = (x, z, pad = 0) => buildings.find(b => { b.toLocal(x, z, _l); return Math.abs(_l.x) < b.m.w / 2 + pad && Math.abs(_l.z) < b.m.d / 2 + pad; });
+const near8 = new Map(); let nearN = 0, nearL = null;   // здания по клеткам 16 м: проверка идёт сотни раз за кадр
+const cellB = (x, z) => { if (buildings.length !== nearN || buildings[nearN - 1] !== nearL) { near8.clear(); nearN = buildings.length; nearL = buildings[nearN - 1]; for (const b of buildings) { const r = b.R + 1; for (let i = Math.floor((b.x - r) / 16); i <= Math.floor((b.x + r) / 16); i++) for (let j = Math.floor((b.z - r) / 16); j <= Math.floor((b.z + r) / 16); j++) { const k = key(i + 512, j + 512); (near8.get(k) || near8.set(k, []).get(k)).push(b); } } } return near8.get(key(Math.floor(x / 16) + 512, Math.floor(z / 16) + 512)); };
+export const buildingAt = (x, z, pad = 0) => { const L = pad > 1 ? buildings : cellB(x, z); if (L) for (const b of L) { b.toLocal(x, z, _l); if (Math.abs(_l.x) < b.m.w / 2 + pad && Math.abs(_l.z) < b.m.d / 2 + pad) return b; } };
 
 // ---------- здание ----------
 export class Building {
@@ -294,7 +296,7 @@ function flush(b, scene) {
 }
 const _c = new THREE.Color();
 
-export const lamps = [], spins = [];   // {x,y,z}
+export const uiZoom = { v: 1 }; export const lamps = [], spins = [];   // {x,y,z}
 function populate() {
   const r = rng(77), pick = a => a[r() * a.length | 0], R = (a, b) => a + (b - a) * r(), far = (x, z, d) => !buildings.some(b => { b.toLocal(x, z, _l); return Math.abs(_l.x) < b.m.w / 2 + d && Math.abs(_l.z) < b.m.d / 2 + d + (b.type === 'gas' && _l.z > 0 ? 8 : 0); }) && (FAR || !(Math.abs(z + 154.5) < 8 && x > -66)), occ = []; const ok = (x, z, d) => far(x, z, 1.2) && !occ.some(o => (o[0] - x) ** 2 + (o[1] - z) ** 2 < (o[2] + d) ** 2) && (occ.push([x, z, d]), true);
   const wreck = (t, X, Z, A, col) => { put('car_' + t, X, Z, { a: A, col: /sedan|wagon/.test(t) ? col : 0, mat: 'wreck', kind: 'wreck', hp: 4 }); const k = KIT['car_' + t]; for (const wz of k.wz) for (const sx of [1, -1]) if (r() < .85) put(k.wr > .43 ? 'wheel_big' : 'wheel', X + Math.sin(A) * wz + Math.cos(A) * sx * k.wx, Z + Math.cos(A) * wz - Math.sin(A) * sx * k.wx, { a: A, y: heightAt(X, Z) + k.wr, ghost: 1 }); };

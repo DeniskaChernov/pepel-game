@@ -44,7 +44,7 @@ function draw() {
 }
 /** Выноски: тонкая вертикаль от предмета к подписи, подписи не налезают друг на друга */
 function place() {
-  const T = $('look').querySelector('.tags'); if (!cam.b || !tags.length) return; const row = [], P = tags.map(g => { const s = X.toScreen(g.p.x, g.p.y, g.p.z); return { g, x: s[0], y: s[1], w: g.el.offsetWidth + 10 }; }).sort((a, b) => a.x - b.x), top = 12, maxX = T.clientWidth; let line = '';
+  const T = $('look').querySelector('.tags'); if (!cam.b || !tags.length) return; const row = [], P = tags.map(g => { const s = X.toScreen(g.p.x, g.p.y, g.p.z); return { g, x: s[0] / X.W.uiZoom.v, y: s[1] / X.W.uiZoom.v, w: g.el.offsetWidth + 10 }; }).sort((a, b) => a.x - b.x), top = 12, maxX = T.clientWidth; let line = '';
   for (const q of P) { let r = 0; while (row[r] !== undefined && row[r] > q.x - q.w / 2) r++; row[r] = q.x + q.w / 2; const y = top + r * 34, x = max(q.w / 2, min(maxX - q.w / 2, q.x)); q.g.el.style.transform = `translate(${x - q.w / 2 + 5}px,${y}px)`; line += `<path class="${q.g.t === sel ? 'on' : ''}" d="M${x} ${y + 28}L${q.x} ${y + 40}V${max(y + 44, q.y)}"/><circle class="${q.g.t === sel ? 'on' : ''}" cx="${q.x}" cy="${max(y + 44, q.y)}" r="3"/>`; }
   T.lastElementChild.innerHTML = line;
 }
