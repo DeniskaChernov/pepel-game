@@ -261,3 +261,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 .chg{width:38px;height:34px;border-radius:6px;background:#1e2c3be6;font-size:18px;text-align:center}
 
 h1,h2,.menu h1,.dlg h2,#zone b,.mk h2{font-family:Title,Game,sans-serif;font-weight:400!important;letter-spacing:.01em}
+
+.skill{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,calc(100% - 24px));box-sizing:border-box;padding:12px 14px;border-radius:12px;background:var(--bg);z-index:6;pointer-events:auto;display:grid;gap:10px}.skill[hidden]{display:none}
+.skill p{margin:0;font-weight:600;font-size:16px;text-align:center;text-wrap:balance}.skill button{min-height:52px;font-size:17px;touch-action:none}
+.mt{position:relative;height:22px;border-radius:6px;background:#0c131b;overflow:hidden}.mt i{position:absolute;top:0;bottom:0;background:var(--grn);opacity:.85;border-radius:4px}.mt b{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff}
+.rc{position:relative;height:24px;border-radius:5px;background:#0c131b}.rc i{position:absolute;left:0;top:7px;width:22px;height:10px;border-radius:6px;transition:left .1s linear}.rc span{position:absolute;right:8px;top:4px;font-size:12px;color:var(--dim)}.rc.my{outline:2px solid var(--amb)}

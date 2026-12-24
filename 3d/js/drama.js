@@ -104,7 +104,7 @@ export function climb(e, p) {
   if (e.hop || e.boss || !/wall|fence|gate|barricade|wire/.test(p.p.id)) return false; let n = 0; for (const o of X.foes) if (o !== e && dist(o, e) < 2) n++; for (const c of X.corpses) if (dist(c, p) < 2.6) n++; if (n < 4) return false;
   const a = Math.atan2(p.x - e.x, p.z - e.z), x = e.x + sin(a) * 3, z = e.z + cos(a) * 3; if (!W.isFree(x, z, .3) || W.buildingAt(x, z)) return false; e.hop = { t: 0, x0: e.x, z0: e.z, x, z }; e.stuck = 0; if (!T.told) { T.told = 1; ui.msg('Они лезут по телам! Убирай тела и бей тех, кто под стеной', 'bad'); } return true;
 }
-export function hop(e, dt) { const q = e.hop, t = q.t = min(1, q.t + dt * .95); e.x = q.x0 + (q.x - q.x0) * t; e.z = q.z0 + (q.z - q.z0) * t; e.hy = sin(t * Math.PI) * 2.3; e.a = Math.atan2(q.x - q.x0, q.z - q.z0); e.A.move('ZWalk', 1.6); if (t >= 1) { e.hop = null; e.hy = 0; e.cx = undefined; e.seen = 6; } }
+export function hop(e, dt) { const q = e.hop, t = q.t = min(1, q.t + dt * .95); e.x = q.x0 + (q.x - q.x0) * t; e.z = q.z0 + (q.z - q.z0) * t; e.hy = sin(t * Math.PI) * (q.h || 2.3); e.a = Math.atan2(q.x - q.x0, q.z - q.z0); e.A.move('ZWalk', 1.6); if (t >= 1) { e.hop = null; e.hy = 0; e.cx = undefined; e.seen = 6; } }
 
 // ---------- срывы ----------
 const BREAK = {

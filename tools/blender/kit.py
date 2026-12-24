@@ -154,5 +154,5 @@ def bake_and_save(path, fast=False):
         rec['p'] = np.round((P - lo) / sz * 65535); rec['l'] = Ll; rec['n'][:, :3] = np.round(N * 127); rec['uv'] = np.round(UV / us * 32767); rec['c'][:, :3] = np.round(np.clip(Cc, 0, 1) * 255); rec['c'][:, 3] = np.round(ao * 255)
         wide = len(P) > 65535; ib = tri.astype('<u4' if wide else '<u2').tobytes(); vb = rec.tobytes(); ib += b'\0' * (-len(ib) % 4)
         m = {k: v for k, v in b.meta.items() if k not in ('with', 'noground')}; meta[name] = dict(v=len(P), vo=vo, i=tri.size, io=io_, i32=int(wide), lo=lo.round(4).tolist(), sz=sz.round(4).tolist(), us=us, **m); D.append(vb); I.append(ib); vo += len(vb); io_ += len(ib)
-    os.makedirs(path, exist_ok=True); open(f'{path}/kit.bin.gz', 'wb').write(pack(b''.join(D), b''.join(I))); json.dump(dict(pk=1, vbytes=vo, parts=meta), open(f'{path}/kit.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    os.makedirs(path, exist_ok=True); open(f'{path}/kit.bin.gz', 'wb').write(pack(b''.join(D), b''.join(I))); json.dump(dict(pk=1, vbytes=vo, parts=meta), open(f'{path}/kit.json', 'w', encoding='utf-8'), allow_nan=False, ensure_ascii=False, separators=(',', ':'))
     print('KIT parts', len(meta), 'verts', sum(m['v'] for m in meta.values()), 'tris', sum(m['i'] for m in meta.values()) // 3, 'gz KB', os.path.getsize(f'{path}/kit.bin.gz') // 1024)
