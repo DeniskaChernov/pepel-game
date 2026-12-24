@@ -5,6 +5,7 @@ import * as C from './city.js';
 import * as W from './world.js';
 import * as ui from './ui.js';
 import * as Globe from './globe.js';
+import * as States from './states.js';
 import * as Bots from './bots.js';
 import { GW, STATES, BIOMES, KINDS, cellOf, idAt, isSea, biome, kind, nameOf, nextTo, far, who, ALL } from './lands.js';
 import { REGIONS } from './regions.js';
@@ -79,7 +80,7 @@ function raise() {
 // ---------- день в мире ----------
 const mineCells = () => ALL.filter(id => Globe.own(w, id) === 'me');
 export function dawn() {
-  if (!w) return; const T = R.town(), had = Object.keys(w.war).length, L = Globe.tick(w, S.day, Math.random, { reg: W.REG, def: T.def, rel: S.rel }), got = {}; for (const id of mineCells()) for (const [k, n] of Object.entries(Globe.YIELD[kind(id)])) { S.stock[k] = (S.stock[k] || 0) + n; got[k] = (got[k] || 0) + n; } w.got = got;
+  if (!w) return; const T = R.town(), had = Object.keys(w.war).length, L = Globe.tick(w, S.day, Math.random, { reg: W.REG, def: T.def + S.d.dip.aid.length * 25, rel: States.rel() }), got = {}; for (const id of mineCells()) for (const [k, n] of Object.entries(Globe.YIELD[kind(id)])) { S.stock[k] = (S.stock[k] || 0) + n; got[k] = (got[k] || 0) + n; } w.got = got;
   for (const m of [...w.camp]) march(m); const mine = L.filter(e => /lost|held/.test(e.k)), big = L.filter(e => /war|fall|rise/.test(e.k)); for (const e of L) if (e.k === 'siege') Bots.siege(e.a, e.b); for (const e of mine) ui.dialog(e.k === 'lost' ? 'Участок потерян' : 'Атака отбита', e.t + '.', [['Запомню']]); if (big.length) ui.msg('Эфир: ' + pick(big).t, ''); else if (L.length && random() < .4 && had < 99) ui.msg('Эфир: ' + (pick(L).t || 'помехи'), '');
 }
 function march(m) {
@@ -108,15 +109,13 @@ export const PAGES = {
     setTimeout(draw); const N = Globe.count(w), id = sel ?? W.REG, o = Globe.own(w, id), F = who(o), k = known(id), { btn, esc } = ui, G = guards().length, war = STATES[o] && S.rel[o] <= -25, f = fare(id), no = id === W.REG ? 1 : why(id), me = N.me || 0, st = STATES[o];
     const rel = st ? `<p class="note">${esc(st.t)} Главный: ${esc(st.boss)}. Отношения ${round(S.rel[o])}${war ? ', <b style="color:var(--red)">война</b>' : ''}. Сила армии ${round(w.pw[o])}, участков ${N[o]}.</p>` : `<p class="note">${o === 'me' ? `Укрепления: ${w.f[id] || 0} из 5. Приносит в день: ${R.costText(Globe.YIELD[kind(id)])}.` : esc(F.t || 'Живут кто как. Флага нет, налогов тоже.')}</p>`;
     const B = []; if (id !== W.REG) { B.push(btn('wgo:' + id, `Ехать, ${round(f.h)} ч${f.fuel ? `, ${f.fuel} л` : ''}`, 'pri', !!no)); B.push(btn('wgoal:' + id, w.goal === id ? 'Снять метку' : 'Показать дорогу')); } if (o === 'me') B.push(btn('wfort:' + id, `Укрепить: ${R.costText(FORT)}`, '', (w.f[id] || 0) > 4 || !R.has(FORT))); else if (id && id !== W.REG && touch(id)) B.push(btn('wmarch:' + id, `Отправить стражу: ${G}, шанс ${round(Globe.odds(w, id, force(G)) * 100)}%`, '', G < 2 || w.camp.length > 0));
-    if (st) B.push(btn('gift:' + o, 'Подарок: ' + R.costText(st.want), '', !R.has(st.want)), war ? btn('wpeace:' + o, `Мир за ${PEACE} жетонов`, '', R.avail('tokens') < PEACE) : btn('wwar:' + o, 'Объявить войну', 'bad'), btn('wpit:' + o, `Стравить с соседом, ${PIT} жетонов`, '', R.avail('tokens') < PIT));
+    if (st) B.push(btn('open:people:' + o, 'Договоры и отношения'));
     return ['Карта мира', `368 км², участков 400. Твоих ${me}, у Роя ${N.roy || 0}. Войн идёт: ${Object.keys(w.war).length}`, `<div class="mapw"><canvas id="wmap" width="960" height="960"></canvas><div class="leg"><h3 class="t" style="margin-top:0">${k ? esc(title(id)) : 'Неразведанный участок'}</h3><p><i style="background:${F.c}"></i>${k ? `${KINDS[kind(id)]}, ${BIOMES[biome(id)].toLowerCase()}. ` : ''}${esc(F.n)}</p>${rel}${no && no !== 1 ? `<p class="note">${no}</p>` : ''}<div class="wb">${B.join('')}</div>${w.camp.length ? `<p class="note">Отряд идёт на «${esc(title(w.camp[0].id))}», к утру всё решится.</p>` : ''}
       <h3 class="t">Что говорят в эфире</h3><div class="log">${w.log.slice(0, 14).map(l => `<p><small>День ${l[0]}</small> ${esc(l[1])}</p>`).join('') || '<p>Тихо. Подозрительно тихо</p>'}</div><h3 class="t">Кто держит землю</h3>${Object.entries(N).sort((a, b) => b[1] - a[1]).map(([q, n]) => `<p><i style="background:${who(q).c}"></i>${esc(who(q).n)}: ${n}</p>`).join('')}</div></div>`];
   },
 };
-const FORT = { metal: 6, ammo7: 8, wood: 12 }, PEACE = 60, PIT = 45;
+const FORT = { metal: 6, ammo7: 8, wood: 12 };
 export const acts = {
   wgo: a => go(+a), wgoal: a => { w.goal = w.goal === +a ? null : +a; ui.msg(w.goal != null ? 'Стрелка ведёт к выезду' : 'Метка снята'); }, wfort: a => { if (!R.haul(FORT)) return; w.f[a] = (w.f[a] || 0) + 1; ui.msg('Укрепления выросли', 'good'); },
   wmarch: a => { const L = guards(); if (L.length < 2 || w.camp.length || !touch(+a)) return; w.camp.push({ id: +a, f: force(L.length) }); for (const f of L) { f.job = 'away'; f.march = +a; } R.H.sync(); ui.msg(`Стража уходит на «${title(+a)}». Ворота пока караулит кот`, 'good'); },
-  wwar: a => ui.dialog('Объявить войну?', `${STATES[a].n} начнут стрелять в тебя при встрече и нападать на твои участки. Зато совесть чиста.`, [['Война', () => { S.rel[a] = -60; w.log.unshift([S.day, `${S.d.name} объявляет войну: ${STATES[a].n}. Повод: рожа не понравилась`, 'war', -1]); ui.refresh(); }], ['Погорячился']]), wpeace: a => { if (!R.haul({ tokens: PEACE })) return; S.rel[a] = -5; w.log.unshift([S.day, `${S.d.name} и ${STATES[a].n} пожали руки. Кольца пересчитали`, 'peace', -1]); ui.msg('Мир. Пока что', 'good'); },
-  wpit: a => { const L = [...new Set(ALL.filter(id => Globe.own(w, id) === a).flatMap(Globe.near4).map(n => Globe.own(w, n)))].filter(o => STATES[o] && o !== a && !Globe.atWar(w, a, o)); if (!L.length) return ui.msg('Им и так есть с кем драться', ''); if (!R.haul({ tokens: PIT })) return; const b = pick(L); w.war[a < b ? a + '|' + b : b + '|' + a] = S.day; w.log.unshift([S.day, `Анонимное письмо сработало: ${STATES[a].n} и ${STATES[b].n} воюют. Почерк, говорят, знакомый`, 'war', -1]); ui.msg(`${STATES[a].n} против ${STATES[b].n}. Красиво работаешь`, 'good'); },
 };

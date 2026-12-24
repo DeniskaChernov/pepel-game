@@ -37,6 +37,8 @@ export const COURSE = {
   bread: { n: 'Сытый посёлок', who: 'agr', t: 'Голодный человек опаснее мертвеца. И громче.', plus: ['Еда +25%', 'Настроение +4'], minus: 'Лом и камень −10%' },
   iron: { n: 'Большая стройка', who: 'iron', t: 'Если каждый день что-то строить, думать некогда.', plus: ['Дерево, камень и лом +25%', 'Стройка дешевле на 10%'], minus: 'Настроение −3' },
 };
+/** Лицо правителя для разговора, если он известен */
+export const portrait = k => WHO[k];
 const face = k => ui.face(WHO[k], 1), list = () => R.S.d.mail;
 export function dawn() {
   const S = R.S, d = S.d; if (!R.hasBase()) return; if (d.course === 'mind') d.know += 4; badge();

@@ -1,0 +1,106 @@
+// Соседи: общины, поселения и государства на одном экране. Договоры, послы, дань, вассалы, тайные дела, съезд держав. Состояние в S.d.dip, войны и земли в globe.js
+import * as D from './data.js';
+import * as R from './game.js';
+import * as C from './city.js';
+import * as ui from './ui.js';
+import * as Globe from './globe.js';
+import * as Mail from './mail.js';
+import * as Clans from './clans.js';
+import { ALL, STATES, kind, nameOf } from './lands.js';
+
+const { min, max, round, floor, random, abs } = Math, pick = L => L[random() * L.length | 0], clampR = v => max(-100, min(100, v));
+export const fresh = () => ({ pact: {}, amb: {}, aid: [], vas: [], trib: {}, op: [], at: 0, meet: 0, res: null });
+export const PACT = 25, SPY = 25, VASSAL = 80, PEACE = 60, PIT = 45, LEN = 14;
+const d = () => R.S.d.dip, w = () => R.S.d.w, day = () => R.S.day, isState = id => !!STATES[id], say = (t, k) => ui.msg(t, k);
+export const bump = (id, n) => { R.S.rel[id] = clampR((R.S.rel[id] || 0) + n); };
+const log = (t, k = 'peace', id = -1) => w()?.log.unshift([day(), t, k, id]);
+const cells = id => w() ? ALL.filter(q => Globe.own(w(), q) === id).length : 0, key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+/** Твоя сила на глаз соседей: стены, стража, земли и друзья */
+export const might = () => round(R.town().def * .1 + R.S.folk.filter(f => f.job === 'guard').length * .8 + cells('me') * 1.5 + d().aid.length * 3 + R.S.d.union.length);
+export const pact = id => (d().pact[id] || 0) > day(), envoy = id => R.S.folk.find(f => f.amb === id);
+/** Отношения глазами войны: с договором, союзом или вассалом на тебя не идут */
+export const rel = () => Object.fromEntries(Object.entries(R.S.rel).map(([k, v]) => [k, pact(k) || d().aid.includes(k) || d().vas.includes(k) ? max(0, v) : v]));
+export const war = id => isState(id) && R.S.rel[id] <= -25 && !pact(id);
+/** Подарок злит тех, кто воюет с одариваемым */
+export function gift(id) { if (!R.gift(id)) return; for (const k in STATES) if (k !== id && w() && isState(id) && w().war[key(k, id)] !== undefined) { bump(k, -4); say(`${STATES[k].n} видят, кому ты даришь: отношения −4`, 'bad'); } return true; }
+const pay = n => R.haul({ tokens: n }) || (say(`Нужно жетонов: ${n}`, 'bad'), false);
+export const tribute = id => 3 + min(9, cells(id));
+/** Шанс, что сосед согласится платить */
+export const fear = id => { const m = might() * (Clans.gov('realm') ? 1.25 : 1), p = w()?.pw[id] || 8; return max(.03, min(.92, m * m / (m * m + p * p * 1.6))); };
+/** Все действия: [подпись, почему нельзя] */
+export function can(id) {
+  const S = R.S, r = S.rel[id], rk = C.rank().i, t = !S.d.town && 'Сначала оснуй посёлок', free = S.folk.some(f => !f.post && !f.el && !f.amb && f.job !== 'away' && f.job !== 'mate');
+  return {
+    pact: t || (pact(id) ? `Действует ещё ${d().pact[id] - day()} дн.` : r < -10 ? 'Нужны отношения от −10' : ''), amb: t || (!free ? 'Нет свободных людей' : r < -20 ? 'Посла туда не довезут' : ''), aid: t || (rk < 2 ? 'Нужен ранг «Городок»' : r < 60 ? 'Нужны отношения от 60' : d().aid.length > 2 ? 'Больше трёх союзников не прокормить' : ''),
+    trib: t || (rk < 2 ? 'Нужен ранг «Городок»' : d().trib[id] ? 'Уже платят' : d().aid.includes(id) ? 'Союзников не трясут' : ''), vas: t || (rk < 3 ? 'Нужен ранг «Город»' : r < 20 ? 'Нужны отношения от 20' : cells(id) > 6 && (w()?.pw[id] || 9) > might() * .7 ? 'Пока слишком сильны: подожди, пока их побьют' : ''), spy: t || (d().op.length ? 'Лазутчик уже в пути' : !free ? 'Нет свободных людей' : ''),
+  };
+}
+const act = {
+  dpact: id => { if (can(id).pact || !pay(PACT)) return; d().pact[id] = day() + LEN; bump(id, 6); log(`${R.S.d.name} и ${STATES[id].n}: договор о ненападении на ${LEN} дней`); say('Подписали. Ручку они забрали', 'good'); },
+  damb: id => { const e = envoy(id); if (e) { delete e.amb; e.job = 'free'; R.H.sync(); return say(`${e.n}: посол вернулся с чемоданом сплетен`); } if (can(id).amb) return say(can(id).amb, 'bad'); const f = R.S.folk.find(f => !f.post && !f.el && !f.amb && f.job !== 'away' && f.job !== 'mate'); f.job = 'away'; f.amb = id; bump(id, 4); R.H.sync(); say(`${f.n} едет послом: ${C.who(id).n}`, 'good'); },
+  daid: id => { const L = d().aid, i = L.indexOf(id); if (i >= 0) { L.splice(i, 1); bump(id, -30); return say('Союз разорван. Кольца вернули почтой'); } if (can(id).aid) return; L.push(id); R.xp(80); log(`${R.S.d.name} и ${STATES[id].n} заключили военный союз`); ui.banner(['Военный союз', STATES[id].n, 'Их враги теперь и твоя головная боль', STATES[id].c]); R.H.sync(); },
+  dtrib: id => { if (can(id).trib) return; if (random() < fear(id)) { d().trib[id] = day() + 10; bump(id, -14); say(`Платят: ${tribute(id)} жетонов в день, десять дней`, 'good'); log(`${STATES[id].n} платят дань: ${R.S.d.name}. Зубы скрипят на весь край`); } else { bump(id, -22); say(R.S.rel[id] <= -25 ? 'Отказали. Кажется, это война' : 'Рассмеялись в лицо. Потом ещё раз, в другое', 'bad'); } },
+  dvas: id => { const L = d().vas, i = L.indexOf(id); if (i >= 0) { L.splice(i, 1); bump(id, 10); return say('Отпустил на волю. Плакали, но, кажется, от радости'); } if (can(id).vas || !pay(VASSAL)) return; L.push(id); R.xp(150); log(`${STATES[id].n} признают старшинство: ${R.S.d.name}`); ui.banner(['Новый вассал', STATES[id].n, 'Присягнули на крышке от люка', STATES[id].c]); },
+  dspy: (id, k) => { if (can(id).spy || !pay(SPY)) return say(can(id).spy || '', 'bad'); const f = R.S.folk.find(f => !f.post && !f.el && !f.amb && f.job !== 'away' && f.job !== 'mate'); f.job = 'away'; f.spy = 1; d().op.push({ id, k, f: f.n, day: day() }); R.H.sync(); say(`${f.n}: ушёл в ночь, вернётся к утру. Наверное`, 'good'); },
+  dpeace: id => { if (!pay(PEACE)) return; R.S.rel[id] = -5; log(`${R.S.d.name} и ${STATES[id].n} пожали руки. Кольца пересчитали`); say('Мир. Пока что', 'good'); },
+  dwar: id => ui.dialog('Объявить войну?', `${STATES[id].n} начнут стрелять в тебя при встрече и нападать на твои участки. Договоры, посол и дань сгорят. Зато совесть чиста.`, [['Война', () => { R.S.rel[id] = -60; breakAll(id); log(`${R.S.d.name} объявляет войну: ${STATES[id].n}. Повод: рожа не понравилась`, 'war'); for (const k of d().aid) bump(k, R.S.d.w.war[key(k, id)] !== undefined ? 8 : -6); ui.refresh(); }], ['Погорячился']]),
+  dpit: id => { const L = [...new Set(ALL.filter(q => Globe.own(w(), q) === id).flatMap(Globe.near4).map(n => Globe.own(w(), n)))].filter(o => STATES[o] && o !== id && !Globe.atWar(w(), id, o)); if (!L.length) return say('Им и так есть с кем драться'); if (!pay(PIT)) return; const b = pick(L); w().war[key(id, b)] = day(); log(`Анонимное письмо сработало: ${STATES[id].n} и ${STATES[b].n} воюют. Почерк, говорят, знакомый`, 'war'); say(`${STATES[id].n} против ${STATES[b].n}. Красиво работаешь`, 'good'); },
+  dgift: id => gift(id),
+};
+export const acts = act;
+function breakAll(id) { const q = d(), e = envoy(id); delete q.pact[id]; delete q.trib[id]; q.aid = q.aid.filter(k => k !== id); q.vas = q.vas.filter(k => k !== id); if (e) { delete e.amb; e.job = 'free'; if (random() < .4) { e.job = 'away'; R.H.later?.(2, () => ui.dialog('Посол в подвале', `${STATES[id].n} не отпускают посла. ${e.n} пишет: «Кормят лучше, чем дома, но вы всё равно выкупите».`, [['Выкупить за 30 жетонов', () => { if (R.haul({ tokens: 30 })) { e.job = 'free'; say(`${e.n}: дома. Просит добавки`, 'good'); } else lose(e); R.H.sync(); }], ['Денег нет', () => lose(e)]])); } } }
+const lose = f => { const L = R.S.folk; if (L.includes(f)) { L.splice(L.indexOf(f), 1); R.H.lost(f, 'Посольство за бумажной дверью'); } R.S.morale = max(0, R.S.morale - 6); R.H.sync(); };
+
+// ---------- утро ----------
+export function dawn() {
+  const S = R.S, q = d(); if (!w() || !S.d.town) return; const dip = C.off('dip');
+  for (const f of S.folk) if (f.amb) { if (S.rel[f.amb] !== undefined) bump(f.amb, 1 + dip); } for (const id in q.trib) { if (q.trib[id] <= day() || war(id) || !cells(id)) { delete q.trib[id]; continue; } S.stock.tokens = (S.stock.tokens || 0) + tribute(id); bump(id, -1); }
+  for (const id of [...q.vas]) { if (S.rel[id] < -10 || !cells(id)) { q.vas = q.vas.filter(k => k !== id); say(`${STATES[id].n}: больше не вассал`, 'bad'); continue; } S.rel[id] += S.rel[id] < 40 ? 1 : 0; for (const [k, n] of Object.entries(Globe.YIELD[kind(STATES[id].at)])) S.stock[k] = (S.stock[k] || 0) + n; }
+  for (const id of [...q.aid]) if (S.rel[id] < 25) { q.aid = q.aid.filter(k => k !== id); say(`${STATES[id].n} выходят из союза`, 'bad'); }
+  for (const id in q.pact) if (q.pact[id] === day()) { delete q.pact[id]; say(`${STATES[id].n}: договор о ненападении истёк`); } for (const o of q.op.splice(0)) spied(o);
+  if (q.res && q.res.till <= day()) q.res = null; if (day() >= (q.meet || 0) && day() > 8) { const first = !q.meet; q.meet = day() + 12; if (!first || day() > 11) return R.H.later?.(4, congress); }
+  if (day() >= (q.at || 0) && day() > 4) { q.at = day() + 4 + (random() * 3 | 0); R.H.later?.(4, () => event()); }
+}
+function spied({ id, k, f: n }) {
+  const S = R.S, f = S.folk.find(f => f.spy && f.n === n), T = STATES[id], ok = random() < .55 + C.off('scout') * .15 + (C.tech('radio') ? .08 : 0); if (!f) return; delete f.spy; f.job = 'free';
+  if (ok) { if (k === 'steal') { const v = 12 + floor(random() * 9); S.d.know += v; say(`${n}: чертежи в сапоге. Знания +${v}`, 'good'); } else { w().pw[id] *= .8; say(`${n}: склад «${T.n.replace(/[«»]/g, '')}» горит красиво. Их армия слабее`, 'good'); log(`${T.n}: сгорел склад. Виноват, конечно, сквозняк`, 'war'); } R.xp(40); return; }
+  bump(id, -18); if (random() < .45) { S.folk.splice(S.folk.indexOf(f), 1); R.H.lost(f, 'Тайное дело, про которое теперь знают все'); say(`${n}: попался. ${T.n} в ярости`, 'bad'); } else say(`${n}: еле ушёл. ${T.n} всё поняли, отношения −18`, 'bad'); R.H.sync();
+}
+/** Соседи приходят сами: ультиматум, просьба союзника, беженцы, ссора на границе */
+export const EVENTS = {
+  ultimatum: () => { const id = Object.keys(STATES).filter(k => cells(k) && !pact(k) && !d().aid.includes(k) && !d().vas.includes(k) && STATES[k].agg > .5 && R.S.rel[k] < 25).sort((a, b) => w().pw[b] - w().pw[a])[0]; if (!id) return; const T = STATES[id], n = 15 + min(35, day()); ask(id, 'Ультиматум', `${cap(T.boss)} требует ${n} жетонов за спокойный сон. Чей сон, не уточняется.`, [[`Заплатить ${n}`, () => { if (!R.haul({ tokens: n })) return no(id); bump(id, 10); d().pact[id] = day() + 6; return 'Деньги пересчитали дважды. Шесть дней тишины куплены.'; }], ['Послать', () => { bump(id, -15); R.S.morale = min(100, R.S.morale + 5); R.S.raid = min(R.S.raid, day() + 3); Clans.please('arms', 6); return 'Посёлок гордится. Дружина точит всё, что точится.'; }], ['Предложить пари', () => { if (random() < .5) { bump(id, 8); return `${cap(T.boss)} проигрывает в кости и уходит задумчивый. Не платим.`; } R.S.stock.tokens = max(0, (R.S.stock.tokens || 0) - n * 1.5); return 'Кости оказались их. Заплатили в полтора раза больше.'; }]]); },
+  help: () => { const id = pick(d().aid.filter(k => Object.keys(w().war).some(q => q.split('|').includes(k)))) ; if (!id) return; const T = STATES[id]; ask(id, 'Союзник зовёт', `${T.n} увязли в войне. ${cap(T.boss)} просит патронов и уверенного взгляда.`, [['Отправить 20 патронов', () => { if ((R.S.stock.ammo9 || 0) < 20) return no(id); R.S.stock.ammo9 -= 20; w().pw[id] += 4; bump(id, 14); return 'Патроны дошли. Взгляд тоже.'; }], ['Держитесь там', () => { bump(id, -16); return 'Они держатся. За обиду.'; }]]); },
+  refugee: () => { const id = pick(Object.keys(STATES).filter(k => cells(k))); const f = R.newcomers(1)[0], T = STATES[id]; ask(id, 'Беглец', `${f.n} сбегает из «${T.n.replace(/[«»]/g, '')}» и просится к тебе. Следом едет вежливый человек с наручниками.`, [['Спрятать', () => { R.join([f]); bump(id, -12); Clans.please('new', 8); return `${f.n} остаётся. Вежливый человек уезжает уже невежливым.`; }], ['Выдать', () => { bump(id, 12); R.S.morale = max(0, R.S.morale - 7); Clans.please('new', -12); return 'Наручники щёлкнули. За ужином никто ни с кем не говорил.'; }], ['Продать за 15 жетонов', () => { if (random() < .6) { R.S.stock.tokens = (R.S.stock.tokens || 0) + 15; R.S.morale = max(0, R.S.morale - 10); bump(id, 6); return 'Сделка честная. Жить с ней тебе.'; } R.join([f]); return 'Пока торговались, беглец залез в шкаф и там прописался. Теперь он ваш.'; }]], f); },
+  border: () => { const id = pick(Object.keys(STATES).filter(k => cells(k) && !d().aid.includes(k))), T = STATES[id]; ask(id, 'Пограничный столб', `Столб между вами ночью передвинули на два метра. ${cap(T.boss)} клянётся, что столб сам.`, [['Передвинуть обратно', () => { const ok = random() < fear(id) + .2; bump(id, ok ? 0 : -10); return ok ? 'Столб на месте. На нём теперь неприличное слово, но на нашей стороне.' : 'Ночью столб ушёл ещё на три метра. С табличкой «ха».'; }], ['Поставить второй столб', () => { bump(id, 6); Clans.please('old', 4); return 'Теперь столбов два, и оба правильные. Дипломатия.'; }], ['Сжечь столб', () => { bump(id, -8); R.S.stock.wood = (R.S.stock.wood || 0) + 2; Clans.please('arms', 5); return 'Нет столба, нет проблемы. Дерево +2.'; }]]); },
+};
+const cap = s => s[0].toUpperCase() + s.slice(1), no = id => { bump(id, -8); return 'Обещал то, чего нет на складе. Неловко вышло, отношения −8.'; };
+function ask(id, t, x, A, who) { ui.dialog(t, x, A.map(([b, f]) => [b, () => { const s = f(); R.H.sync(); if (s) ui.dialog(t, s); }]), who || Mail.portrait(id)); }
+export function event(k) { if (k) return EVENTS[k](); const L = Object.keys(EVENTS).filter(q => q !== d().last && (q !== 'help' || d().aid.length)); d().last = k = pick(L); EVENTS[k](); }
+/** Съезд держав раз в двенадцать дней: каждое государство голосует по нраву и по отношению к тебе */
+const BILL = {
+  hunt: { n: 'Общий поход на Рой', t: 'Все вместе идут жечь мертвецов. Впервые в истории вместе.', like: s => .35 + s.agg * .4, go: () => { const L = ALL.filter(q => Globe.own(w(), q) === 'roy').slice(); for (let i = 0; i < 6 && L.length; i++) Globe.set(w(), L.splice(random() * L.length | 0, 1)[0], null); }, end: 'Рой потерял шесть участков' },
+  trade: { n: 'Торговый мир', t: 'Десять дней караваны не грабят. Почти.', like: s => .2 + s.eco * .6, go: () => { d().res = { k: 'trade', till: day() + 10 }; }, end: 'Караваны десять дней приносят на четверть больше' },
+  calm: { n: 'Тишина на дорогах', t: 'Банды ловят сообща, а делят добычу поровну. Кто-то верит.', like: s => .75 - s.agg * .6, go: () => { R.S.raid = max(R.S.raid, day() + 6); }, end: 'Шесть дней набегов не ждут' },
+  tax: { n: 'Взнос на общую стену', t: 'Скинуться по 20 жетонов на стену, которую никто не построит.', like: s => .3 + s.eco * .3, go: () => { R.S.stock.tokens = max(0, (R.S.stock.tokens || 0) - 20); for (const k in STATES) bump(k, 4); }, end: 'Минус 20 жетонов, зато отношения со всеми +4' },
+};
+export const BILLS = Object.keys(BILL);
+export function vote(k, mine) { const q = BILL[k], L = Object.keys(STATES).filter(cells); let yes = mine ? 1 + (C.rank().i > 3) : 0, no = mine ? 0 : 1 + (C.rank().i > 3); const say1 = []; for (const id of L) { const p = q.like(STATES[id]) + (R.S.rel[id] / 220) * (mine ? 1 : -1), y = random() < p; y ? yes++ : no++; say1.push(`${STATES[id].n.replace(/[«»]/g, '')}: ${y ? 'за' : 'против'}`); } return { ok: yes > no, yes, no, say1 }; }
+export function congress(k = pick(Object.keys(BILL))) {
+  const q = BILL[k], end = mine => { const v = vote(k, mine); if (v.ok) q.go(); log(`Съезд держав: «${q.n}», за ${v.yes}, против ${v.no}`); ui.dialog(v.ok ? 'Принято' : 'Отклонено', `${v.say1.join('. ')}.\n\nЗа ${v.yes}, против ${v.no}. ${v.ok ? q.end : 'Все разъехались довольные тем, что ничего не изменится'}.`, [['Разъезжаемся']]); R.H.sync(); };
+  ui.dialog('Съезд держав', `Раз в двенадцать дней вожди собираются в старом цирке, потому что больше все нигде не помещаются.\n\nНа повестке: ${q.n.toLowerCase()}. ${q.t}`, [['За', () => end(1)], ['Против', () => end(0)], ['Накрыть всем стол за 25 жетонов и проголосовать за', () => { if (R.haul({ tokens: 25 })) for (const id in STATES) bump(id, 5); end(1); }]]);
+}
+
+// ---------- экран «Соседи» ----------
+const relC = r => r < 0 ? 'var(--red)' : r < 30 ? 'var(--amb)' : 'var(--grn)', relN = r => r < -24 ? 'враги' : r < 0 ? 'злятся' : r < 30 ? 'насторожены' : r < 60 ? 'приятели' : 'друзья';
+let sel = null;
+export function page(arg) {
+  const S = R.S, { btn, esc } = ui, T = R.town(), G = [['Рядом', Object.keys(D.FACTIONS)], ['Слышно по радио', S.d.con], ['Государства', w() ? Object.keys(STATES).filter(k => cells(k)).sort((a, b) => cells(b) - cells(a)) : []]], all = G.flatMap(q => q[1]); if (arg && all.includes(arg)) sel = arg; if (!all.includes(sel)) sel = all[0];
+  const id = sel, f = C.who(id), r = round(S.rel[id]), st = isState(id), on = S.routes.includes(id), al = S.d.union.includes(id), vol = S.d.vol[id] || 1, q = can(id), e = envoy(id), W = war(id), tag = k => [S.routes.includes(k) && 'торг', S.d.union.includes(k) && 'союз', d().aid.includes(k) && 'военный союз', d().vas.includes(k) && 'вассал', pact(k) && 'договор', d().trib[k] && 'дань', envoy(k) && 'посол'].filter(Boolean).join(', ');
+  const A = (a, t, why, c = '') => `<div class="row np"><div><b>${t[0]}</b><p>${why || t[1]}</p></div>${btn(a, t[2], c, !!why)}</div>`, foes = st ? Object.keys(w().war).filter(x => x.split('|').includes(id)).map(x => STATES[x.split('|').find(y => y !== id)]?.n).filter(Boolean) : [];
+  return ['Соседи', `Торговых путей ${S.routes.length} из ${T.slots}. Твоя сила ${might()}${S.d.union.length ? `. ${esc(S.d.uname)}: ${S.d.union.length}` : ''}`, `<div class="two nb"><div class="list one">${G.filter(g => g[1].length).map(([n, L]) => `<h3 class="t">${n}</h3>${L.map(k => { const v = round(S.rel[k]); return `<button class="row np pick ${k === id ? 'on' : ''}" data-a="open:people:${k}"><div><b>${esc(C.who(k).n)}</b><p>${v}, ${relN(v)}${tag(k) ? '. ' + tag(k) : ''}</p><i class="bar" style="--c:${relC(v)}"><u style="width:${min(100, abs(v))}%"></u></i></div></button>`; }).join('')}`).join('')}</div>
+    <div class="side"><h3>${esc(f.n)}</h3>${st ? `<p>${cap(f.k)}, во главе ${esc(f.boss)}. ${esc(f.t)}</p><div class="nums">${ui.stat(cells(id), 'участков')}${ui.stat(e || C.off('scout') ? round(w().pw[id]) : '?', 'сила армии')}${ui.stat(r, relN(r))}</div>${foes.length ? `<p class="warn">Воюют: ${foes.map(esc).join(', ')}</p>` : ''}${e || C.off('scout') ? '' : '<p class="dim">Силу армии узнает посол или разведчик в совете</p>'}` : `<p>${esc(f.t)} Отношения ${r}, ${relN(r)}.</p>`}
+      <h3 class="t">Разговор</h3><div class="wb">${st ? '' : btn('talk:' + id, 'Поговорить', '', S.d.spoke?.[id] === S.day)}${btn('dgift:' + id, 'Подарок: ' + R.costText(f.want), '', !R.has(f.want))}</div>
+      ${st ? '' : `<h3 class="t">Торговля</h3>${A('route:' + id, ['Торговый путь', `Отдаёшь: ${R.costText(f.want)}. Получаешь: ${R.costText(f.give)}${f.kn ? `, знания ${f.kn}` : ''} каждый день`, on ? 'Закрыть' : 'Открыть'], on ? '' : r < 30 ? 'Нужны отношения от 30' : S.routes.length >= T.slots ? 'Свободных путей нет: нужна станция' : '', on ? '' : 'pri')}${on ? `<div class="row np"><div><b>Объём ×${vol}</b><p>Больше товара в обе стороны</p></div><div class="step"><button data-a="vol:${id}:-1" aria-label="Меньше товара">−</button><button data-a="vol:${id}:1" aria-label="Больше товара">+</button></div></div>` : ''}${A('ally:' + id, ['Союз общин', al ? 'Помогают в обороне и шлют припасы' : 'Припасы каждый день, оборона и граница шире', al ? 'Выйти' : 'Позвать'], al ? '' : r < 65 ? 'Нужны отношения от 65' : C.rank().i < 2 ? 'Нужен ранг «Городок»' : '', al ? 'bad' : 'pri')}`}
+      ${!st ? '' : W ? `<h3 class="t">Война</h3>${A('dpeace:' + id, ['Мир', 'Стрелять перестанут, любить не начнут', `${PEACE} жет.`], R.avail('tokens') < PEACE ? `Нужно ${PEACE} жетонов` : '', 'pri')}` : `<h3 class="t">Договоры</h3>${A('dpact:' + id, ['Ненападение', `${LEN} дней не трогают твои земли`, `${PACT} жет.`], q.pact, 'pri')}${A('damb:' + id, ['Посольство', e ? `${esc(e.n)} там. Отношения растут каждый день` : 'Житель уедет послом: отношения растут, армия видна', e ? 'Отозвать' : 'Послать'], e ? '' : q.amb, e ? '' : 'pri')}${A('daid:' + id, ['Военный союз', d().aid.includes(id) ? 'Оборона +5, зовут на помощь' : 'Оборона +5, твои участки держатся крепче', d().aid.includes(id) ? 'Разорвать' : 'Заключить'], d().aid.includes(id) ? '' : q.aid, d().aid.includes(id) ? 'bad' : 'pri')}${A('dvas:' + id, ['Вассал', d().vas.includes(id) ? 'Каждый день шлёт припасы и не воюет с тобой' : 'Слабый сосед идёт под твою руку', d().vas.includes(id) ? 'Отпустить' : `${VASSAL} жет.`], d().vas.includes(id) ? '' : q.vas, 'pri')}`}
+      ${st ? `<h3 class="t">Давление</h3>${A('dtrib:' + id, ['Потребовать дань', d().trib[id] ? '' : `${tribute(id)} жет. в день, согласятся с шансом ${round(fear(id) * 100)}%`, 'Требовать'], q.trib)}${A('dspy:' + id + ':steal', ['Украсть чертежи', 'Знания, если повезёт', `${SPY} жет.`], q.spy)}${A('dspy:' + id + ':burn', ['Поджечь склад', 'Их армия слабее на пятую часть', `${SPY} жет.`], q.spy)}${A('dpit:' + id, ['Стравить с соседом', 'Анонимное письмо с ошибками', `${PIT} жет.`], R.avail('tokens') < PIT ? `Нужно ${PIT} жетонов` : '')}${W ? '' : A('dwar:' + id, ['Война', 'Сожжёт все договоры', 'Объявить'], '', 'bad')}` : ''}</div></div>`];
+}

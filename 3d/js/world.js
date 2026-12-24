@@ -210,7 +210,7 @@ function terrainMat() {
     Object.assign(s.uniforms, { uCol: U.uCol, uNrm: U.uNrm, uTime: U.uTime, uHeroPos: U.uHeroPos, uWet: U.uWet, uAsh: U.uAsh, uSeason: U.uSeason, uNight: U.uNight, uMyc: myc, uMycN: mycN, uMask: { value: t }, uMood: U.uMood, uBuild: U.uBuild, uOwn: U.uOwn, uSky: U.uSky, uGnd: U.uGnd, uSunD: U.uSunD, uSunC: U.uSunC, uZones: zones, uZoneN: zoneN, uZoneCol: zoneCol });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWild; varying float vWild; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz; vWild = aWild;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uMask, uMood; uniform vec3 uHeroPos; uniform float uTime, uWet, uAsh, uNight; uniform vec4 uBuild, uOwn[8]; uniform vec2 uSeason; uniform vec4 uMyc[24]; uniform int uMycN; uniform vec4 uZones[24]; uniform int uZoneN; uniform vec3 uZoneCol[${ZCOL.length}]; varying float vWild; varying vec3 vW;
+      precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uMask, uMood; uniform vec3 uHeroPos; uniform float uTime, uWet, uAsh, uNight; uniform vec4 uBuild, uOwn[16]; uniform vec2 uSeason; uniform vec4 uMyc[24]; uniform int uMycN; uniform vec4 uZones[24]; uniform int uZoneN; uniform vec3 uZoneCol[${ZCOL.length}]; varying float vWild; varying vec3 vW;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
       ${ENV} float pud = 0.;
@@ -244,8 +244,11 @@ function buildChunk(c) { c.g = new THREE.Group(); c.g.matrixAutoUpdate = false; 
 /** Показать куски вокруг (x, z); all — собрать всё сразу, иначе не больше двух за кадр */
 export function stream(x, z, r = 96, all) {
   let left = all ? 1e9 : 2; const R = r + CH / 2, i0 = Math.floor((x - r) / CH), i1 = Math.floor((x + r) / CH), j0 = Math.floor((z - r) / CH), j1 = Math.floor((z + r) / CH), want = []; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = Math.max(Math.abs(i * CH + CH / 2 - x), Math.abs(j * CH + CH / 2 - z)); if (d < R) want.push([d, chunkAt(i, j)]); }
-  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); } on.add(c); } for (const c of chunks.values()) if (c.g) c.g.visible = on.has(c); for (const b of buildings) b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6;
+  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); if (wideOn) for (const b of c.L) far(b); } on.add(c); } for (const c of chunks.values()) if (c.g) c.g.visible = on.has(c); for (const b of buildings) b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6;
 }
+/** Дальний вид на деревню: мелочь под ногами не видна, тень бросает только крупное */
+export let wideOn = 0; export function wide(on) { wideOn = on; for (const c of chunks.values()) if (c.g) for (const b of c.L) far(b); }
+function far(b) { if (!b.mesh) return; const s = KIT[b.name].sz || [1, 1, 1], q = Math.max(...s); b.mesh.visible = !wideOn || q > .85 && !LOW.test(b.name); b.mesh.castShadow = !LOW.test(b.name) && (!wideOn || s[1] > 2.4); }
 /** Ровная площадка под новым домом: земля подтягивается к его высоте */
 export function addPad(b) {
   const w = b.m.w / 2 + 1, d = b.m.d / 2 + 1.4; pads.push({ x: b.x, z: b.z, k: b.k, s: b.s, w, d, y: b.y, R: (Math.hypot(w, d) + 3.4) ** 2 }); const q = Math.hypot(w, d) + 6; for (let i = Math.floor((b.x - q) / CH); i <= Math.floor((b.x + q) / CH); i++) for (let j = Math.floor((b.z - q) / CH); j <= Math.floor((b.z + q) / CH); j++) { const c = chunkAt(i, j); if (c.g) meshTerrain(c); for (const l of c.L) for (const e of l.L) if (Math.abs(e.x - b.x) < q && Math.abs(e.z - b.z) < q) { e.y = heightAt(e.x, e.z); setM(e); } }

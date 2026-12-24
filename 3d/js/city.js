@@ -3,9 +3,11 @@ import * as D from './data.js';
 import * as R from './game.js';
 import { STATES } from './lands.js';
 import * as Ward from './ward.js';
+import * as Clans from './clans.js';
+import * as States from './states.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
-export const fresh = () => ({ town: 0, met: [], plan: .5, deed: {}, mem: [], pal: 1, tut: {}, hunted: 0, kid: null, windy: 0, know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 1, eat: 1, heal: 1, fight: 0, store: 1, jobs: 1, mend: 1 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, court: null, cust: { mercy: 0, order: 0, deal: 0 }, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {} });
+export const fresh = () => ({ town: 0, met: [], plan: .5, deed: {}, mem: [], pal: 1, tut: {}, hunted: 0, kid: null, windy: 0, know: 0, tech: [], tries: [], name: 'Рассвет', duty: { jobs: 1, build: 1, fix: 1, stock: 1, scout: 0, gifts: 0, study: 0 }, trips: [], con: [], union: [], uname: '', vol: {}, tax: 1, log: [], ev: 30, tid: 1, jobs: [], att: null, perk: [], eq: {}, auto: { gather: 0, loot: 1, eat: 1, heal: 1, fight: 0, store: 1, jobs: 1, mend: 1 }, lastD: 0, side: {}, trust: 0, ship: 0, fair: -99, bus: { ok: 0, at: 1, seen: [] }, air: 0, court: null, cust: { mercy: 0, order: 0, deal: 0 }, acts: [], evn: 0, told: [], bosses: {}, raids: 0, bandits: 0, seenDead: [], qv: 2, wage: 0, ord: {}, spoke: {}, gov: 'chief', kin: Clans.fresh(), dip: States.fresh(), land: 0, rim: 0 });
 export const tech = id => R.S.d.tech.includes(id), who = id => D.FACTIONS[id] || D.CONTACTS[id] || STATE[id] || D.FOLKS[id] || D.FOLKS.any;
 const STATE = Object.fromEntries(Object.entries(STATES).map(([k, s], i) => [k, { ...s, hex: s.c, c: 5 + i }]));
 const mul = c => Object.fromEntries(Object.entries(c[0]).map(([k, n]) => [k, max(1, ceil(n * c[1]))]));
@@ -40,7 +42,7 @@ export const era = () => R.S.d.tech.reduce((a, t) => max(a, D.TECH[t]?.e ?? 0), 
 
 // ---------- должности ----------
 export const officer = k => R.S.folk.find(f => f.post === k), off = k => { const f = officer(k); return f ? D.OFFICES[k].pro && D.OFFICES[k].pro === f.pro || k === 'sci' && f.sec === 'teacher' ? 1.5 : 1 : 0; };
-export const hall = () => R.mine().find(s => s[1] === 'hall'), seats = () => hall() ? fmax('council', 3) : 0, temper = () => officer('premier')?.tem;
+export const hall = () => R.mine().find(s => s[1] === 'hall'), seats = () => hall() ? fmax('council', 3) + (Clans.gov('council') ? 2 : Clans.gov('realm') ? 1 : 0) : 0, temper = () => officer('premier')?.tem;
 export function appoint(k, i) { const S = R.S, old = officer(k), f = S.folk[i]; if (old) { delete old.post; old.job = 'free'; } if (f && f !== old) { if (!old && S.folk.filter(q => q.post).length >= seats()) return say('Мест в совете больше нет: улучши стол', 'bad'); f.post = k; f.job = 'post'; if (k === 'premier') f.tem ||= pick(Object.keys(D.TEMPER)); say(`${f.n}: ${D.OFFICES[k].n.toLowerCase()}`, 'good'); } R.H.sync(); }
 export const log = t => { const l = R.S.d.log; l.unshift(`День ${R.S.day}. ${t}`); l.length = min(l.length, 9); };
 /** Расставляет свободных по нуждам: еда, охрана, цеха, потом дерево и лом. Возвращает, сколько людей получили дело */
@@ -106,7 +108,7 @@ export function ally(id) { const S = R.S, d = S.d, i = d.union.indexOf(id); if (
 export function locked(id) { const n = D.SOLO.includes(id) ? 0 : D.STEP[id] || 1; if (!n) return ''; if (!R.S.d.town) return 'Сначала оснуй посёлок'; if (rank().i >= n) return ''; return `Откроется на ступени «${D.RANKS[n][0]}»`; }
 export function rank() { const S = R.S, p = S.folk.length, need = i => [[p < D.RANKS[i][1], `жителей: ${p} из ${D.RANKS[i][1]}`]]; let i = 0; if (S.d.town) D.RANKS.forEach((r, k) => { if (p >= r[1]) i = k; }); if (S.d.town) i = max(i, 1); if (!hall()) i = min(i, 1); if (i === 4 && S.d.union.length < 2) i = 3; if (i === 3 && era() < 1) i = 2; return { i, n: D.RANKS[i][0], next: [[[1, 'основать посёлок']], [...need(2), [!hall(), 'ратуша']], [...need(3), [era() < 1, 'технология второй эпохи']], [...need(4), [S.d.union.length < 2, 'два участника союза']], []][i].filter(q => q[0]).map(q => q[1]).join(' и ') }; }
 /** Радиус влияния здания в метрах сверх его размера */
-export const influence = (type, l) => 5 + l * 4 + (type === 'hall' ? D.KINDS.hall.v[l - 1] : 0) + rank().i * 2 + (tech('mason') ? 3 : 0) + R.S.d.union.length;
+export const influence = (type, l) => 5 + l * 4 + (type === 'hall' ? D.KINDS.hall.v[l - 1] + R.S.d.land * D.LANDSTEP + (Clans.gov('realm') ? 4 : 0) : 0) + rank().i * 2 + (tech('mason') ? 3 : 0) + R.S.d.union.length;
 
 // ---------- предприятия ----------
 export const choices = type => { const P = D.PRODUCE[R.kind(type)]; return P && Object.entries(P).filter(([, p]) => !p.tech || tech(p.tech)); };
@@ -118,7 +120,10 @@ export function shops(pow = 1) {
   const S = R.S; let left = S.folk.reduce((a, f) => a + (f.job === 'craft' ? f.pro === 'mech' ? 1.5 : 1 : 0), 0); const roads = S.put.filter(p => p.id === 'road'), out = [];
   S.put.forEach((p, i) => { const m = D.BUILD[p.id].make; if (!m) return; const lack = Object.keys(m.inn).find(k => (S.stock[k] || 0) < 1), road = roads.some(r => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 36); let k = 0, why = ''; if (p.off) why = 'Остановлено'; else if (lack) why = `Нет сырья: ${D.ITEMS[lack].n.toLowerCase()}`; else if (left <= 0) why = 'Нет мастеровых'; else { k = min(1, left / m.w); left -= m.w * k; } out.push({ i, id: p.id, inn: m.inn, out: m.out, off: p.off, road, k: k * pow * (road ? 1.15 : 1), why }); }); return out;
 }
-export const payroll = () => R.S.folk.reduce((a, f) => a + (f.post ? D.OFFICES[f.post].pay : 0), 0) + R.S.folk.length * D.WAGE[R.S.d.wage][1];
+export const payroll = () => R.S.folk.reduce((a, f) => a + (f.post ? D.OFFICES[f.post].pay : 0), 0) + R.S.folk.length * D.WAGE[R.S.d.wage][1] + (Clans.gov('realm') ? 12 : 0);
+/** Межевание: граница у ратуши и флагов шире. Шаг открывает ступень поселения */
+export const landWhy = () => { const n = R.S.d.land; return !R.S.d.town ? 'Сначала оснуй посёлок' : !D.LAND[n] ? 'Дальше уже чужая жизнь' : n > rank().i ? `Нужна ступень «${D.RANKS[min(4, n)][0]}»` : ''; };
+export function moreLand() { const S = R.S; if (landWhy() || !R.pay(R.less(D.LAND[S.d.land]))) return say(landWhy() || 'Не хватает материалов', 'bad'); S.d.land++; R.xp(30 * S.d.land); say(`Граница отодвинута на ${D.LANDSTEP} м`, 'good'); log('Межевые столбы переставлены'); R.H.sync(); return true; }
 /** Заказы склада: докупить до нижней отметки, продать выше верхней */
 function trade() {
   const S = R.S, st = S.stock, k = 1 + off('trade') * .1; if (!S.routes.length && !R.num('stall') && !R.num('market')) return; for (const [id, o] of Object.entries(S.d.ord)) { const p = D.ITEMS[id].p, have = floor(st[id] || 0);
