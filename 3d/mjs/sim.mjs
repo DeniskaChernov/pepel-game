@@ -1,9 +1,0 @@
-// Деревня сама по себе: await import('./js/dev.js'); rich(); (await import('./js/sim.js')).run(40). Показывает, не вымирает ли она под премьером
-export function run(days = 40, every = 4, prep) {
-  const P = window.__p3d, S = P.S, R = P.R, D = P.D, ev = R.H.event, out = [], put = (id, x, z) => { const p = { id, x, z, a: 0, hp: D.BUILD[id].hp }; S.put.push(p); P.Pl.addPlaced(p); }, dl = document.getElementById('dlg');
-  R.H.event = (k, L) => k === 'join' ? R.town().beds > R.town().pop && R.join(L) : k === 'news' ? 0 : ev(k, L); S.d.tech.length = S.folk.length = S.d.trips.length = S.d.log.length = 0; for (const o of [...P.placed]) P.Pl.removePlaced(o); S.d.evn = S.raid = 1e9; for (const k in S.stock) S.stock[k] = 0;
-  Object.assign(S.stock, { wood: 40, stone: 20, scrap: 20, can: 20, water: 20, parts: 4, tokens: 15 }); Object.assign(S, { morale: 55, day: 4, t: 7, hungry: 0, dry: 0 }); S.d.sick = 0; for (const s of R.mine()) S.b[s[0]].c = 90; put('fire', -150, -106);
-  if (prep) prep(put); else { S.folk.push(...R.newcomers(4)); S.folk.forEach(f => f.sec = null); P.C.appoint('premier', 0); for (const k in D.DUTY) S.d.duty[k] = 1; }
-  for (let i = 0; i < days; i++) { R.time(24); let g = 0; while (!dl.hidden && g++ < 9) dl.querySelector('[data-a]')?.click(); if (i % every && i < days - 1) continue; const T = R.town(), s = S.stock, c = {}; for (const p of S.put) c[p.id] = (c[p.id] || 0) + 1; out.push(`д${S.day}: люди ${T.pop}/${T.beds}, настр ${S.morale | 0}, еда ${(s.can || 0) + (s.bread || 0) | 0} (${(T.food - T.eat).toFixed(1)}), вода ${s.water | 0}, дер ${s.wood | 0}, кам ${s.stone | 0}, лом ${s.scrap | 0}, жет ${s.tokens | 0}, защ ${T.def}, тех ${S.d.tech.length}, премьер ${P.C.officer('premier')?.n || 'нет'} ${JSON.stringify(c)}`); }
-  R.H.event = ev; return out.join('\n') + '\n' + S.d.log.slice(0, 8).join(' | ');
-}
