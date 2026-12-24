@@ -14,7 +14,7 @@ export function play(shots, done) { stop(1); run = { shots, i: -1, done, cast: [
 function clear() { for (const c of run.cast) c.A ? c.A.dispose() : c.m.removeFromParent(); run.cast = []; }
 function next() {
   if (!run) return; clear(); if (run.loop && run.i + 1 >= run.shots.length) run.i = -1; const s = run.shots[++run.i]; if (!s) return stop(); run.t = 0; run.s = s; run.off = 0; s.start?.();
-  for (const q of (s.cast || []).filter(q => q.m)) { const A = new Actor(q.m, q.look); if (q.hat) A.wear(q.hat); A.move(q.mv, 1, 0); if (q.act && !q.late) A.do(q.act, { full: true, fade: .01 }); A.update(.01); X.scene.add(A.obj); run.cast.push({ ...q, A, v: 0, x0: q.x, z0: q.z, a0: q.a }); }
+  for (const q of (s.cast || []).filter(q => q.m)) { const A = new Actor(q.m, q.look); if (q.hat) A.wear(q.hat); A.move(q.mv, 1, 0); if (q.act && !q.late) A.do(q.act, { full: true, fade: .01 }); A.update(.01); A.obj.rotation.y = q.a || 0; X.scene.add(A.obj); run.cast.push({ ...q, A, v: 0, x0: q.x, z0: q.z, a0: q.a }); }
   for (const [n, x, z, a, y] of s.props || []) { const m = X.part(n); m.position.set(x, X.floorY(x, z) + y, z); m.rotation.y = a; X.scene.add(m); m.updateMatrixWorld(true); run.cast.push({ m }); }
   run.said = 0; $('cineQ').innerHTML = (s.ask || []).map((q, i) => `<button data-q="${i}">${q[0]}</button>`).join('');
   for (const [i, [m, x, z, a, mv, v]] of (s.cast || []).filter(q => !q.m).entries()) { const A = new Actor(m, look(i)); A.obj.rotation.y = a; A.move(mv || 'Idle', v ? .6 + v * .3 : 1); A.update(random() * 2); X.scene.add(A.obj); run.cast.push({ A, x, z, a, v: v || 0 }); }
