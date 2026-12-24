@@ -62,7 +62,7 @@ function raceStep(dt) {
   const r = race; if (!r) return; X.hero.busy = max(X.hero.busy, .2); r.t += dt; const E = $('skill').querySelectorAll('.rc i'); if (r.over) { if ((r.over -= dt) <= 0) finish(); return; }
   r.L.forEach((q, j) => { q.p = min(1, q.p + dt * q.v * .17 * max(.05, 1 + sin(r.t * 2.3 + q.s) * .9)); E[j].style.left = q.p * 92 + '%'; }); if (random() < dt * 5) X.snd('ui', .5); const w = r.L.findIndex(q => q.p >= 1); if (w >= 0) { r.win = w; r.over = 1; $('skill').querySelector('p').textContent = `Финиш! ${D.ROACHES[w].n}`; X.snd('good'); }
 }
-function finish() { const r = race, q = D.ROACHES[r.i], won = r.win === r.i; quit(); if (won) { const n = round(10 * q.k); R.give([['tokens', n]]); R.xp(20); mood(1); ui.dialog('Победа!', `${q.n} пришёл первым и сразу ушёл под плинтус, не дождавшись медали. Выигрыш: ${n} жетонов.`); } else ui.dialog('Проиграл', r.boom ? `${q.n} выпил отвар, понял смысл жизни и сел думать. Допинг работает не на всех.` : `${q.n} бежал красиво, но не туда. «Спорт есть спорт», — говорит судья, пересчитывая твои жетоны.`); }
+function finish() { const r = race, q = D.ROACHES[r.i], won = r.win === r.i; quit(); if (won) { const n = R.purse(10 * q.k); R.xp(20); mood(1); ui.dialog('Победа!', `${q.n} пришёл первым и сразу ушёл под плинтус, не дождавшись медали. Выигрыш: ${n} жетонов.`); } else ui.dialog('Проиграл', r.boom ? `${q.n} выпил отвар, понял смысл жизни и сел думать. Допинг работает не на всех.` : `${q.n} бежал красиво, но не туда. «Спорт есть спорт», — говорит судья, пересчитывая твои жетоны.`); }
 
 // ---------- футбол ----------
 let ball = null; export const match = () => ball;
