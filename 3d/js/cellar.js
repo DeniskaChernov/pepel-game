@@ -49,11 +49,11 @@ const USE = {
   still(c) { if ((c.w || 0) > now()) return ui.msg('Аппарат осуждающе булькает. Хватит на сегодня', ''); c.w = now() + 12; X.busy(1.4, 'Gather', at.x - 1.9, at.z - 1.9); const S = R.S; S.h.hp = min(R.maxHp(), S.h.hp + 25); S.h.thi = max(5, S.h.thi - 12); S.morale = min(100, S.morale + 1); ui.msg(pick(['Пошло мягко, как совесть у министра', 'Зрение вернулось. Проба удачная', 'Горло обожгло, душу отпустило']), 'good'); }, bunk() { X.sleep(); },
 };
 export function cand(c, f) {
-  if (!d) return; const h = X.hero; if (W.cell.on) { const k = R.S.b[id]?.cel?.k; if (hypot(f.x - at.x - 2.9, f.z - at.z + .8) < 1.5) return c(-3, { t: 'Наверх', x: at.x + 3, z: at.z - 1, do: up }); if (hypot(f.x - at.x + 1, f.z - at.z + .7) < 1.5 && k) c(1, { t: D.CELLAR[k].act, x: at.x - 1, z: at.z - .7, do: () => USE[k](R.S.b[id].cel) }); else c(2, { t: k ? 'Переделать подвал' : 'Обустроить подвал', x: h.x, z: h.z, do: menu }); return; }
+  if (!d) return; const h = X.hero; if (W.cell.on && !id) return; if (W.cell.on) { const k = R.S.b[id]?.cel?.k; if (hypot(f.x - at.x - 2.9, f.z - at.z + .8) < 1.5) return c(-3, { t: 'Наверх', x: at.x + 3, z: at.z - 1, do: up }); if (hypot(f.x - at.x + 1, f.z - at.z + .7) < 1.5 && k) c(1, { t: D.CELLAR[k].act, x: at.x - 1, z: at.z - .7, do: () => USE[k](R.S.b[id].cel) }); else c(2, { t: k ? 'Переделать подвал' : 'Обустроить подвал', x: h.x, z: h.z, do: menu }); return; }
   for (const k in doors) { const m = doors[k].position; if (hypot(m.x - f.x, m.z - f.z) < 1.9) c(.3, { t: 'В подвал', x: m.x, z: m.z, do: () => down(X.building(k)) }); }
 }
-export function step() { if (W.cell.on && !W.under(X.hero.z)) leave(); }
-export const lights = () => W.cell.on ? [[-1.6, -2.3], [1.3, -2.3]].map(([x, z]) => ({ x: at.x + x, y: 1.7, z: at.z + z, power: 26, range: 9, always: 1, prio: 1e4 })) : [];
+export function step() { if (W.cell.on && id && !W.under(X.hero.z)) leave(); }
+export const lights = () => W.cell.on && id ? [[-1.6, -2.3], [1.3, -2.3]].map(([x, z]) => ({ x: at.x + x, y: 1.7, z: at.z + z, power: 26, range: 9, always: 1, prio: 1e4 })) : [];
 /** До расстановки мира: сохранились в подвале — просыпаемся у люка */
 export function fix() { d = R.S.d.dig = { at: null, ...R.S.d.dig }; W.cell.on = 0; id = null; if (room) empty(); if (d.at) { Object.assign(X.hero, d.at); Object.assign(R.S.h, d.at); d.at = null; } }
 /** Кнопки в окне здания */
