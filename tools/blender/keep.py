@@ -37,7 +37,7 @@ def safe():
     b.cyl((-.3, .92, .5), (-.3, .92, .545), .1, seg=20, layer='plain', col='e8e4d8'); b.cyl((-.3, .92, .545), (-.3, .92, .56), .05, seg=14, layer='plain', col='1e2022'); [b.cyl((s * .57, y, .36), (s * .57, y + .16, .36), .035, seg=10, layer='rust', col='3a4440') for s in (-1,) for y in (.35, 1.2)]
     [post(b, x, z, 2.02 if z > 0 else 2.16, .04, DK) for x in (-.88, .88) for z in (-.7, .7)]; 
     with b.at(0, 2.12, 0, 0, 1, 6): [b.box((-1.1 + i * .37, 0, -.95), (-.75 + i * .37, .03, .95), 'corrug', ['6a7a74', '748680'][i % 2], .006, bottom=True) for i in range(6)]
-    b.box((-.5, 1.2, .5), (.0, 1.42, .508), 'plain', 'f0e4c4', .002, bottom=True); text(b, 'НЕ ЛЕЗЬ', -.25, 1.27, .509, .1, 'plain', 'a02a1c', .003); [b.box((.7 + i * .02, .15 + i * .05, .3), (.86, .19 + i * .05, .48), 'rust', 'd8b050', .006) for i in range(2)]; b.meta = dict(box=[2.0, 1.7]); b.done('safe')
+    b.box((-.5, 1.2, .5), (.0, 1.42, .508), 'plain', 'f0e4c4', .002, bottom=True); text(b, 'НЕ ЛЕЗЬ', -.25, 1.27, .509, .1, 'plain', 'a02a1c', .003); [b.box((.7 + i * .02, .15 + i * .05, .3), (.86, .19 + i * .05, .48), 'rust', 'd8b050', .006) for i in range(2)]; b.meta = dict(box=[2.0, 1.7]); b.done('strongbox')
 def boiler():
     b = B(); b.box((-1.9, 0, -1.2), (1.9, .16, 1.2), 'concrete', 'a4a298', .03); b.box((-1.8, .16, -1.1), (1.8, 2.3, -.95), 'brick', B_, .02); b.box((-1.8, .16, -1.1), (-1.6, 2.3, .9), 'brick', B_, .02)
     b.cyl((-1.1, 1.05, 0), (1.0, 1.05, 0), .68, seg=26, layer='rust', col='6a5a50'); [b.cyl((x, 1.05, 0), (x + .07, 1.05, 0), .71, seg=26, layer='rust', col='4a4440') for x in (-1.0, -.1, .8)]; [b.box((x - .1, .16, -.5), (x + .1, .5, .5), 'brick', '8a5a48', .02) for x in (-.8, .7)]
@@ -87,7 +87,7 @@ def scare():
     b.lathe([(0, 1.62), (.09, 1.64), (.17, 1.74), (.18, 1.86), (.14, 1.98), (0, 2.02)], 'fabric', 'dcc49a', 18); [b.cyl((s * .06, 1.86, .155), (s * .062, 1.86, .185), .024, seg=10, layer='plain', col='1e1a18') for s in (1, -1)]; b.tube([(-.08, 1.755, .155), (-.04, 1.735, .17), (0, 1.75, .175), (.04, 1.73, .17), (.08, 1.755, .155)], .006, 5, 'plain', '2a1e18')
     b.cyl((0, 1.95, 0), (0, 1.965, 0), .3, .29, 20, 'fabric', '6a5a3a'); b.cyl((0, 1.96, 0), (0, 2.16, 0), .16, .12, 16, 'fabric', '6a5a3a'); b.cyl((0, 1.97, 0), (0, 2.01, 0), .166, seg=16, layer='fabric', col=RD); b.tube([(.6, 1.4, .02), (.62, 1.1, .05), (.6, 1.02, .02)], .006, 5, 'rust', '4a4a4a'); [b.cyl((x, .94, .03), (x, 1.06, .03), .05, seg=12, layer='rust', col='b8bcb8') for x in (.6,)]
     for x, z in ((-.5, .3), (.45, -.3), (.35, .45)): [b.patch((x, .02, z), (.12 * cos(a), .16, .12 * sin(a)), (.07 * -sin(a), .0, .07 * cos(a)), 'plain', '6a9a4a', both=True) for a in np.linspace(0, 5.5, 6)]
-    b.meta = dict(box=[1.2, .8]); b.done('scare')
+    b.meta = dict(box=[1.2, .8]); b.done('scarecrow')
 def hero():
     b = B(); b.box((-.9, 0, -.9), (.9, .22, .9), 'slabs', 'b0aca0', .03); b.box((-.7, .22, -.7), (.7, 1.3, .7), 'slabs', 'c4c0b2', .04); b.box((-.78, 1.3, -.78), (.78, 1.44, .78), 'slabs', 'b0aca0', .03); g = '8a7a4a'
     with b.at(0, 1.44, 0):
@@ -162,7 +162,7 @@ def alarm():
     for a in (0, 120, 240):
         with b.at(0, 3.62, 0, a, 1, 90): b.lathe([(.05, .1), (.07, .28), (.13, .45), (.27, .62), (.29, .63), (.25, .58), (.1, .4), (.0, .3)], 'paint', 'd84a34', 22)
     b.cyl((0, 3.45, 0), (0, 3.85, 0), .1, seg=14, layer='rust', col='3a4246'); b.cyl((0, 3.85, 0), (0, 4.02, 0), .09, .07, 14, LAMP, 'ff4a34'); b.box((-.2, 1.0, .33), (.2, 1.5, .42), 'paint', 'd8b83a', .02, bottom=True); b.cyl((0, 1.22, .42), (0, 1.22, .47), .11, seg=20, layer='paint', col='c82a1e'); text(b, 'ОРАТЬ СЮДА', 0, 1.42, .421, .055, 'plain', '1a1a1a', .002); b.meta = dict(box=[1.3, 1.3], light=[0, 4, 0]); b.done('alarm')
-F = dict(icehouse=icehouse, woodshed=woodshed, safe=safe, boiler=boiler, dump=dump, barrow=barrow, scare=scare, selfie=hero, inn=inn, kettle=kettle, press=press, showcase=showcase, jail=jail, balloon=balloon, alarm=alarm)
+F = dict(icehouse=icehouse, woodshed=woodshed, strongbox=safe, boiler=boiler, dump=dump, barrow=barrow, scarecrow=scare, selfie=hero, inn=inn, kettle=kettle, press=press, showcase=showcase, jail=jail, balloon=balloon, alarm=alarm)
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
