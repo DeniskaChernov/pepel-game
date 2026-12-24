@@ -27,19 +27,23 @@ const tinted = {}; const matOf = p => { const lit = /^ward_|yolka|wonder|tunnel|
 export const relight = (o, on) => o.mesh?.children.forEach(c => { if (c.isMesh) c.material = on ? matOf(o.p) : dark(o.p.tint); }); const dark = t => tinted['off' + (t || '')] ||= worldMat({ tint: t || '#ffffff', lit: 0 });
 export function addPlaced(p) {
   const k = KIT[p.id] || {}, y = baseY(p.id, p.x, p.z), o = { p, x: p.x, z: p.z, y, half: k.box ? max(k.box[0], k.box[1]) / 2 : k.r || .3, cs: [] }; if (PAVED[p.id]) { o.half = .2; o.mesh = new THREE.Group(); placed.push(o); return o; }
-  const m = o.mesh = new THREE.Group(); m.add(part(p.id, matOf(p))); m.position.set(p.x, y, p.z); m.rotation.y = p.a; if (k.spin) { o.spin = part(k.spin[0], matOf(p)); o.spin.position.set(...k.spin.slice(1)); m.add(o.spin); } if (p.id === 'turret') { o.top = part('turret_top', mat('prop')); o.top.position.y = .95; m.add(o.top); } X.scene.add(m); if (D.BUILD[p.id]?.deck) W.decks.push(o.deck = { x: p.x, z: p.z, s: sin(p.a), k: cos(p.a), hw: k.box[0] / 2 + .06, hd: k.box[1] / 2, y });
+  const m = o.mesh = new THREE.Group(); m.add(part(KIT[p.id + (p.l || '')] ? p.id + (p.l || '') : p.id, matOf(p))); m.position.set(p.x, y, p.z); m.rotation.y = p.a; if (k.spin) { o.spin = part(k.spin[0], matOf(p)); o.spin.position.set(...k.spin.slice(1)); m.add(o.spin); } if (p.id === 'turret') { o.top = part('turret_top', mat('prop')); o.top.position.y = .95; m.add(o.top); } X.scene.add(m); if (D.BUILD[p.id]?.deck) W.decks.push(o.deck = { x: p.x, z: p.z, s: sin(p.a), k: cos(p.a), hw: k.box[0] / 2 + .06, hd: k.box[1] / 2, y });
   const wall = /^([sm]?wall|m?gate)$/.test(p.id) ? 2 : /^(fence_|wire)/.test(p.id) ? 1 : 0, at = (dx, q) => W.addCollider({ x: p.x + dx * cos(p.a), z: p.z - dx * sin(p.a), wall, ...q }); if (k.gate) o.cs = [at(0, { w: 3, d: .3, a: p.a, gate: 1 })]; else if (k.arch) o.cs = [at(-3.5, { r: .55 }), at(3.5, { r: .55 })]; else if (!k.flat) o.cs = [at(0, k.box ? { w: k.box[0], d: k.box[1], a: p.a } : { r: k.r || .4 })]; placed.push(o); return o;
 }
 export function hitPlaced(o, d) { if (!placed.includes(o) || PAVED[o.p.id]) return; o.p.hp -= d; X.chips(o.x, o.y + .8, o.z, [.45, .32, .2]); X.snd('chop', .5); burst(o.x, o.y + .8, o.z, o.p.hp > 0 ? 3 : 18, /wall|tower|well/.test(o.p.id) ? [.5, .5, .48] : [.45, .32, .2], o.p.hp > 0 ? 2.2 : 4, .13); if (o.p.hp <= 0) { removePlaced(o); ui.msg(`Разрушено: ${D.BUILD[o.p.id].n}`, 'bad'); } }
 export function removePlaced(o) { placed.splice(placed.indexOf(o), 1); S.put.splice(S.put.indexOf(o.p), 1); o.mesh.removeFromParent(); o.cs.forEach(W.removeCollider); if (o.deck) { W.decks.splice(W.decks.indexOf(o.deck), 1); ashore(X.hero); S.cars.forEach(ashore); } if (PAVED[o.p.id]) W.pave(ways(), 1); X.sync(); }
 /** Расчистка под стройку: деревья и камни на месте идут в дело */
 let crew = 0; const got = (k, n) => crew ? S.stock[k] = (S.stock[k] || 0) + n : R.add(k, n);   // бригада сносит материал на склад, герой кладёт в сумку
-function clearNodes(x, z, r, ok) { for (const q of W.nodes.values()) if (!q.gone && abs(q.x - x) < r && abs(q.z - z) < r && (ok ? ok(q) : hypot(q.x - x, q.z - z) < r)) { if (q.kind === 'tree') { got('wood', 2); felled++; } else if (q.kind === 'rock') got('stone', 2); W.hideNode(q); S.gone[q.id] = 1e6; } } let felled = 0;
+const wide = q => q.r > 1.8 ? q.r * .75 : 0;   // развалины и остовы шире дерева: мешают стройке и краем
+function clearNodes(x, z, r, ok) { for (const q of W.nodes.values()) if (!q.gone && abs(q.x - x) < r + wide(q) && abs(q.z - z) < r + wide(q) && (ok ? ok(q) : hypot(q.x - x, q.z - z) < r + wide(q))) { if (q.kind === 'tree') { got('wood', 2); felled++; } else if (q.kind === 'rock') got('stone', 2); W.hideNode(q); S.gone[q.id] = 1e6; } } let felled = 0;
 export function addHouse(n, cut) {
   const b = new W.Building(n), k = b.m; let y = 0; for (const [a, c] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = b.toWorld(a * k.w / 2, c * k.d / 2, {}); y += W.heightAt(q.x, q.z) / 5; } b.y = y + .02; W.addPad(b); b.obj.position.y = b.y; b.obj.updateMatrixWorld(true); W.buildings.push(b); myDyn.push(b); X.scene.add(b.obj);
-  if (cut) clearNodes(b.x, b.z, b.R + 1, q => W.buildingAt(q.x, q.z, 1.2) === b);
+  if (cut) clearNodes(b.x, b.z, b.R + 1, q => W.buildingAt(q.x, q.z, 1.2 + wide(q)) === b);
 }
-export function enter() { S = R.S; for (const n of S.built) if (R.regOf(n[0]) === W.REG) addHouse(n); for (const p of S.put) if (R.here(p)) addPlaced(p); W.pave(ways()); }
+export function enter() { S = R.S; for (const n of S.built) if (R.regOf(n[0]) === W.REG) addHouse(n); for (const p of S.put) if (R.here(p)) addPlaced(p); W.pave(ways());
+  // мир оброс развалинами позже, чем построены старые посёлки: на своей земле их нет
+  const own = [...myDyn, ...placed]; for (const q of W.nodes.values()) if (/^(wr_|derel|body|skelet|crater|barrier|grave2)/.test(q.name) && own.some(o => hypot(o.x - q.x, o.z - q.z) < (o.R || 2) + q.r + 1)) W.hideNode(q);
+}
 
 // ---------- призрак ----------
 /** Фасад к ближайшей дороге, если она рядом */

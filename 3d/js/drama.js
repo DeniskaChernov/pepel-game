@@ -5,13 +5,12 @@ import * as D from './data.js';
 import * as R from './game.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
-import * as Beast from './beast.js';
 import * as Daily from './daily.js';
 
 const { hypot, sin, cos, min, max, floor, random } = Math, pick = L => L[random() * L.length | 0], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => max(a, min(b, v));
 let X, d; export const init = ctx => { X = ctx; };
 const fresh = () => ({ imp: null, impAt: 7, cult: 0, cultAt: 0, dog: null, last: 0, pop: 0, spyAt: 0 });
-export function enter() { const S = R.S; d = S.d.dr = { ...fresh(), ...S.d.dr }; Object.assign(T, { t: 0, calm: 0, phase: 'build', hp: S.h.hp }); night = null; X.hero.guts = 0; if (d.dog) callDog(); }
+export function enter() { const S = R.S; d = S.d.dr = { ...fresh(), ...S.d.dr }; Object.assign(T, { t: 0, calm: 0, phase: 'build', hp: S.h.hp }); night = null; X.hero.guts = 0; }
 const mood = n => { R.S.morale = clamp(R.S.morale + n, 0, 100); }, here = () => R.S.folk.filter(f => f.job !== 'away' && f.job !== 'mate'), home = () => X.homes()[0];
 const gone = f => { const i = R.S.folk.indexOf(f); if (i >= 0) R.S.folk.splice(i, 1); R.H.sync(); }, fem = f => f.m === 'hero_f', g = (f, a, b) => fem(f) ? b : a;
 
@@ -75,7 +74,6 @@ function smear(c) { X.busy(1.5, 'Gather', c.x, c.z); X.after(1.4, () => { X.hero
 function gutsStep(dt) { const h = X.hero; if (!(h.guts > 0)) return; h.guts -= dt * (1 + X.wet() * 5 + (h.noise > 18 ? 9 : 0)); if (random() < dt * 5) X.puff(h.x, X.floorY(h.x, h.z) + 1 + random(), h.z, { life: 1.2, size: .16, vy: .5, spread: .5, a: .45, col: [.32, .36, .12] }); if (h.guts <= 0) { h.guts = 0; ui.msg('Запах выветрился: мертвецы снова тебя чуют', 'bad'); } }
 export function near(cand, f) {
   const h = X.hero; if (!(h.guts > 20)) for (const c of X.corpses) if (!c.man && c.type && !c.beast && c.t > 2) { const q = dist(c, f); if (q < 1.5) cand(q + .3, { t: 'Намазаться потрохами', x: c.x, z: c.z, do: () => smear(c) }); }
-  const b = Beast.pet; if (b && dist(b, f) < 1.3 && !X.foes.some(e => dist(e, h) < 10)) cand(dist(b, f) + .5, { t: `Погладить (${d.dog.n})`, x: b.x, z: b.z, do: () => { X.busy(1.1, 'Gather', b.x, b.z); X.snd('bark'); if (d.dog.pat !== R.S.day) { d.dog.pat = R.S.day; mood(3); X.float(b.x, X.floorY(b.x, b.z) + 1.3, b.z, 'Настроение +3', '#ffc233'); } } });
 }
 
 // ---------- режиссёр: после драки даёт выдохнуть, в долгой тишине нагнетает ----------
@@ -140,15 +138,6 @@ export function sect(i, f) {
     ['Махнуть рукой', () => { d.cult = min(100, d.cult + 8); if (i === 2) { d.cultAt = 0; d.cult = 30; const b = home(); if (b) X.raid(b, 12, 1); mood(-10); } }]], f);
 }
 
-// ---------- пёс ----------
-const DOGS = ['Шарик', 'Борщ', 'Полковник', 'Пельмень', 'Гроза', 'Налог'];
-export function meetDog() { if (d.dog) return false; const n = pick(DOGS); ui.dialog('Хвост в кустах', 'Под опрокинутой тележкой сидит пёс. Рёбра наружу, одно ухо торчит, второе передумало. Рычит, но хвост выдаёт.', [['Поделиться тушёнкой', () => { if (!R.pay({ can: 1 }) && !R.pay({ meat: 1 })) return ui.msg('Поделиться нечем. Пёс понимает. Это хуже всего', 'bad'); d.dog = { n, lv: 1, day: R.S.day }; callDog(); mood(8); R.xp(40); X.snd('bark'); ui.dialog(n, `Пёс съел банку вместе с этикеткой и решил, что теперь ты его. Зовут ${n}: так написано на ошейнике.\n\nОн чует мертвецов заранее, грызёт их и находит вещи. И он не умрёт. Это единственное, что здесь гарантировано.`, [['Пошли, брат']]); }], ['Пройти мимо', () => mood(-3)]]); return true; }
-function callDog() { const h = X.hero; Beast.adopt(h.x - 1.5, h.z + 1); }
-let sniff = 60, growl = 0; function dogStep(dt) {
-  const b = Beast.pet; if (!b || !d.dog) return; const h = X.hero; growl -= dt; sniff -= dt; if (growl <= 0) { const e = X.foes.find(e => dist(e, h) < 24 && dist(e, h) > 9 && !(e.seen > 0)); if (e) { growl = 14; X.snd('bark'); X.float(b.x, X.floorY(b.x, b.z) + 1.2, b.z, 'Р-р-р! Рядом мёртвые', '#ffc233', 1.8); } }
-  if (sniff <= 0) { sniff = 110 + random() * 90; if (!h.car && !X.zoneAt(h.x, h.z) && b.v > .5) { const L = [pick([['cloth', 2], ['ammo9', 3], ['tokens', 4], ['scrap', 3], ['can', 1], ['bandage', 1]])]; R.give(L); X.float(b.x, X.floorY(b.x, b.z) + 1.2, b.z, `${d.dog.n} что-то откопал`, '#7bd06a', 1.8); d.dog.f = (d.dog.f || 0) + 1; d.dog.lv = min(5, 1 + floor(d.dog.f / 6)); } }
-}
-export const bite = () => 9 + (d.dog?.lv || 1) * 4;
 
 // ---------- прохожие ----------
 const WHO = [
@@ -172,6 +161,6 @@ export function meet(m) { const q = m.pass; ui.dialog(m.n, X.hero.guts > 0 ? '«
 
 // ---------- общее ----------
 export function dawn() { if (!d) return; lastDawn(); if (!R.S.d.town) return; impDawn(); strain(); cultDawn(); const L = R.S.folk.filter(f => f.spy); if (L.length && random() < .35) { R.S.raid = max(R.S.day + 1, R.S.raid - 1); ui.msg('Кто-то жёг ночью фонарь со стены. Соседи знают, где у нас дыры', 'bad'); d.spyAt = R.S.day; } }
-export function step(dt) { if (!d) return; direct(dt); gutsStep(dt); dogStep(dt); passStep(dt); lastStep(); }
+export function step(dt) { if (!d) return; direct(dt); gutsStep(dt); passStep(dt); lastStep(); }
 export const acts = { probe: a => probe(a) };
 export const advice = () => d && (imp() ? ['Среди нас чужой', `Улик: ${d.imp.k.length} из 3. С каждой ночью он наглеет`, 'probe', 'Следствие'] : d.spyAt && R.S.day - d.spyAt < 4 && R.S.folk.some(f => f.spy) ? ['Кто-то сигналит соседям', 'Допроси людей, пока не пришёл набег', 'probe', 'Следствие'] : null);

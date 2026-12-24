@@ -24,12 +24,12 @@ def arches(o, zw, r, W):
 def act(o): bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 def cabin(z0, z1, z2, z3, y0, y1, hb, ht, pil=(.5,), rake=0):
     """Остекление: низ z0..z3 (перёд..зад), крыша z1..z2; pil — стойки по длине борта."""
-    rows = [(0., 0), (.12, 0), (.84, 0), (1., 0), (1.05, .13), (1.07, .5)]; e = .035; cols = []
+    rows = [(0., 0), (.07, 0), (.89, 0), (1., 0), (1.05, .13), (1.07, .5)]; e = .035; cols = []
     side = [0, e] + [q for p in pil for q in (p - e * .8, p + e * .8)] + [1 - e, 1]
     for a in side: cols.append(('r', a))
-    for a in (.09, .91): cols.append(('b', a))
+    for a in (.05, .95): cols.append(('b', a))
     for a in side[::-1]: cols.append(('l', a))
-    for a in (.09, .91): cols.append(('f', a))
+    for a in (.05, .95): cols.append(('f', a))
     V, n = [], len(cols)
     for t, ins in rows:
         tt = min(t, 1); zf, zb, h = z0 + (z1 - z0) * tt, z3 + (z2 - z3) * tt, hb + (ht - hb) * tt; y = y0 + (y1 - y0) * t; cz = (zf + zb) / 2; k = 1 - ins
@@ -42,12 +42,12 @@ def cabin(z0, z1, z2, z3, y0, y1, hb, ht, pil=(.5,), rake=0):
     F, M = [], []
     for j in range(len(rows) - 1):
         for i in range(n):
-            i2 = (i + 1) % n; F.append((j * n + i, j * n + i2, (j + 1) * n + i2, (j + 1) * n + i)); a, b_ = cols[i], cols[i2]; gl = j == 1 and a[0] == b_[0] and (abs(b_[1] - a[1]) > .1); M.append(1 if gl else 0)
+            i2 = (i + 1) % n; F.append((j * n + i, j * n + i2, (j + 1) * n + i2, (j + 1) * n + i)); a, b_ = cols[i], cols[i2]; gl = j == 1 and a[0] == b_[0] and (abs(b_[1] - a[1]) > .1); M.append(1 if gl else 2 if j == 1 else 0)
     V.append((0, rows[-1][0] * (y1 - y0) + y0 + .01, (z1 + z2) / 2)); c = len(V) - 1; F += [((len(rows) - 1) * n + i, (len(rows) - 1) * n + (i + 1) % n, c) for i in range(n)]; M += [0] * n; return obj(V, F, 1, mats=M)
 class Car:
     def __init__(s, name, paint): s.b = B(); s.n, s.p = name, paint; s.t = []
     def surf(s, o, paint=None, col2=None):
-        p = paint or s.p; s.b.mesh(o, lambda c, n, m: (GLASS, '26323a') if m == 1 and o.get('cab') else ('plain', '191a1b') if m == 1 else ('paint', col2(c, n) if col2 else p), angle=38); dg = bpy.context.evaluated_depsgraph_get(); s.t.append(BVHTree.FromObject(o, dg)); 
+        p = paint or s.p; s.b.mesh(o, lambda c, n, m: (GLASS, '26323a') if m == 1 and o.get('cab') else ('plain', '191a1b') if m == 1 else ('paint', '202224') if m == 2 and o.get('cab') else ('paint', col2(c, n) if col2 else p), angle=38); dg = bpy.context.evaluated_depsgraph_get(); s.t.append(BVHTree.FromObject(o, dg)); 
     def hit(s, o, d):
         best = None
         for t in s.t:
@@ -74,7 +74,7 @@ class Car:
                 if h is None: return
                 G.append(h[0] + h[1] * off); N.append(h[1])
         W = n + 1; f = np.cross(G[1] - G[0], G[W] - G[0]) @ N[0] > 0; s.b.add(G, N, [(i / n, j / n) for j in range(n + 1) for i in range(n + 1)], [((j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i) if f else (j * W + i, (j + 1) * W + i, (j + 1) * W + i + 1, j * W + i + 1)) for j in range(n) for i in range(n)], layer, col)
-    def fin(s, L_, W, H, wz, wr, wx, **k): s.b.meta = dict(L=L_, W=W, H=H, wz=wz, wr=wr, wx=wx, **k); s.b.done('car_' + s.n)
+    def fin(s, L_, W, H, wz, wr, wx, **k): import dress; dress.up(s, L_, W, wz, wr, wx); s.b.meta = dict(L=L_, W=W, H=H, wz=wz, wr=wr, wx=wx, **k); s.b.done('car_' + s.n)
 def common(c, W, zf, zr, belt, hy=.62, ry=.72, doors=(), lw=.17, grille=True, plate='А 041 УЕ'):
     b = c.b
     for sg in (1, -1):
@@ -135,14 +135,24 @@ def vehicles():
     c = boxy('bus', 'd6b24a', 10.2, 1.24, 2.95, (3.3, -2.9), .48, .45, 1.35, [(3.5, 4.4)] + [(z, z + 1.25) for z in np.arange(-4.7, 2.2, 1.38)], '4a5a4a'); b = c.b; b.box((-.7, 2.95, -3), (.7, 3.15, -1), 'paint', 'c8a848', .05); b.box((-.8, 2.55, 5.05 - .45), (.8, 2.85, 4.75), 'plain', '161718', .02, bottom=True); text(b, '7 ВОКЗАЛ', 0, 2.6, 4.78, .22, LAMP, 'ffb040', .02); [c.strip([(3, 2.5, z), (3, .5, z)], (-1, 0, 0), .03, seg=10) for z in (3.55, 4.45, 3.98)]; c.fin(10.3, 2.5, 3.1, [3.3, -2.9], .48, 1.06)
     c = boxy('truck', '4a6a8a', 2.3, 1.1, 2.35, (.25,), .46, .5, 1.35, [(-.55, .55)], None, cargo=1); b = c.b; b.box((-.42, .55, -5.2), (.42, .8, -1.1), 'rust', '5a5a5a', .03, 3, bottom=True); b.box((-1.2, .85, -5.4), (1.2, 3.1, -1.25), 'corrug', 'c8ccc8', .04, .9, bottom=True); [b.box((x, .85, -5.44), (x + .05, 3.1, -5.38), 'rust', '9a9a9a', .01, bottom=True) for x in (-.03, -1.18, 1.13)]; [b.cyl((x, .75, -2.1), (x, .75, -1.35), .26, seg=12, layer='rust', col='8a8a8a') for x in (-.95, .95)]
     for q in (1, -1): text(b, 'СЕВЕРТРАНС', 1.205 * q, 1.8, -3.3, .48, 'paint', '2f4a6a', .01, 90 * q)
-    c.b.p = [(x, y, z + 2.1) for x, y, z in c.b.p]; c.fin(7.6, 2.4, 3.1, [2.35, -1.7], .46, .98)
+    c.fin(7.6, 2.4, 3.1, [2.35, -1.7], .46, .98)
+    c.b.p = [(x, y, z + 2.1) for x, y, z in c.b.p]
     for nm, r, w in (('wheel', .31, .2), ('wheel_big', .46, .28)):
         b = B()
         with b.at(0, 0, 0, 0, 1, 0, -90): tire(b, r, w)
         b.meta = dict(r=r, noground=1); b.done(nm)
 def tire(b, r, w):
-    h = w / 2; b.lathe([(r * .62, -h), (r * .93, -h), (r, -h * .7), (r, h * .7), (r * .93, h), (r * .62, h)], 'plain', '232324', 22); b.lathe([(r * .62, h), (r * .58, h * .5), (r * .2, h * .45), (.02, h * .7)], 'rust', 'b4b6b6', 16); b.lathe([(.02, -h * .7), (r * .2, -h * .45), (r * .58, -h * .5), (r * .62, -h)], 'rust', '8a8c8c', 16)
-    for i in range(5): a = i * 1.2566; b.cyl((math.cos(a) * r * .28, h * .4, math.sin(a) * r * .28), (math.cos(a) * r * .28, h * .62, math.sin(a) * r * .28), .018, seg=6, layer='rust', col='5a5a5a')
+    """Шина с грунтозацепами и штампованный диск."""
+    h = w / 2; b.lathe([(r * .62, -h), (r * .9, -h), (r * .965, -h * .72), (r * .965, h * .72), (r * .9, h), (r * .62, h)], 'plain', '232324', 22)
+    for i in range(18):
+        for sg in (1, -1):
+            a = (i + (.5 if sg > 0 else 0)) / 18 * 2 * math.pi; ca, sa = math.cos(a), math.sin(a); t = np.array([-sa, 0, ca]) * r * .085; q = np.array([ca, 0, sa]); y0, y1 = sg * h * .06, sg * h * .92
+            V = [q * r * k + np.array([0, y, 0]) + t * s_ for k, y in ((.955, y0), (1.0, y0), (.985, y1), (.9, y1)) for s_ in (-1, 1)]
+            for f in ((2, 3, 5, 4), (0, 1, 3, 2), (4, 5, 7, 6), (0, 2, 4, 6), (1, 7, 5, 3)):
+                n = np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]]); o = sum(V[i_] for i_ in f) / 4 - (q * r * .93 + np.array([0, sg * h * .5, 0])); g = f if n @ o > 0 else f[::-1]; b.add([V[i_] for i_ in g], [n if n @ o > 0 else -n] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 1, 2, 3)], 'plain', '1c1c1d')
+    b.lathe([(r * .62, h), (r * .6, h * .86), (r * .56, h * .5), (r * .36, h * .3), (r * .2, h * .62), (.02, h * .66)], 'rust', 'b4b6b6', 20); b.lathe([(.02, -h * .7), (r * .2, -h * .45), (r * .58, -h * .5), (r * .62, -h)], 'rust', '8a8c8c', 16)
+    for i in range(5): a = i * 1.2566; b.cyl((math.cos(a) * r * .28, h * .4, math.sin(a) * r * .28), (math.cos(a) * r * .28, h * .7, math.sin(a) * r * .28), .018, seg=6, layer='rust', col='5a5a5a')
+    for i in range(6): a = i * 1.0472 + .4; b.cyl((math.cos(a) * r * .46, h * .3, math.sin(a) * r * .46), (math.cos(a) * r * .46, h * .44, math.sin(a) * r * .46), r * .055, seg=8, layer='plain', col='141414')
 
 # ================= ПРИРОДА =================
 def sph(p, c, up=.35): v = norm(np.asarray(p) - np.asarray(c)); return norm(v + np.array([0, up, 0]))

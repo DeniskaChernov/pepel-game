@@ -7,7 +7,7 @@ import * as C from './city.js';
 import * as Ward from './ward.js';
 
 export let S = null;
-export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() {} };     // сообщения наружу (заполняет main.js)
+export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() {}, squad: () => 0 };     // сообщения наружу (заполняет main.js)
 const { min, max, floor, round, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1));
 const say = (t, k) => H.msg(t, k);
 
@@ -27,7 +27,7 @@ function deepState() { return { mail: [], mailOld: [], course: null, courseDay: 
 // ---------- инвентарь: ячейки {id, n, d — прочность} ----------
 export let base = false; export const setBase = v => base = v;                 // герой на своей земле: доступны общие запасы
 export const count = id => S.inv.reduce((a, s) => a + (s.id === id ? s.n : 0), 0), avail = id => count(id) + (base ? floor(S.stock[id] || 0) : 0);
-export const weight = () => S.inv.reduce((a, s) => a + D.ITEMS[s.id].w * s.n, 0), maxW = () => 32 + S.sk.survival * 5 + (perk('mule') ? 20 : 0) + gear('bag'), maxHp = () => 100 + S.sk.vitality * 20 - (S.d.inf >= 50 && S.d.end !== 'sym' ? 15 : 0);
+export const weight = () => S.inv.reduce((a, s) => a + D.ITEMS[s.id].w * s.n, 0), maxW = () => 32 + S.sk.survival * 5 + (perk('mule') ? 20 : 0) + gear('bag') + H.squad(), maxHp = () => 100 + S.sk.vitality * 20 - (S.d.inf >= 50 && S.d.end !== 'sym' ? 15 : 0);
 export function add(id, n = 1, d = 100) {
   if (n <= 0) return; const I = D.ITEMS[id]; if (I.wpn) for (let i = 0; i < n; i++) S.inv.push({ id, n: 1, d }); else { const s = S.inv.find(s => s.id === id); s ? s.n += n : S.inv.push({ id, n }); }
   if ((I.wpn || I.eat || I.med || I.use) && !S.hot.includes(id) && S.hot.length < 6) S.hot.push(id); S.got[id] = (S.got[id] || 0) + n; if (I.wpn && !S.wpn) S.wpn = id; check();

@@ -7,6 +7,7 @@ import * as Cine from './cine.js';
 import * as Bots from './bots.js';
 import * as Dead from './dead.js';
 import * as Drama from './drama.js';
+import * as Dog from './dog.js';
 import { STATES, who } from './lands.js';
 import * as Globe from './globe.js';
 
@@ -30,7 +31,7 @@ export function scene(k, foes = true) {
 // ---------- события ----------
 const talk = (n, t, a, who) => ui.dialog(n, t, a, who), res = (n, t) => ui.dialog(n, t, [['Живём дальше']]);
 export const EVENTS = {
-  dog() { if (!Drama.meetDog()) EVENTS.stash(); },
+  dog() { if (!Dog.meet()) EVENTS.stash(); },
   walkers() { const p = spot(16, 28); if (!p) return; const L = Drama.group(p); ui.msg(`Навстречу идёт ${L[0].n.toLowerCase()}. Живой, что подозрительно`, 'good'); },
   scene() { const S = R.S, F = S.d.scn ||= [], q = Object.keys(SCENES).filter(k => !F.includes(k)); if (!q.length || X.zoneAt(X.hero.x, X.hero.z)) return EVENTS.stash(); const k = pick(q); F.push(k); scene(k); },
   knock() { if (!night() || !W.buildingAt(X.hero.x, X.hero.z)) return EVENTS.voice(); X.snd('knock'); X.after(1.3, () => { X.snd('knock'); talk('Тук. Тук. Тук.', 'Кто-то стучит в дверь. Вежливо, костяшками, с одинаковыми паузами. Вежливые сейчас страшнее всех.', [['Открыть', () => { if (random() < .5) { X.snd('scream'); R.S.h.st = 0; for (let i = 0; i < 3; i++) { const p = X.free(X.hero.x, X.hero.z, 9); if (p) X.spawn(p.x, p.z, 'zombie_f', null, i ? null : 'shade').seen = 12; } res('Ну ты и дебил', 'За дверью стояло то, что стучать умеет, а разговаривать разучилось. Оно привело друзей.'); } else { R.give([['bread', 2], ['tokens', 6]]); res('Соседка', '«Соли не будет?» Старушка с дробовиком меняет соль на хлеб и уходит в темноту. Где она живёт, ты так и не понял. Ближайший дом сгорел в прошлом году.'); } }], ['Спросить «Кто?»', () => { X.snd('whisper'); R.S.d.know += 2; res('Кто?', '«Кто?» — переспросили снаружи твоим голосом. С той же интонацией. Потом ушли. Утром на пороге нашлись мокрые следы. Они вели только внутрь.\n\nЗнания +2.'); }], ['Сидеть тихо', () => { X.hero.quiet = 60; res('Тишина', 'Стучали до рассвета. Последние полчаса уже не в дверь, а в пол. Снизу. Подвала тут нет.'); }]]); }); },

@@ -374,8 +374,8 @@ function populate() {
 
 /** Мелочи мира: папоротник и находки в лесу, цветы на лугу, брошенные вещи у дорог. Случайность своя (hash), ресурсов нет: старые сохранения не сдвигаются */
 let LQ = 1; function litter(ok, near) {
-  const WOOD = ['logmoss', 'anthill', 'twigs', 'fern', 'twigs', 'camp', 'fern', 'logmoss', 'stand', 'fern', 'twigs', 'picnic', 'fern', 'logmoss', 'case', 'fern'], SIDE = ['tires', 'case', 'twigs', 'cart', 'mattress', 'boxes', 'pram', 'bags', 'pallet', 'bags', 'tires', 'case'], TOWN = ['bags', 'boxes', 'pallet', 'bags', 'mailbox', 'cart', 'vending', 'boxes', 'pram', 'phonebox', 'bags', 'mattress', 'case', 'tires'], SOFT = /fern|twigs|bloom|case|cart|pram|bags|boxes|mattress/, G = 5;
-  const lay = (n, x, z, a, s = 1) => KIT[n] && (LQ || !SOFT.test(n) || hash(x, z) > .5) && put(n, x, z, { a, s, ghost: SOFT.test(n), ...(/bloom|fern/.test(n) ? { mat: 'leaf' } : {}) });
+  const WOOD = ['logmoss', 'anthill', 'twigs', 'fern', 'twigs', 'camp', 'fern', 'logmoss', 'stand', 'fern', 'twigs', 'picnic', 'fern', 'logmoss', 'case', 'fern'], SIDE = ['tires', 'case', 'twigs', 'cart', 'mattress', 'boxes', 'pram', 'bags', 'pallet', 'bags', 'tires', 'case'], TOWN = ['bags', 'boxes', 'pallet', 'bags', 'mailbox', 'cart', 'vending', 'boxes', 'pram', 'phonebox', 'bags', 'mattress', 'case', 'tires'], SOFT = /weed|sapling|rose|cattail|fern|twigs|bloom|case|cart|pram|bags|boxes|mattress/, G = 5;
+  const lay = (n, x, z, a, s = 1) => KIT[n] && (LQ || !SOFT.test(n) || hash(x, z) > .5) && put(n, x, z, { a, s, ghost: SOFT.test(n), ...(/bloom|fern|weed|sapling|rose|cattail/.test(n) ? { mat: 'leaf' } : {}) });
   if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 12; gx < HALF - 12; gx += G) for (let gz = -HALF + 12; gz < HALF - 12; gz += G) {
     const h = hash(gx * .37, gz * .91), k = hash(gz * .53, gx * .29), x = gx + (h - .5) * 5, z = gz + (k - .5) * 5; if (heightAt(x, z) < WATER_Y + .3 || !isFree(x, z, .15) || lavaAt(x, z) || inTown(x, z) && k > .3) continue; const w = wild(x, z), q = hash(x, z * 1.3);
     if (w > .5) { if (q < .62 && ok(x, z, .9)) { const n = q < .38 ? (k < .7 ? 'fern' : 'twigs') : WOOD[k * 16 | 0]; lay(n, x, z, h * 6.28, .8 + k * .4); if (n === 'fern') for (const t of [1, 2]) lay('fern', x + Math.sin(h * 9 + t * 2.2) * 1.1, z + Math.cos(h * 9 + t * 2.2) * 1.1, t + k, .55 + h * .4); } }
@@ -386,6 +386,24 @@ let LQ = 1; function litter(ok, near) {
     const [x, z] = rd.p[i], [x2, z2] = rd.p[i + 1], a = Math.atan2(x2 - x, z2 - z), v = hash(x * 2.7 + s, z * 3.3), u = hash(z * 1.9, x * .7 + s), town = rd.town && !rd.run; if (v > (town ? .34 : rd.w > 8 ? .26 : .1)) continue;
     const L = town ? TOWN : SIDE, n = !town && rd.w > 8 && u > .72 ? 'guard' : L[u * 1.38 * L.length % L.length | 0], fix = /mailbox|vending|phonebox|guard/.test(n), d = s * (rd.w / 2 + (n === 'guard' ? .9 : fix ? 1.3 : 1 + u * 2)), X = x + Math.cos(a) * d, Z = z - Math.sin(a) * d; if (ground(X, Z).road > .25 || heightAt(X, Z) < WATER_Y + .3 || lavaAt(X, Z) || nearOther(rd, X, Z, 2) || !ok(X, Z, n === 'guard' ? 2 : .9)) continue;
     lay(n, X, Z, n === 'guard' ? a + Math.PI / 2 : fix ? a - s * Math.PI / 2 : v * 60);
+  }
+  // --- разруха: остовы, тела, развалины. Всё своё, поэтому старые сохранения не сдвигаются
+  const by = (a, h) => a[h * 997 % a.length | 0], node = (n, x, z, a, kind, hp, o = {}) => KIT[n] && put(n, x, z, { a, kind, hp, ...o });
+  for (const rd of roads) if (!rd.run) for (let i = 3; i < rd.p.length - 3; i++) {
+    const [x, z] = rd.p[i], [x2, z2] = rd.p[i + 1], a = Math.atan2(x2 - x, z2 - z), v = hash(x * 4.1, z * 2.9), u = hash(z * 5.7, x * 1.3), s = u > .5 ? 1 : -1, at = d => [x + Math.cos(a) * d, z - Math.sin(a) * d]; if (nearOther(rd, x, z, 4)) continue;
+    if (v < (rd.town ? .05 : .045)) { const [X, Z] = at(s * rd.w * (rd.w > 8 ? .3 : .42)); if (heightAt(X, Z) > WATER_Y + .3 && !lavaAt(X, Z) && ok(X, Z, 3.4)) { node(by(['wr_burnt', 'wr_crush', 'wr_flip', 'wr_burnt', 'wr_crush'], u), X, Z, a + (u - .5) * 2.6, 'wreck', 6); if (u < .7) node(by(['body1', 'body2', 'body3'], v * 7), X + Math.cos(a) * s * -2.6, Z - Math.sin(a) * s * -2.6, u * 40, 'trash', 1, { ghost: 1 }); } }
+    else if (v < (rd.town ? .12 : .07)) { const [X, Z] = at((u - .5) * rd.w * 1.2); if (!lavaAt(X, Z) && heightAt(X, Z) > WATER_Y + .2 && near(X, Z, .8)) node(by(['body1', 'body2', 'bodybag', 'body3', 'body1'], u), X, Z, v * 90, 'trash', 1, { ghost: 1 }); }
+    else if (v < (rd.town ? .135 : .1)) { const [X, Z] = at(s * (rd.w / 2 + 5.5)); if (heightAt(X, Z) > WATER_Y + .4 && isFree(X, Z, 4) && near(X, Z, 5) && ok(X, Z, 5)) node(by(['wr_bus', 'crater', 'wr_tank', 'wr_heli', 'barrier', 'wr_bus', 'grave2'], hash(X, Z)), X, Z, a + (u - .5) * 1.2, u > .8 ? 0 : 'wreck', 10); }
+  }
+  if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 30; gx < HALF - 30; gx += 27) for (let gz = -HALF + 30; gz < HALF - 30; gz += 27) {
+    const h = hash(gx * 1.7, gz * .43), k = hash(gz * 1.1, gx * .77), x = gx + (h - .5) * 18, z = gz + (k - .5) * 18; if (h * 7 % 1 > .42 || heightAt(x, z) < WATER_Y + .5 || Math.hypot(x - SPAWN.x, z - SPAWN.z) < 24 || !isFree(x, z, 4.5) || !near(x, z, 5) || ground(x, z).road > .1 || Math.abs(heightAt(x + 3, z) - heightAt(x - 3, z)) > 1.3 || !ok(x, z, 4.6)) continue;
+    const t = inTown(x, z); node(by(t ? ['derel1', 'derel3', 'derel1', 'derel3'] : ['derel2', 'derel4', 'derel1', 'derel4', 'derel2', 'grave2'], k), x, z, Math.round(k * 4) * Math.PI / 2 + (h - .5) * .5, 'trash', 5); if (k > .35) node(k > .6 ? 'skelet' : 'body2', x + 3.9 * (h > .2 ? 1 : -1), z + 2.4, k * 50, 'trash', 1, { ghost: 1 }); lay('sapling1', x + 4.2, z - 2.4, h * 9, .8 + k * .5); lay('weed1', x - 3.8, z + 2.6, k * 9); lay('rosebush', x - 1, z + 3.9, k * 5, .8);
+  }
+  // --- поросль: бурьян вдоль дорог, молодняк в поле, рогоз у воды
+  if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 10; gx < HALF - 10; gx += 3.7) for (let gz = -HALF + 10; gz < HALF - 10; gz += 3.7) {
+    const h = hash(gx * 2.3, gz * 1.9), k = hash(gz * 2.9, gx * 1.7), x = gx + (h - .5) * 3.4, z = gz + (k - .5) * 3.4, y = heightAt(x, z); if (lavaAt(x, z)) continue;
+    if (y < WATER_Y + .3) { if (y > WATER_Y - .45 && h < .55) lay('cattail', x, z, k * 6, .8 + h * .7); continue; } if (h > (LQ ? .34 : .16) || !isFree(x, z, .3) || !near(x, z, .8)) continue; const w = wild(x, z), g = ground(x, z); if (g.road > .12 || g.slab > .3) continue;
+    const q = k * 10 % 1; if (w > .5 ? q < .35 : q < .42) lay(k < .5 ? 'weed1' : 'weed2', x, z, k * 60, .7 + h * 1.6); else if (q < .6) lay('fern', x, z, k * 60, .6 + h); else if (q < .74 && ok(x, z, 1.2)) lay(k < .5 ? 'sapling1' : 'sapling2', x, z, k * 60, .75 + h * 1.8); else if (q < .84 && ok(x, z, 1.2)) lay('rosebush', x, z, k * 60, .7 + h);
   }
 }
 
