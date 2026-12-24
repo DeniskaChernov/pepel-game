@@ -15,6 +15,7 @@ import { HALL, pages, acts, typed } from './hall.js';
 import * as look from './look.js';
 import * as Brain from './brain.js';
 import * as Daily from './daily.js';
+import * as Drama from './drama.js';
 import * as Friend from './friend.js';
 const tech = id => C.tech(id);
 import { KIT } from './gfx.js';
@@ -49,7 +50,7 @@ const slot = (s, a, on) => `<button class="slot ${on ? 'on' : ''} ${s.n ? '' : '
 // на весь экран и вбок: на телефоне адресная строка съедает треть высоты. iPhone этого не умеет, там всё остаётся как было
 const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (innerWidth > innerHeight) await screen.orientation.lock('landscape'); } catch {} }, touch = () => matchMedia('(pointer:coarse)').matches && full();
 export function init(g) {
-  G = g; Object.assign(PAGE, pages({ btn, img, cost, name, esc, G, face, stat })); Object.assign(PAGE, Voyage.PAGES); more = { ...Voyage.acts, ...acts(open, G), ...look.acts, ...Daily.acts }; document.addEventListener('input', e => { const t = typed[e.target.dataset?.i]; if (t) t(e.target.value); });
+  G = g; Object.assign(PAGE, pages({ btn, img, cost, name, esc, G, face, stat })); Object.assign(PAGE, Voyage.PAGES); more = { ...Voyage.acts, ...acts(open, G), ...look.acts, ...Daily.acts, ...Drama.acts }; document.addEventListener('input', e => { const t = typed[e.target.dataset?.i]; if (t) t(e.target.value); });
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const [c, a, n] = b.dataset.a.split(':'); G.snd('ui'); act(c, a, n); });
 }
 function act(c, a, n) {

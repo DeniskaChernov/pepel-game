@@ -192,6 +192,8 @@ export const DEAD = {
   runner: { n: 'Бегун', base: 'zombie_f', hp: .7, dmg: .9, run: 1.35, need: 2, p: .14, xp: 1.3, tint: '#d08a70', t: 'Хрупкий, но догонит кого угодно' }, armor: { n: 'Омоновец', base: 'zombie_m', hp: 2.1, dmg: 1.2, run: .8, need: 4, p: .1, xp: 2.4, wear: ['helm', 'vest'], tint: '#5a6a78', gun: .4, t: 'Пули вязнут в бронежилете, бей вблизи' }, scream: { n: 'Крикун', base: 'zombie_f', hp: .9, dmg: .6, run: .9, need: 3, p: .07, xp: 2, wear: ['horn'], tint: '#c8b84a', t: 'Зовёт остальных. Убей первым' },
   spore: { n: 'Споровик', base: 'zombie_m', hp: 1.3, dmg: .9, run: .8, need: 3, p: .09, xp: 1.8, wear: ['spore'], tint: '#8a9a7a', t: 'Лопается облаком спор: держись подальше' }, gas: { n: 'Газовщик', base: 'zombie_b', hp: .7, dmg: .9, run: 1.1, need: 5, p: .06, xp: 1.6, wear: ['tank', 'hard'], tint: '#d8a05a', t: 'Баллоны взрываются от пули' },
 };
+/** Чужак и твари особых событий: p 0 — сами не заводятся */
+Object.assign(DEAD, { double: { n: 'Двойник', base: 'zombie_m', hp: 5, dmg: 1.4, run: 1.45, need: 99, p: 0, xp: 7, tint: '#b04a5a', t: 'Носил соседа как пальто' } });
 export const HATS = { med: 'medic', mech: 'cap', agro: 'straw', wood: 'beanie', hunt: 'cap' }, POST_HATS = { premier: 'glasses', sci: 'glasses', build: 'hard', med: 'medic' };
 /** Поручения с доски */
 export const KEEPSAKE = { med: 'стетоскоп с нацарапанным именем', mech: 'гаечный ключ, стёртый до блеска', agro: 'пакетик семян с подписью «на весну»', wood: 'деревянная птица размером с палец', hunt: 'охотничий манок на шнурке', guard: 'свисток часового' };

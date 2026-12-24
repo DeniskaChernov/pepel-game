@@ -9,6 +9,7 @@ import { KIT } from './gfx.js';
 import { placed, PAVED } from './place.js';
 
 import * as Life from './life.js';
+import * as Drama from './drama.js';
 
 const { hypot, sin, cos, max, min, PI } = Math;
 /** r — радиус обслуживания, ids и kinds — что его даёт, fix — что поставить, step — с какой ступени посёлка спрашивают */
@@ -45,5 +46,5 @@ export function advice() {
   if (w && !C.locked(w)) add(nm(w), WHY[w] || (D.HOUSES[w] ? 'Людям негде жить' : 'Посёлок до этого дорос'), 'build:' + w, 'Ставить');
   if (T.jobs.free) add(`Без дела: ${T.jobs.free}`, 'Раздать работу по нуждам посёлка', 'jobs', 'Раздать');
   for (const [k, B] of lacks()) if (RULE[k].fix && !C.locked(RULE[k].fix)) add(nm(RULE[k].fix), `${B.length} ${B.length === 1 ? 'здание' : B.length < 5 ? 'здания' : 'зданий'} ${RULE[k].no}: ${B.slice(0, 2).map(b => b.name).join(', ')}`, 'build:' + RULE[k].fix, 'Ставить');
-  { const w = Life.wish(); if (w) L.splice(min(2, L.length), 0, w); } const worn = R.mine().filter(s => S.b[s[0]].c < 60); if (worn.length) add(`Ветхих зданий: ${worn.length}`, 'Ниже 30% здание почти не работает', 'fixall', 'Чинить'); return L.slice(0, 5);
+  for (const w of [Life.wish(), Drama.advice()]) if (w) L.splice(min(2, L.length), 0, w); const worn = R.mine().filter(s => S.b[s[0]].c < 60); if (worn.length) add(`Ветхих зданий: ${worn.length}`, 'Ниже 30% здание почти не работает', 'fixall', 'Чинить'); return L.slice(0, 5);
 }
