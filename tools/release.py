@@ -2,7 +2,13 @@
 import glob, hashlib, json, os, re
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '3d'))
 L = sorted(f.replace('\\', '/') for p in ('index.html', 'style.css', 'manifest.webmanifest', 'js/*.js', 'kit*/*', 'models/*', 'tex/*', 'img/*') for f in glob.glob(p) if not f.endswith(('selftest.js', 'sim.js', 'dev.js')))
-F = {f: hashlib.sha1(open(f, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:10] for f in L}; V = hashlib.sha1(json.dumps(F).encode()).hexdigest()[:8]
+h = open('index.html', encoding='utf-8').read(); H = lambda f: hashlib.sha1(open(f, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:10]
+# отпечаток в адресе: браузер не смешает старый файл из кеша с новым
+imp = json.loads(re.search(r'<script type="importmap">(.*?)</script>', h, re.S)[1]); imp['imports'] = {k: v for k, v in imp['imports'].items() if not k.startswith('./')} | {'./' + f: f'./{f}?v={H(f)}' for f in L if f.startswith('js/')}
+h = re.sub(r'(<script type="importmap">).*?(</script>)', lambda m: m[1] + json.dumps(imp, separators=(',', ':')) + m[2], h, flags=re.S); h = re.sub(r'style\.css(\?v=\w+)?"', f'style.css?v={H("style.css")}"', h); h = re.sub(r'js/main\.js(\?v=\w+)?"></script>', f'js/main.js?v={H("js/main.js")}"></script>', h)
+h = re.sub(r'window\.FV=\{.*?\}', lambda m: 'window.FV=' + json.dumps({f: H(f) for f in L if f.startswith(('kit', 'models', 'tex'))}, separators=(',', ':')), h)
+h = re.sub(r'window\.TOTAL=\d+', f"window.TOTAL={sum(os.path.getsize(f) for f in L if f.startswith(('kit', 'models')) and not f.endswith('.json'))}", h); open('index.html', 'w', encoding='utf-8', newline='\n').write(h)
+F = {f: H(f) for f in L}; V = hashlib.sha1(json.dumps(F).encode()).hexdigest()[:8]
 s = open('sw.js', encoding='utf-8').read(); s = re.sub(r"^const V = .*$", lambda m: f"const V = '{V}', FILES = {json.dumps(F, separators=(',', ':'))};", s, count=1, flags=re.M); open('sw.js', 'w', encoding='utf-8', newline='\n').write(s)
-h = open('index.html', encoding='utf-8').read(); h = re.sub(r'window\.TOTAL=\d+', f"window.TOTAL={sum(os.path.getsize(f) for f in L if f.startswith(('kit', 'models')) and not f.endswith('.json'))}", h); open('index.html', 'w', encoding='utf-8', newline='\n').write(h)
+if open('../tools/bake.txt').read() != H('js/plan.js'): raise SystemExit('План мира изменился: сначала python tools/bake.py')
 print('версия', V, 'файлов', len(F), 'МБ', round(sum(map(os.path.getsize, L)) / 1e6, 1))

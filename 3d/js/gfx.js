@@ -8,7 +8,9 @@ export const U = {                                    // общие юнифор
   uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
 };
 
-export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = url; });
+export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = ver(url); });
+/** Адрес с отпечатком файла из index.html (пишет tools/release.py) */
+const ver = u => window.FV?.[u] ? u + '?v=' + window.FV[u] : u;
 function arrayTex(img, size, srgb) {
   const n = img.height / size, c = document.createElement('canvas'); c.width = size; c.height = img.height;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
@@ -28,11 +30,11 @@ export const KIT = {};
 /** Качает файл и считает байты для полосы загрузки. Обрыв связи: ещё две попытки */
 let got = 0; export async function grab(url, n = 0) {
   let here = 0; try {
-    const r = await fetch(url); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(), L = []; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); here += value.length; got += value.length; window.BOOT?.beat(); const b = document.getElementById('loadBar'); if (b) b.style.width = Math.min(78, 3 + got / window.TOTAL * 75) + '%'; }
+    const r = await fetch(ver(url)); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(), L = []; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); here += value.length; got += value.length; window.BOOT?.beat(); const b = document.getElementById('loadBar'); if (b) b.style.width = Math.min(78, 3 + got / window.TOTAL * 75) + '%'; }
     return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
 }
-export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6'].map(d => Promise.all([fetch(d + '/kit.json').then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+export const loadKit = async () => { for (const p of ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6'].map(d => Promise.all([fetch(ver(d + '/kit.json')).then(r => r.json()), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;

@@ -1,7 +1,7 @@
 // Мир: план местности, рельеф, дороги, растительность, здания, столкновения. Детерминирован: один и тот же при каждом запуске.
 import * as THREE from 'three';
 import { NOTES } from './data.js';
-import { KIT, U, part, mat, worldMat, depthLeaf } from './gfx.js';
+import { KIT, U, part, mat, worldMat, depthLeaf, image } from './gfx.js';
 
 import { SIZE, HALF, SPAWN, ROADS, TRAILS, SITES, FIRES, LAKES, WATER_Y, DECO, BUS, PARK, AREAS, RAIL_GAPS, RAIL_END, inTown, rng } from './plan.js';
 export * from './plan.js';
@@ -15,6 +15,10 @@ const RES = 1600, toPx = v => (v + HALF) * RES / SIZE;
 let mask, flat, splatCanvas, splat, base, splatTex;
 function smoothPts(pts, step = 3) { const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'), n = Math.max(2, Math.round(c.getLength() / step)); return c.getSpacedPoints(n).map(p => [p.x, p.z]); }
 export const roads = ROADS.map(([w, town, p, run]) => ({ w, town, run, p: smoothPts(p) })), trails = TRAILS.map(p => smoothPts(p, 4));
+/** Готовые маски из tex/mask.webp и tex/flat.webp: рисовать их на телефоне долго (30 с), а размытия в Safari нет. Печёт tools/bake.py */
+let baked; export const loadMasks = async () => { if (!/[?&]bake/.test(location.search)) baked = await Promise.all([image('tex/mask.webp'), image('tex/flat.webp')]); };
+const copyOf = im => { const c = document.createElement('canvas'); c.width = c.height = RES; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); return [c, g, g.getImageData(0, 0, RES, RES).data]; };
+function useMasks([m, fl]) { const F = copyOf(fl)[2]; [splatCanvas, splat, mask] = copyOf(m); splat.lineCap = splat.lineJoin = 'round'; splat.globalCompositeOperation = 'lighter'; base = m; flat = new Uint8Array(RES * RES); for (let i = 0; i < flat.length; i++) flat[i] = F[i * 4]; baked = null; }
 function paintMasks() {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = RES; const g = c.getContext('2d', { willReadFrequently: true }); g.lineCap = g.lineJoin = 'round'; return [c, g]; }, [c, g] = mk(), [cf, f] = mk(), K = RES / SIZE;
   g.fillStyle = f.fillStyle = '#000'; g.fillRect(0, 0, RES, RES); f.fillRect(0, 0, RES, RES); g.globalCompositeOperation = f.globalCompositeOperation = 'lighter';
@@ -28,13 +32,13 @@ function paintMasks() {
   rect(f, 388, 16, 190, 250, 0, '#888', 30); rect(f, 350, -362, 260, 70, 0, '#fff', 14); rect(g, 350, -362, 190, 12, 0, '#00e000', 3); rect(f, 366, 350, 120, 150, 0, '#999', 20); rect(g, 366, 356, 84, 70, 0, '#00c000', 8); rect(f, 22, 346, 160, 110, 0, '#999', 20); rect(f, -350, 372, 50, 110, 0, '#fff', 12); rect(g, -368, 370, 30, 96, 0, '#00e000', 5); rect(f, -350, -342, 90, 90, 0, '#aaa', 16); rect(g, -350, -350, 60, 44, 0, '#0000d0', 8); rect(f, -396, -72, 60, 70, 0, '#fff', 12); rect(g, -396, -68, 34, 36, 0, '#00b000', 5); rect(f, -196, 230, 80, 80, 0, '#aaa', 14); rect(g, -204, 226, 26, 34, 0, '#0000d0', 5); rect(f, -60, -338, 110, 60, 0, '#888', 12); rect(g, (PARK[0] + PARK[1]) / 2, (PARK[2] + PARK[3]) / 2, PARK[1] - PARK[0], PARK[3] - PARK[2], 0, '#00d000', 3);
   for (const [n, x, z, a = 0] of DECO) if (KIT[n].sz[1] > 4 || /plane|heli|tank/.test(n)) rect(f, x, z, 14, 14, a, '#fff', 8);
   const s = f.createRadialGradient(toPx(SPAWN.x), toPx(SPAWN.z), 0, toPx(SPAWN.x), toPx(SPAWN.z), 26); s.addColorStop(0, '#fff'); s.addColorStop(1, '#0000'); f.filter = 'none'; f.fillStyle = s; f.fillRect(toPx(SPAWN.x) - 30, toPx(SPAWN.z) - 30, 60, 60);
-  mask = g.getImageData(0, 0, RES, RES).data; const F = f.getImageData(0, 0, RES, RES).data; flat = new Uint8Array(RES * RES); for (let i = 0; i < flat.length; i++) flat[i] = F[i * 4]; splatCanvas = c; splat = g; cf.width = cf.height = 1; base = document.createElement('canvas'); base.width = base.height = RES; base.getContext('2d').drawImage(c, 0, 0);
+  window.MASKS = [c.toDataURL('image/png'), cf.toDataURL('image/png')]; mask = g.getImageData(0, 0, RES, RES).data; const F = f.getImageData(0, 0, RES, RES).data; flat = new Uint8Array(RES * RES); for (let i = 0; i < flat.length; i++) flat[i] = F[i * 4]; splatCanvas = c; splat = g; cf.width = cf.height = 1; base = document.createElement('canvas'); base.width = base.height = RES; base.getContext('2d').drawImage(c, 0, 0);
 }
 /** Дороги, тропы и площади игрока рисуются прямо в покрытие. all — перерисовать с нуля (после сноса) */
 const PAVE = { road: [4.4, '#ff0000', 1.2], path: [2, '#0000e0', 0], plaza: [3.4, '#00ff00', 0] };
 export function pave(list, all) {
-  if (all) { splat.globalCompositeOperation = 'copy'; splat.filter = 'none'; splat.drawImage(base, 0, 0); splat.globalCompositeOperation = 'lighter'; } else if (!list.length) return; const K = RES / SIZE, B = all ? [0, 0, RES, RES] : [1e9, 1e9, -1e9, -1e9];
-  const strip = (p, w, l, col, blur) => { splat.save(); splat.filter = `blur(${blur}px)`; splat.translate(toPx(p.x), toPx(p.z)); splat.rotate(-p.a); splat.fillStyle = col; splat.fillRect(-l * K / 2, -w * K / 2, l * K, w * K); splat.restore(); };
+  if (all) { splat.globalCompositeOperation = 'copy'; splat.drawImage(base, 0, 0); splat.globalCompositeOperation = 'lighter'; } else if (!list.length) return; const K = RES / SIZE, B = all ? [0, 0, RES, RES] : [1e9, 1e9, -1e9, -1e9];
+  const strip = (p, w, l, col, blur) => { splat.save(); splat.translate(toPx(p.x), toPx(p.z)); splat.rotate(-p.a); splat.fillStyle = col; splat.globalAlpha = 1 / 3; for (const e of [-blur, 0, blur]) splat.fillRect(-l * K / 2, -w * K / 2 - e, l * K, w * K + 2 * e); splat.restore(); };
   for (const p of list) if (PAVE[p.id][2]) strip(p, PAVE[p.id][0] + 2 * PAVE[p.id][2], 3.4, '#0000a0', 1.2); for (const p of list) { strip(p, PAVE[p.id][0], 3.5, PAVE[p.id][1], .5); if (!all) { B[0] = Math.min(B[0], toPx(p.x) - 9); B[1] = Math.min(B[1], toPx(p.z) - 9); B[2] = Math.max(B[2], toPx(p.x) + 9); B[3] = Math.max(B[3], toPx(p.z) + 9); } }
   const x0 = Math.max(0, B[0] | 0), z0 = Math.max(0, B[1] | 0), w = Math.min(RES, Math.ceil(B[2])) - x0, h = Math.min(RES, Math.ceil(B[3])) - z0, d = splat.getImageData(x0, z0, w, h).data; for (let j = 0; j < h; j++) mask.set(d.subarray(j * w * 4, (j + 1) * w * 4), ((z0 + j) * RES + x0) * 4); splatTex.needsUpdate = true;
 }
@@ -256,7 +260,7 @@ class Grass {
 }
 
 export function buildWorld(scene, quality = 1) {
-  root = scene; paintMasks(); ground0 = terrainMat(); for (const s of SITES) { const b = new Building(s); buildings.push(b); scene.add(b.obj); } for (const l of LAKES) water(scene, l); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); return { grass: new Grass(scene, quality > 0 ? 2600 : 1100) };
+  root = scene; baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { const b = new Building(s); buildings.push(b); scene.add(b.obj); } for (const l of LAKES) water(scene, l); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); return { grass: new Grass(scene, quality > 0 ? 2600 : 1100) };
 }
 /** Карта местности для экрана карты */
 export function drawMap(size) {
