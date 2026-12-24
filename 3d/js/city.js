@@ -3,7 +3,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 import { STATES } from './lands.js';
 import * as Ward from './ward.js';
-import * as Clans from './clans.js';
+import * as Clans from './clans.js'; import * as Care from './care.js';
 import * as States from './states.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
@@ -121,14 +121,14 @@ export const hands = () => R.S.put.reduce((a, p) => a + (p.off ? 0 : D.BUILD[p.i
 /** Ближайший склад к точке: {d, at}. Годятся склад, база и ратуша */
 export function depot(p) { let d = 1e9, at = null; for (const o of [...R.S.put.filter(o => o.id === 'storage'), ...R.mine().filter(s => s[1] === 'hall' || R.kind(s[1]) === 'warehouse').map(s => ({ x: s[2], z: s[3] }))]) { const q = Math.hypot(o.x - p.x, o.z - p.z); if (q < d) { d = q; at = o; } } return at && { d, at }; }
 /** Сколько цехов успевают обойти носильщики, 0..1: один человек держит три */
-export const porters = () => { const S = R.S, n = S.put.filter(p => !p.off && D.BUILD[p.id].make).length; return n ? min(1, S.folk.reduce((a, f) => a + (f.job === 'haul'), 0) * 3 / n) : 0; };
+export const porters = () => { const S = R.S, n = S.put.filter(p => !p.off && D.BUILD[p.id].make).length; return n ? min(1, S.folk.reduce((a, f) => a + (f.job === 'haul'), 0) * 3 * Care.haulK() / n) : 0; };
 /** Доля смены, которая не ушла на ходьбу. До склада 12 м — всё идёт в дело, за 80 м теряется половина; дорога съедает половину потерь, носильщики почти все и добавляют десятую */
 export function haul(p, road, help = porters()) { const q = depot(p), m = q ? q.d : 45, lost = min(1, max(0, m - 12) / 68) * .5 * (road ? .5 : 1) * (1 - help * .85); return { m: round(m), none: !q, k: (1 - lost) * (road ? 1.1 : 1) * (1 + help * .1) }; }
 export function shops(pow = 1) {
   const S = R.S; let left = S.folk.reduce((a, f) => a + (f.job === 'craft' ? f.pro === 'mech' ? 1.5 : 1 : 0), 0); const roads = S.put.filter(p => /^(road|path)$/.test(p.id)), out = [], help = porters();
   S.put.forEach((p, i) => { const m = D.BUILD[p.id].make; if (!m) return; const lack = Object.keys(m.inn).find(k => (S.stock[k] || 0) < 1), road = roads.some(r => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 36); const way = haul(p, road, help); let k = 0, why = ''; if (p.off) why = 'Остановлено'; else if (lack) why = `Нет сырья: ${D.ITEMS[lack].n.toLowerCase()}`; else if (left <= 0) why = 'Нет мастеровых'; else { k = min(1, left / m.w); left -= m.w * k; } out.push({ i, id: p.id, inn: m.inn, out: m.out, off: p.off, road, way, k: k * pow * way.k, why }); }); return out;
 }
-export const payroll = () => R.S.folk.reduce((a, f) => a + (f.post ? D.OFFICES[f.post].pay : 0), 0) + R.S.folk.length * D.WAGE[R.S.d.wage][1] + (Clans.gov('realm') ? 12 : 0);
+export const payroll = () => R.S.folk.reduce((a, f) => a + (f.post ? D.OFFICES[f.post].pay : 0), 0) + R.S.folk.length * D.WAGE[R.S.d.wage][1] * (1 + (R.S.d.infl || 0)) + (Clans.gov('realm') ? 12 : 0);
 /** Межевание: граница у ратуши и флагов шире. Шаг открывает ступень поселения */
 export const landWhy = () => { const n = R.S.d.land; return !R.S.d.town ? 'Сначала оснуй посёлок' : !D.LAND[n] ? 'Дальше уже чужая жизнь' : n > rank().i ? `Нужна ступень «${D.RANKS[min(4, n)][0]}»` : ''; };
 export function moreLand() { const S = R.S; if (landWhy() || !R.pay(R.less(D.LAND[S.d.land]))) return say(landWhy() || 'Не хватает материалов', 'bad'); S.d.land++; R.xp(30 * S.d.land); say(`Граница отодвинута на ${D.LANDSTEP} м`, 'good'); log('Межевые столбы переставлены'); R.H.sync(); return true; }

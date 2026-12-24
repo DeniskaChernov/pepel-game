@@ -6,6 +6,7 @@ import * as C from './city.js';
 import * as ui from './ui.js';
 import { wind } from './deep.js';
 import { placed } from './place.js';
+import * as Trade from './trade.js';
 
 const { hypot, sin, cos, max, min, round, random, PI } = Math, pick = a => a[random() * a.length | 0], dist = (a, b) => hypot(a.x - b.x, a.z - b.z), clock = () => R.S.day * 24 + R.S.t;
 let X, d = [], t = 0, was = 0, bell = 0; export const init = ctx => { X = ctx; };
@@ -16,7 +17,7 @@ const stony = b => /brick|town|police|hall|clinic|factory|barracks|bank|school/.
 const say = (m, L) => X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(L), '#ffd0a0', 2.4);
 /** Поджечь дом. why — от чего */
 export function start(id, why = '') {
-  const b = X.building(id), s = R.S.b[id]; if (!b || s?.o !== 'me' || s.c < 12 || at(id) || d.length > 4) return false; d.push({ id, h: .22, s: 0 });
+  const b = X.building(id), s = R.S.b[id]; if (!b || s?.o !== 'me' || s.c < 12 || at(id) || d.length > 4) return false; d.push({ id, h: .22, s: 0 }); Trade.fired();
   ui.msg(`Горит ${b.name}! ${why || 'Нужна вода'}`, 'bad'); X.snd('siren'); R.H.sync(); return true;
 }
 /** Случайный пожар: печка, проводка, чья-то дурость. Пост рядом с домом чаще всего успевает раньше огня */
@@ -25,12 +26,12 @@ export function event() {
   return start(pick(L).id, T.net.load > T.net.cap && !T.net.grid ? 'Проводка не выдержала' : W.ice.on ? 'Печка осталась без присмотра' : pick(['Кто-то сушил носки над свечкой', 'Кто-то коптил рыбу в спальне', 'Окурок. Опять окурок']));
 }
 /** Насколько часто: перегруз сети и зима добавляют, посты убавляют */
-export const weight = () => { const n = R.power(), p = R.num('firepost'); return (.7 + (n.load > n.cap && !n.grid ? .9 : 0) + (W.ice.on ? .4 : 0)) / (1 + p); };
+export const weight = () => { const n = R.power(), p = R.num('firepost'); return Trade.calm() * (.7 + (n.load > n.cap && !n.grid ? .9 : 0) + (W.ice.on ? .4 : 0)) / (1 + p); };
 function out(f, by) {
   d.splice(d.indexOf(f), 1); const b = X.building(f.id), S = R.S; if (by) { S.morale = min(100, S.morale + 4); R.xp(f.mine ? 60 : 15); ui.msg(f.mine ? 'Пожар потушен. Люди смотрят на тебя как на человека' : 'Жители потушили пожар сами', 'good'); X.snd('good'); const m = X.men.find(m => m.run?.douse === f); if (m) say(m, DONE); }
   if (b) for (let i = 0; i < 26; i++) X.puff(b.x + (random() - .5) * b.m.w, b.y + b.m.h * random(), b.z + (random() - .5) * b.m.d, { life: 2.6, size: .7, grow: 2.2, vy: 1.6, a: .3, col: [.8, .8, .8] }); R.H.sync();
 }
-function fall(f) { const S = R.S, s = S.b[f.id], b = X.building(f.id); d.splice(d.indexOf(f), 1); s.c = 8; if (s.l > 1) s.l--; if (s.l < 3) delete s.sp; S.morale = max(0, S.morale - 7); C.log(`Выгорело: ${b.name.toLowerCase()}`); ui.msg(`${b.name}: крыша рухнула в огонь. Уровень ${s.l}`, 'bad'); X.snd('crash'); R.H.sync(); }
+function fall(f) { const S = R.S, s = S.b[f.id], b = X.building(f.id); d.splice(d.indexOf(f), 1); s.c = 8; if (s.l > 1) s.l--; if (s.l < 3) delete s.sp; S.morale = max(0, S.morale - 7); Trade.burned(f.id); C.log(`Выгорело: ${b.name.toLowerCase()}`); ui.msg(`${b.name}: крыша рухнула в огонь. Уровень ${s.l}`, 'bad'); X.snd('crash'); R.H.sync(); }
 /** Плеснуть водой: k — сколько жара сбито */
 function splash(f, k, x, z) { f.h -= k; const b = X.building(f.id), a = Math.atan2(b.x - x, b.z - z), y = X.floorY(x, z) + 1.3; for (let i = 0; i < 16; i++) X.puff(x, y, z, { life: .7, size: .12 + random() * .1, vx: sin(a) * 5, vz: cos(a) * 5, vy: 2.6, spread: 2, g: 7, a: .75, col: [.62, .78, .86] }); X.snd('swing'); if (f.h <= 0 && at(f.id)) out(f, 1); }
 const crew = () => R.S.folk.filter(p => !/away|mate/.test(p.job)).length;

@@ -1,7 +1,7 @@
 // Жизнь посёлка: распорядок дня (сон, завтрак, работа, обед, вечер у огня), истории между жителями и их просьбы
 import * as W from './world.js';
 import * as D from './data.js';
-import * as R from './game.js';
+import * as R from './game.js'; import * as Care from './care.js';
 import * as C from './city.js';
 import { placed } from './place.js';
 import * as Blaze from './blaze.js';
@@ -16,7 +16,7 @@ function spot(m, i, p) {
 }
 // ---------- тревога: безоружные прячутся по домам, смелые несут бинт герою и чинят стены ----------
 const YELL = ['Мертвяки! По домам!', 'Мама, роди меня обратно!', 'Закрывай, закрывай!', 'Я кассир, а не солдат!'], OUT = ['Всё? Точно всё?', 'Я не прятался, я считал запасы', 'Чисто. Штаны не очень'], AID = ['Держи бинт, герой!', 'Не помирай, у нас без тебя скучно!', 'На, замотайся, смотреть страшно!'], FIX = ['Стену держите, стену!', 'Гвоздей не жалей!'];
-const danger = (p, r) => X.foes.some(e => hypot(e.x - p.x, e.z - p.z) < r && (e.seen > 0 || e.raid || r < 10)) || X.men.some(q => q.f === 'band' && !q.sur && hypot(q.x - p.x, q.z - p.z) < r); let aidT = 0; const cry = (m, L) => X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(L), '#ffe2ae', 2.2);
+const danger = (p, r) => Care.hiding() || X.foes.some(e => hypot(e.x - p.x, e.z - p.z) < r && (e.seen > 0 || e.raid || r < 10)) || X.men.some(q => q.f === 'band' && !q.sur && hypot(q.x - p.x, q.z - p.z) < r); let aidT = 0; const cry = (m, L) => X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(L), '#ffe2ae', 2.2);
 function shelter(m) { let b = null, k = 70; for (const q of beds()) { const d = hypot(q.x - m.x, q.z - m.z); if (d < k) { k = d; b = q; } } return b; }
 function alarm() {
   aidT -= .8; const S = R.S, h = X.hero; for (const m of X.men) {
