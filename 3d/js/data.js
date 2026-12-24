@@ -470,3 +470,20 @@ Object.assign(DEAD, {
   frost: { n: 'Мерзляк', base: 'zombie_m', hp: 1.6, dmg: 1, run: .85, need: 0, p: .22, xp: 1.8, tint: '#a8d0e8', bio: 'snow', act: 'frost', t: 'От него стынет воздух: рядом быстро кончаются силы' }, ember: { n: 'Головёшка', base: 'zombie_m', hp: .9, dmg: 1, run: 1.2, need: 0, p: .2, xp: 1.8, tint: '#3a2420', bio: 'ash rock', act: 'ember', t: 'Тлеет изнутри и поджигает всё вокруг. Огня не боится' },
   dry: { n: 'Сухарь', base: 'zombie_f', hp: .8, dmg: 1.2, run: 1.3, need: 0, p: .22, xp: 1.7, tint: '#d8b070', bio: 'sand steppe', hide: 6, act: 'dry', t: 'Лежит в песке и ждёт. Терпеливый, сволочь' }, drown: { n: 'Утопленник', base: 'zombie_b', hp: .9, dmg: .9, run: .9, need: 0, p: .18, xp: 1.8, tint: '#4a7a74', bio: 'swamp trop', act: 'drown', t: 'Хватает и не отпускает. Рывок поможет' },
 });
+
+// ================= ОСНОВАНИЕ ПОСЁЛКА И СТУПЕНИ =================
+/** Без посёлка доступно только это; остальное открывают ступени: 1 — посёлок, 2 — городок, 3 — город */
+export const SOLO = ['flag', 'fire', 'tent', 'workbench', 'storage', 'barricade', 'spikes', 'sandbags'], CREW = 3;
+export const STEP = Object.fromEntries([['clinic garage shop warehouse bar town diner apiary greenhouse market sawmill mill kiln weaver mast statue fountain arch wire swall ward_craft ward_farm ward_trade ward_guard ward_home ward_sci', 2], ['station lab factory flats brickhouse villa bunker hangar firest police church school smelter still mwall mgate turret flame', 3]].flatMap(([l, n]) => l.split(' ').map(k => [k, n])));
+const face = (h, j, p, f) => ({ hair: f ? 'hair_long' : 'hair_short', hairColor: h, skin: '#ffffff', jacket: j, pants: p });
+export const MATES = {
+  gosha: { n: 'Гоша', at: [-150, -96], pro: 'hunt', sit: 1, look: face('#8a8a86', '#4f5a3a', '#4a4638'), need: { can: 2 }, where: 'Костёр в лесу западнее хижины', t: 'Стой, где стоишь… А, живой. Третий день жую кору. Скажу честно: берёза переоценена.', ok: 'Тушёнка! С датой! Просрочена на четыре года, самое то. Собирайся, я тебя прикрою.' },
+  lena: { n: 'Лена', f: 1, at: [-104, -44], pro: 'agro', look: face('#a8482c', '#6a7a4a', '#5a5a60', 1), where: 'Тропа между хижиной и заправкой', t: 'Не стреляй! Я агроном. Я умею сажать картошку. Понимаешь, что это значит сейчас? Я важнее президента.', ok: 'Семена у меня в подкладке. Всю дорогу думала, что это блохи.' },
+  lyokha: { n: 'Лёха', at: [-92, 30], pro: 'mech', siege: 4, look: face('#2a2019', '#b8803a', '#3a3a44'), where: 'У дома рядом с заправкой, там его зажали', cry: 'Помогите! Да не ты, гнилой, ты стой!', wait: 'Потом поговорим! Сначала убери этих, они мне сапог уже попробовали!', t: 'Фух. Я тут на заборе с утра сижу. Умею чинить всё, что ездит, и половину того, что уже нет.', ok: 'Работаю за еду и за то, чтобы меня больше не ели.' },
+  vera: { n: 'Вера', f: 1, at: [-30, 112], pro: 'med', look: face('#e0d0b0', '#e6ebe8', '#6a8a94', 1), need: { bandage: 2 }, where: 'Заречный, у восточного края', t: 'Я фельдшер. У меня трое раненых и ни одного бинта. Поможешь людям, помогу тебе. Простая арифметика.', ok: 'Перевязала. Все выживут, даже тот, который не хотел. Теперь лечу твоих. Очередь живая, мёртвых не принимаю.' },
+};
+export const TOWNS = ['Рассвет', 'Последняя Изба', 'Новые Грабли'];
+RANKS.splice(0, 5, ['Стоянка', 0], ['Посёлок', 3], ['Городок', 6], ['Город', 11], ['Государство', 18]);
+QUESTS.splice(QUESTS.findIndex(q => q.id === 'pop') + 1, 0, { id: 'found', n: 'Флаг над крышей', t: 'Посёлок → проверь, всё ли готово, и подними флаг. С него начнётся посёлок.' }, { id: 'power', n: 'Да будет свет', t: 'Стройка → Хозяйство → Генератор. Положи на склад топливо, и в домах загорится свет.' });
+Object.assign(QUESTS.find(q => q.id === 'pop'), { n: 'Не один', t: 'Одному посёлок не основать. Найди трёх компаньонов: стрелка ведёт к ближайшему.' });
+Object.assign(BUILD.flag, { t: 'С него начинается посёлок. Следующие расширяют границу на 22 м' });

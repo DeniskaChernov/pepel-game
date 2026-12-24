@@ -69,16 +69,16 @@ export function folk(m, lead) {
   ui.dialog(f.n, `${mood(f)}\n\n${D.PROS[f.pro]?.[0] || 'Житель'}, ${fr >= 60 ? 'твой друг' : fr >= 25 ? 'хорошие приятели' : 'пока чужие люди'}`, [lead,
     [(f.st || 0) > 2 ? 'Вспомнить прошлое' : 'Расспросить', () => { if (fr < [0, 25, 50][n]) return again('О таком говорят со своими. Заходи почаще.'); const t = (D.PAST[f.pro] || D.PAST.wood)[(f.st || 0) > 2 ? (f.say = ((f.say || 0) + 1) % 3) : n]; if ((f.st || 0) < 3) { f.st = n + 1; closer(f, 8); } again(t); }],
     [f.gd === S.day ? 'Чем порадовать?' : had ? `Подарить: ${D.ITEMS[gift].n.toLowerCase()}` : 'Чем порадовать?', () => { if (f.gd === S.day) return again('Сегодня уже хватит, а то привыкну.'); if (!had) return again(D.WISH[gift]); R.pay({ [gift]: 1 }); f.gd = S.day; closer(f, 14); X.snd('good'); again(D.THANKS[(f.n.length + S.day) % D.THANKS.length]); }],
-    ['Бывай']], { ...f });
+    ...(f.n === Friend.NAME && S.d.pal === 2 && stepOf('pal') ? [['Про сестру', () => talk({ ...m, model: f.m, shop: 'pal' }, 1)]] : []), ['Бывай']], { ...f });
 }
 
 // ---------- поручения ----------
 export const side = k => R.S.d.side[k] ||= { s: 0 }, stepOf = k => D.SIDE[k]?.steps[side(k).s], finished = k => !!D.SIDE[k] && side(k).s >= D.SIDE[k].steps.length;
 export const ready = k => { const q = stepOf(k), o = side(k); if (!q || !o.on) return false; return q.need ? R.has(q.need) : q.kill ? R.S.kills - o.from >= q.kill : q.boss ? !!R.S.d.bosses[q.boss] && R.S.d.bosses[q.boss] >= o.day : !!o.been; };
 export const goal = k => { const q = stepOf(k), o = side(k); return !q ? '' : q.need ? `Принести: ${R.costText(q.need)}` : q.kill ? `Уложить мертвецов: ${min(q.kill, R.S.kills - o.from)} из ${q.kill}` : q.boss ? `Победить главаря: ${D.BOSSES[q.boss].n}` : `Побывать: ${W.PLACES[q.visit]?.[2] || 'место в Северском крае'}${o.been ? ', сделано' : ''}`; };
-export function talk(m) {
-  const k = m.shop, pal = k === 'pal', [n, phrase] = D.HOSTS[k], q = stepOf(k), o = side(k), who = { m: m.model, look: m.look, hat: m.hat }, shop = pal ? ['Что делать дальше?', () => ui.dialog(n, Friend.tip(), [['Понятно']], who)] : ['Торговать', () => ui.open('shop', k)];
-  if (pal && !q) return ui.dialog(n, R.hasBase() ? 'Нога зажила, руки чешутся. Возьмёшь к себе? Я чинить умею всё, что тарахтит.' : 'Заведём свою землю, и я первый жилец. А пока посторожу порог.', [...(R.hasBase() ? [['Живи с нами', () => Friend.join(m)]] : []), shop, ['Бывай']], who);
+export function talk(m, on) {
+  const S = R.S, k = m.shop, pal = k === 'pal', [n, phrase] = D.HOSTS[k], q = stepOf(k), o = side(k), who = { m: m.model, look: m.look, hat: m.hat }, shop = pal ? ['Что делать дальше?', () => ui.dialog(n, Friend.tip(), [['Понятно']], who)] : ['Торговать', () => ui.open('shop', k)];
+  if (pal && !on && S.d.pal === 1 && (!q || o.s > 0 && !o.on && R.hasBase())) return ui.dialog(n, R.hasBase() ? 'Нога зажила, руки чешутся. Возьмёшь к себе? Я чинить умею всё, что тарахтит.' : 'Заведём свою землю, и я первый жилец. А пока посторожу порог.', [...(R.hasBase() ? [['Живи с нами', () => Friend.join(m)]] : []), ...(q ? [['Что тебя гложет?', () => talk(m, 1)]] : []), shop, ['Бывай']], who);
   if (!q) return ui.dialog(n, `${phrase}\n\n${D.SIDE[k].done}.`, [k === 'air' ? ['Лететь', () => ui.open('fly')] : shop, ...(k === 'air' ? [shop] : []), ['Бывай']], who);
   if (!o.on) return ui.dialog(n, `${o.s ? '' : phrase + '\n\n'}${q.q}`, [['Возьмусь', () => { Object.assign(o, { on: 1, from: R.S.kills, day: R.S.day, been: 0 }); ui.msg(goal(k), 'good'); if (ready(k)) talk(m); }], shop, ['Не сейчас']], who);
   if (!ready(k)) return ui.dialog(n, `${q.q}\n\n${goal(k)}.`, [shop, ['Помню']], who);

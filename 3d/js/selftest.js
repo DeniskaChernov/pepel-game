@@ -9,6 +9,9 @@ export function run(P) {
   const w = R.count('wood'); R.craft(D.RECIPES.find(r => r.id === 'axe'), {}); ok('крафт тратит материалы', R.count('axe') === 1 && R.count('wood') < w);
   S.h.hp = 40; R.add('can', 3); R.use('can'); P.step(90); ok('еда лечит', S.h.hp > 41);
   tp(-123.6, -119.5); calm(); P.G.claim('hut'); ok('здание занято', S.b.hut.o === 'me'); R.repair('hut'); ok('ремонт', S.b.hut.c === 100); R.upgrade('hut'); ok('улучшение', S.b.hut.l === 2); ok('граница', P.W.zones.value[0].w === 0 && P.W.zoneN.value > 0);
+  { // посёлок: сначала дом, очаг и трое своих; второй дом только взамен первого
+    ok('одному посёлок не основать', !R.canFound() && !!P.C.locked('farm') && !P.C.locked('tent')); const other = P.W.SITES.find(s => !S.b[s[0]].o && s[0] !== 'hut')[0]; ok('второй дом не занять', !R.claim(other) && !S.b[other].o); P.G.claim(other); ok('переезд предложен', !dlg.hidden); click(); ok('старый дом оставлен', S.b[other].o === 'me' && !S.b.hut.o); R.leave(other); S.b.hut.o = 'me';
+    S.folk.push(...R.newcomers(3)); S.put.push({ id: 'fire', x: -118, z: -126, a: 0, hp: 60 }); ok('с людьми основать можно', R.canFound()); d.town = 1; ok('посёлок открывает стройку', !P.C.locked('farm') && !!P.C.locked('factory')); S.folk.length = 0; S.put.length = 0; P.sync(); click(); }
   const f = P.spawn(P.hero.x + 1, P.hero.z, 'zombie_m'); f.hp = 1; P.hero.busy = P.hero.cd = 0; S.wpn = 'axe'; P.G.hold(); P.attack(); P.step(40); ok('удар убивает', S.kills >= 1);
   d.evn = 1e9; S.day = 9; S.raid = 99; d.dl.camps = []; tp(-60, 60); calm(); const say = (n, v) => ok(n, v), H = P.hero, A = P.act; P.step(8);
   { const g = P.spawn(H.x + 2, H.z, 'zombie_m', null, 'gas'), z = P.spawn(H.x + 3.2, H.z, 'zombie_m', null, null); g.cd = z.cd = 9; P.hitFoe(g, 9999, 0); P.step(30); say('газовщик взрывается', !P.foes.includes(z) || z.hp < z.max); S.h.hp = 100; }

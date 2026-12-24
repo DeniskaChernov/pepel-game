@@ -123,7 +123,7 @@ export function finish(k) {
   if (d.res < 5 || d.end) return; d.end = k; if (k !== 'sym') d.nodes = []; const rel = { cure: { zar: 25, vok: 25, gar: 20 }, sym: { zar: -40, vok: -40, gar: -40 }, burn: { zar: -35, vok: -5, gar: 60 } }[k]; for (const f in rel) S.rel[f] = clamp(S.rel[f] + rel[f], -100, 100); d.inf = k === 'sym' ? 60 : 0; if (k === 'burn') for (const n of W.nodes.values()) if (n.kind === 'tree' && !n.gone && random() < .33) { W.hideNode(n); S.gone[n.id] = 1e6; } sync(); R.H.sync(); R.check(); R.save(); ui.dialog(D.ENDS[k][0], { cure: 'Белый туман трое суток стоял над тайгой. Потом запели птицы. Мертвецы ложатся в траву один за другим, а люди впервые открывают окна. Край твой, и ему нужен город.', sym: 'Нити под кожей затихли. Ты слышишь лес целиком, каждую тропу, каждого, кто по ней идёт. Они больше не враги. Осталось объяснить это живым.', burn: 'Зарево видели за сто километров. К утру от грибницы осталась чёрная земля. Лес вырастет снова, а вот простят ли тебя, неизвестно.' }[k], [['Дальше']], k);
 }
 export const density = b => b * (d.end === 'cure' ? .35 : d.end === 'burn' ? .5 : 1) * (d.now ? 1.35 : 1), mark = () => [...d.tips.map(t => ({ ...t, c: '#e3a54d' })), ...(d.ghost ? [{ ...d.ghost, c: '#fff' }] : [])];
-export const questPos = id => id === 'myc' ? wild().map(n => [n.x, n.z, dist(n, X.hero)]).sort((a, b) => a[2] - b[2])[0] : null;
+export const questPos = id => id === 'pop' ? X.mateGoal() : id === 'myc' ? wild().map(n => [n.x, n.z, dist(n, X.hero)]).sort((a, b) => a[2] - b[2])[0] : null;
 
 // ---------- действия рядом ----------
 export function near(cand, f) {
