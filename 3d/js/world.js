@@ -95,6 +95,12 @@ export function addCollider(c) {   // {x,z,r} или {x,z,w,d,a}
   for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) { const k = key(i + 512, j + 512); (grid.get(k) || grid.set(k, []).get(k)).push(c); c.cells.push(k); } if (c.wall) walls.add(c); return c;
 }
 export function removeCollider(c) { walls.delete(c); for (const k of c.cells || []) { const a = grid.get(k), i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } c.cells = []; }
+/** Все препятствия, которых касается круг */
+export function around(x, z, r, fn) {
+  const seen = new Set(); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const c of grid.get(key(i + 512, j + 512)) || []) {
+    if (c.off || seen.has(c)) continue; const dx = x - c.x, dz = z - c.z; let d; if (c.r) d = Math.hypot(dx, dz) - c.r; else { const lx = Math.abs(dx * c.k - dz * c.s) - c.w / 2, lz = Math.abs(dx * c.s + dz * c.k) - c.d / 2; d = Math.hypot(Math.max(0, lx), Math.max(0, lz)); } if (d < r) seen.add(c); }
+  seen.forEach(fn);
+}
 export const buildings = [];
 const pushBox = (o, r, x0, z0, x1, z1) => { const cx = Math.max(x0, Math.min(o.x, x1)), cz = Math.max(z0, Math.min(o.z, z1)); let dx = o.x - cx, dz = o.z - cz, d = dx * dx + dz * dz; if (d >= r * r) return false; if (d > 1e-8) { d = Math.sqrt(d); o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const a = o.x - x0, b = x1 - o.x, c = o.z - z0, e = z1 - o.z, m = Math.min(a, b, c, e); if (m === a) o.x = x0 - r; else if (m === b) o.x = x1 + r; else if (m === c) o.z = z0 - r; else o.z = z1 + r; } return true; };
 const _l = { x: 0, z: 0 };
@@ -141,7 +147,7 @@ export class Building {
   refresh() {   // внешний вид по уровню и состоянию
     const lift = this.extra * this.sh; this.fls ||= []; while (this.fls.length > this.extra) this.fls.pop().removeFromParent(); while (this.fls.length < this.extra) this.fls.push(this.storey('_fl', this.fls.length)); if (this.lift !== lift) { this.lift = lift; this.roof.position.y = lift; this.roof.updateMatrixWorld(true); }
     for (const n of [2, 3, 4, 5]) { const k = 'up' + n; if (!KIT[`${this.type}_${k}`]) continue; if (n !== 2 && n !== 4 && this[k] && this[k].position.y !== lift) { this[k].position.y = lift; this[k].updateMatrixWorld(true); } if (this.level >= n && !this[k]) { this[k] = part(`${this.type}_${k}`, this.mat); this.obj.add(this[k]); if (n !== 2 && n !== 4) this[k].position.y = lift; this[k].updateMatrixWorld(true); } else if (this.level < n && this[k]) { this[k].removeFromParent(); this[k] = null; } }
-    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
+    const u = this.mat.userData.u; u.uDamage.value = Math.max(0, 1 - this.cond / 100) * .8; u.uTint.value.set(this.tint || '#ffffff'); u.uClean.value = [0, .2, .5, .72, .85][this.level - 1] * this.cond / 100; u.uLit.value = this.owner ? this.pw === false ? .06 : .85 : hash(this.x * 1.7, this.z) > .72 ? .16 : 0;
   }
   /** Этажи: sh — высота, extra — достроено уровнями, floors — всего доступно (у многоэтажек есть и свои) */
   get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
@@ -170,7 +176,7 @@ export class Building {
   /** Башня между камерой и героем срезается сверху, чтобы улица была видна */
   slice(on, y, dt) { const u = this.mat.userData.u.uTop, full = this.obj.position.y + this.top; if (!on && u.value > 900) return; if (u.value > 900) u.value = full; u.value += ((on ? y : full + 1) - u.value) * Math.min(1, dt * 5); if (!on && u.value > full) u.value = 1e3; }
   get top() { return this._top ||= this.m.h + (this.nat - 1) * this.sh + this.extra * this.sh + 6; }
-  get lights() { return this.at ? this._lf : this.owner ? this._li ||= [...(this.m.lights || []), ...(this.level > 1 ? this.m.lights2 || [] : [])].map(l => ({ ...this.toWorld(l[0], l[2], {}), y: this.y + l[1], power: 22, range: 11, always: 1 })) : []; }
+  get lights() { return this.at ? this._lf : this.owner ? this._li ||= [...(this.m.lights || []), ...(this.level > 1 ? this.m.lights2 || [] : [])].map(l => ({ ...this.toWorld(l[0], l[2], {}), y: this.y + l[1], power: this.pw === false ? 9 : 22, range: this.pw === false ? 7 : 11, flick: this.pw === false, always: 1 })) : []; }
 }
 
 // ---------- рельеф: один материал со смешиванием пяти покрытий, границами владений и мокрым асфальтом ----------
@@ -273,7 +279,7 @@ let uid = 0;
 /** Ставит деталь. o: {a, s, col, kind, hp, ck: материал, tilt} */
 function put(name, x, z, o = {}) {
   const k = KIT[name], mk = o.mat || 'prop', ci = Math.floor(x / CH), cj = Math.floor(z / CH), id = `${name}|${mk}|${ci}|${cj}`; let b = batch.get(id); if (!b) { batch.set(id, b = { name, mk, L: [] }); chunkAt(ci, cj).L.push(b); } const a = o.a ?? 0, s = o.s ?? 1, e = { x, z, y: o.y ?? heightAt(x, z), a, s, col: o.col, b, i: b.L.length, tilt: o.tilt }; b.L.push(e);
-  if (!o.ghost) { if (k.box) e.c = addCollider({ x: x + (k.box[2] || 0) * Math.sin(a) * s, z: z + (k.box[2] || 0) * Math.cos(a) * s, w: k.box[0] * s, d: k.box[1] * s, a, h: k.sz[1] }); else if (k.r) e.c = addCollider({ x, z, r: k.r * s, h: k.sz[1] }); else if (k.L) e.c = addCollider({ x, z, w: k.W, d: k.L, a, h: 1.6 }); }
+  if (!o.ghost) { if (k.box) e.c = addCollider({ x: x + (k.box[2] || 0) * Math.sin(a) * s, z: z + (k.box[2] || 0) * Math.cos(a) * s, w: k.box[0] * s, d: k.box[1] * s, a, h: k.sz[1] }); else if (k.r) e.c = addCollider({ x, z, r: k.r * s, h: k.sz[1] }); else if (k.L) e.c = addCollider({ x, z, w: k.W, d: k.L, a, h: 1.6 }); if (e.c) e.c.e = e; }
   if (o.kind) { const n = { id: ++uid, x, z, kind: o.kind, name, hp: o.hp ?? 3, max: o.hp ?? 3, e, r: e.c ? e.c.R : .5 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   return e;
 }

@@ -1,4 +1,5 @@
 // Машины: все, что есть у игрока, их езда, доработки, багажник, сборка. Состояние в S.cars: {t, x, z, a, hp, fuel, col, up, box}.
+import * as Phys from './physics.js';
 import * as THREE from 'three';
 import { KIT, part, mat, worldMat } from './gfx.js';
 import * as W from './world.js';
@@ -47,6 +48,7 @@ export function drive(dt, wx, wz, m, auto) {   // auto: автопилот са�
   q.st += (st - q.st) * min(1, dt * 9); c.a += q.st * dt * clamp(abs(q.v) / 4, 0, 1) * (q.k.L > 5.2 ? 1.5 : 1.95) * sign(q.v || 1);
   // занос: направление хода догоняет нос машины, по земле медленнее
   const grip = road ? 7.5 : 3.8; q.dir += wrap(c.a - q.dir) * min(1, grip * dt); const slip = abs(wrap(c.a - q.dir)); c.x += sin(q.dir) * q.v * dt; c.z += cos(q.dir) * q.v * dt; if (slip > .3 && abs(q.v) > 8) { q.v *= 1 - slip * dt * .7; if ((q.sq = (q.sq || 0) - dt) < 0) { q.sq = .22; X.snd('skid', .5); } for (const e of [1, -1]) X.puff(c.x - sin(c.a) * 1.4 + cos(c.a) * e * .7, X.floorY(c.x, c.z) + .12, c.z - cos(c.a) * 1.4 - sin(c.a) * e * .7, { life: .8, size: .4, grow: 1.1, vy: .5, spread: .5, a: road ? .22 : .32, col: road ? [.7, .7, .7] : [.5, .42, .32] }); }
+  if (abs(q.v) > 2) for (const s of [1, -1]) { const u = sign(q.v) * q.k.L / 2, k = Phys.ram(c.x + sin(c.a) * u + cos(c.a) * s * q.k.W / 4, c.z + cos(c.a) * u - sin(c.a) * s * q.k.W / 4, q.k.W / 4 + .2, q.dir, q.v); if (k.hit) { q.v *= k.keep; hurt(k.hit * (has(c, 'ram') ? .3 : 1)); X.snd('crash', .35); X.view.shake = max(X.view.shake, .12); } }
   let bang = false; const r = q.k.W / 2 + .05; for (const dz of [q.k.L / 2 - r, r - q.k.L / 2]) { const p = { x: c.x + sin(c.a) * dz, z: c.z + cos(c.a) * dz }, ox = p.x, oz = p.z; if (W.collide(p, r, 'me')) { c.x += p.x - ox; c.z += p.z - oz; bang = true; } } for (const o of rigs) if (o !== q) { const d = dist(o.s, c), R0 = (o.k.L + q.k.L) * .36; if (d < R0) { const k = (R0 - d) / (d || 1); c.x += (c.x - o.s.x) * k; c.z += (c.z - o.s.z) * k; bang = true; } }
   if (W.inLake(c.x, c.z)) { c.x -= sin(q.dir) * q.v * dt * 2; c.z -= cos(q.dir) * q.v * dt * 2; q.v *= -.3; } const h = X.hero; if (bang) { if (abs(q.v) > 4.5) { hurt(abs(q.v) * .55 * (has(c, 'ram') ? .4 : 1)); X.view.shake = .3; X.snd('crash', .6); } q.v *= 1 - min(1, 5 * dt); if (abs(q.v) > 4.5) q.v *= .4; }
   if (h.car) { h.x = c.x; h.z = c.z; h.a = c.a; h.noise = max(h.noise, 12 + abs(q.v)); X.motor(true, q.v); if (def(c).open) h.A.move('Sit'); }

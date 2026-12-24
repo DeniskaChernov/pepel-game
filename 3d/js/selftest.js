@@ -1,17 +1,21 @@
 // Автопроверка: открыть /3d/?test. Проходит основные механики на временном состоянии, сохранение игрока не трогает.
+import * as Phys from './physics.js';
 import * as B from './brain.js';
 import * as Y from './daily.js';
 import * as D from './data.js';
 export function run(P) {
-  const keep = localStorage.getItem(D.SAVE), R = P.R, bad = [], ok = (n, v) => v || bad.push(n + (dlg.hidden ? '' : ` [открыто: ${dlg.textContent.slice(0, 40)}]`)), dlg = document.getElementById('dlg'), click = (i = 0) => { let k = 0; while (!dlg.hidden && k++ < 9) dlg.querySelectorAll('[data-a]')[i]?.click() ?? 0; }, tp = (x, z) => { P.hero.x = x; P.hero.z = z; P.step(8); }, calm = () => P.foes.forEach(e => e.x = 999);
+  const keep = localStorage.getItem(D.SAVE), R = P.R, bad = [], ok = (n, v) => v || bad.push(n + (dlg.hidden ? '' : ` [открыто: ${dlg.textContent.slice(0, 40)}]`)), dlg = document.getElementById('dlg'), click = (i = 0) => { let k = 0; while (!dlg.hidden && k++ < 9) dlg.querySelectorAll('[data-a]')[i]?.click() ?? 0; }, tp = (x, z) => { P.hero.x = x; P.hero.z = z; P.step(8); }, calm = () => { S.d.inf = 0; P.foes.forEach(e => e.x = 999); };
   P.G.begin({ name: 'Тест', model: 'hero_m', origin: 'hunter', look: { hair: 'hair_short', hairColor: '#5a3a24', jacket: '#4a6a94', pants: '#5a5a60', skin: '#ffffff' } }); const S = P.S, d = S.d; P.tales.mute.on = 1; d.ash.at = 1e6; S.t = 10;
   for (const k of ['wood', 'scrap', 'stone', 'cloth', 'parts', 'fuel', 'flask', 'sample', 'filter']) R.add(k, 99);
   const w = R.count('wood'); R.craft(D.RECIPES.find(r => r.id === 'axe'), {}); ok('крафт тратит материалы', R.count('axe') === 1 && R.count('wood') < w);
   S.h.hp = 40; R.add('can', 3); R.use('can'); P.step(90); ok('еда лечит', S.h.hp > 41);
   tp(-123.6, -119.5); calm(); P.G.claim('hut'); ok('здание занято', S.b.hut.o === 'me'); R.repair('hut'); ok('ремонт', S.b.hut.c === 100); R.upgrade('hut'); ok('улучшение', S.b.hut.l === 2); ok('граница', P.W.zones.value[0].w === 0 && P.W.zoneN.value > 0);
+  { // вещи: легкое сдвигается, стоячее падает, взрыв раскидывает
+    const F = Phys, L = [...P.W.nodes.values()].filter(n => n.name === 'barrels' && !n.gone && n.e.c); const n = L[0]; if (n) { const x0 = n.x, z0 = n.z; F.blast(n.x + 1, n.z + 1, 4); P.step(90); ok('взрыв сдвинул бочки', Math.hypot(n.x - x0, n.z - z0) > .4); ok('столкновение едет с бочкой', n.e.c.x === n.e.x && n.e.c.cells.length > 0); } let post = null; P.W.around(-60, 14, 60, c => { if (!post && c.e?.b.name === 'lamp') post = c.e; }); if (post) { F.ram(post.x, post.z, 1, 0, 12); P.step(120); ok('машина валит фонарь', !post.c && Math.abs(post.tilt) > 1.4); } }
   { // посёлок: сначала дом, очаг и трое своих; второй дом только взамен первого
     ok('одному посёлок не основать', !R.canFound() && !!P.C.locked('farm') && !P.C.locked('tent')); const other = P.W.SITES.find(s => !S.b[s[0]].o && s[0] !== 'hut')[0]; ok('второй дом не занять', !R.claim(other) && !S.b[other].o); P.G.claim(other); ok('переезд предложен', !dlg.hidden); click(); ok('старый дом оставлен', S.b[other].o === 'me' && !S.b.hut.o); R.leave(other); S.b.hut.o = 'me';
-    S.folk.push(...R.newcomers(3)); S.put.push({ id: 'fire', x: -118, z: -126, a: 0, hp: 60 }); ok('с людьми основать можно', R.canFound()); d.town = 1; ok('посёлок открывает стройку', !P.C.locked('farm') && !!P.C.locked('factory')); S.folk.length = 0; S.put.length = 0; P.sync(); click(); }
+    S.folk.push(...R.newcomers(3)); S.put.push({ id: 'fire', x: -118, z: -126, a: 0, hp: 60 }); S.b.hut.c = 100; ok('с людьми основать можно', R.canFound()); d.town = 1; ok('посёлок открывает стройку', !P.C.locked('farm') && !!P.C.locked('factory')); 
+    const g = { id: 'generator', x: -112, z: -128, a: 0, hp: 9 }; S.put.push(g); P.Pl.addPlaced(g); S.stock.fuel = 0; P.sync(); const hb = P.W.buildings.find(b => b.id === 'hut'); ok('без топлива темно', !R.town().power && hb.pw === false); S.stock.fuel = 9; P.sync(); ok('генератор даёт свет', R.town().power && hb.pw === true); g.off = 1; P.sync(); ok('генератор глушится', !R.town().power); P.Pl.removePlaced(P.placed.find(o => o.p === g)); S.folk.length = 0; S.put.length = 0; P.sync(); click(); }
   const f = P.spawn(P.hero.x + 1, P.hero.z, 'zombie_m'); f.hp = 1; P.hero.busy = P.hero.cd = 0; S.wpn = 'axe'; P.G.hold(); P.attack(); P.step(40); ok('удар убивает', S.kills >= 1);
   d.evn = 1e9; S.day = 9; S.raid = 99; d.dl.camps = []; tp(-60, 60); calm(); const say = (n, v) => ok(n, v), H = P.hero, A = P.act; P.step(8);
   { const g = P.spawn(H.x + 2, H.z, 'zombie_m', null, 'gas'), z = P.spawn(H.x + 3.2, H.z, 'zombie_m', null, null); g.cd = z.cd = 9; P.hitFoe(g, 9999, 0); P.step(30); say('газовщик взрывается', !P.foes.includes(z) || z.hp < z.max); S.h.hp = 100; }
