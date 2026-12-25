@@ -63,9 +63,20 @@ function unpack([meta, buf]) {
 
 // ---------- материал мира ----------
 /** Слабая графика: без отражений и мелкого износа. Меняется после перезагрузки */
-export const LITE = localStorage.getItem('pepel3d-q') === '0';
+/** Уровень графики: q — 0, 1, 2; qa — выбирает игра, а не человек; qx — сколько раз игра его понижала; boot — сколько запусков подряд оборвалось.
+    Понижаем только после двух обрывов подряд: закрытая на загрузке вкладка раньше навсегда оставляла экономную графику */
+export const mem = (k, v) => v === undefined ? localStorage.getItem('pepel3d-' + k) : localStorage.setItem('pepel3d-' + k, v);
+if (mem('qv') !== '2') { const own = mem('q') === '2'; mem('qv', 2); mem('qa', own ? 0 : 1); if (!own) mem('q', 1); }
+if (+mem('boot') > 1) { mem('q', Math.max(0, mem('q') - 1)); mem('qa', 1); mem('qx', +mem('qx') + 1); mem('boot', 0); }
+mem('boot', +mem('boot') + 1);
+export const LITE = mem('q') === '0';
 /** Чёткость поверхностей, лежащих под углом: дорога и трава не мылятся вдаль */
-export const ANISO = LITE ? 2 : 8;
+export const ANISO = LITE ? 1 : localStorage.getItem('pepel3d-q') === '2' ? 4 : 2;   // камера смотрит под 41°, больше двух почти не видно
+// Погашенные и далёкие лампы стоили столько же, сколько горящие: пять полных расчётов на каждый пиксель
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight');
+/** Плавный шум берётся из готовой картинки: одна выборка вместо четырёх хешей с перемешиванием */
+{ const N = 256, a = new Uint8Array(N * N); let s = 7; for (let i = 0; i < a.length; i++) { s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; a[i] = q >>> 24; } const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uNz = { value: t }; }
+export const NOISE = 'uniform highp sampler2D uNz; float vn(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uNz, (i + f * f * (3. - 2. * f) + .5) / 256., 0.).r; }';
 /** Отражение неба без карты окружения: цвет неба и земли, рваные облака, блик солнца. r — направление в мире, p — точка */
 export const ENV = `uniform vec3 uSky, uGnd, uSunD, uSunC;
   vec3 env(vec3 r, vec3 p) { float cl = vn(r.xz / (abs(r.y) + .35) * 2.2 + p.xz * .09), t = smoothstep(-.12, .22, r.y); vec3 s = uSky * mix(.55, 1.45, smoothstep(.35, .7, cl)); return mix(uGnd * .5, s, t) + uSunC * pow(max(dot(r, uSunD), 0.), 90.) * 1.6; }`;
@@ -131,7 +142,7 @@ export function worldMat(o = {}) {
       precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform sampler2D uMood; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost, uTop; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox, uBuild, uOwn[16];
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; float mir = 0.;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+      ${NOISE}
       ${ENV}`)
       .replace('#include <map_fragment>', `${HOLE}
       float lay = floor(vLay + .5); vec3 vc = vCol.rgb * vCol.rgb; float ao = vCol.a; bool glow = false; vec3 emi = vec3(0.); float rgh = .92, met = 0.; vec3 tN = vec3(0., 0., 1.);
@@ -216,12 +227,20 @@ export function leafDepth() {
 }
 
 const shared = {};
+/** «вид#i» — для россыпи копий, «вид#c» — для россыпи с цветом. Один материал на всех заставлял three заново искать программу при каждой смене предмета */
 export function mat(kind) {
   if (shared[kind]) return shared[kind];
-  const o = { prop: {}, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false, studio: 1 }, }[kind];
+  const o = { prop: {}, low: { see: false }, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false, studio: 1 }, }[kind.split('#')[0]];
   return shared[kind] = worldMat(o);
 }
-let ld; export const depthLeaf = () => ld ||= leafDepth();
+export const depthOf = k => shared['тень' + k] ||= /leaf|grass/.test(k) ? leafDepth() : new THREE.MeshDepthMaterial();
+/** Тень рисуется по огрублённой сетке: вершины ближе 5 см слиты. В карте теней точка крупнее, разницы не видно, а треугольников в разы меньше */
+const rough = new WeakMap(); function coarse(g) {
+  const I = g.index, P = g.attributes.position, n = P.count, cell = 1 / .05, at = new Map(), to = new Uint32Array(n), out = []; for (let i = 0; i < n; i++) { const k = (Math.round(P.getX(i) * cell) * 73856093 ^ Math.round(P.getY(i) * cell) * 19349663) * 4194304 + (Math.round(P.getZ(i) * cell) & 4194303); let v = at.get(k); if (v === undefined) at.set(k, v = i); to[i] = v; }
+  for (let i = 0; i < I.count; i += 3) { const a = to[I.getX(i)], b = to[I.getX(i + 1)], c = to[I.getX(i + 2)]; if (a !== b && b !== c && a !== c) out.push(a, b, c); } return new THREE.BufferAttribute(n > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1);
+}
+THREE.Object3D.prototype.onBeforeShadow = function (r, o, cam, sc, g) { const I = g.index; if (!I || I.count < 900 || g.groups.length || o.material.defines?.LEAFY !== undefined || g.drawRange.count !== Infinity) return; let c = rough.get(g); if (!c || c.of !== I) { c = { of: I, i: coarse(g) }; rough.set(g, c); } g.index = c.i; };
+THREE.Object3D.prototype.onAfterShadow = function (r, o, cam, sc, g) { const c = rough.get(g); if (c && g.index === c.i) g.index = c.of; };
 
 /** Отдельная деталь набора. */
 export function part(name, material = mat('prop'), { cast = true, receive = true } = {}) {

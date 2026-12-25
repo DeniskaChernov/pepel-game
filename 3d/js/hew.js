@@ -38,7 +38,7 @@ export function sync() {
   S = R.S; sprout = []; for (const id in S.gone) { const n = W.nodes.get(+id); if (!n || !GROW[n.kind]) continue; const d = S.gone[id]; if (d >= NEVER) continue; const c = covered(n); if (d < CLEAR && c) { S.gone[id] = CLEAR; W.hideNode(n); } else if (d === CLEAR && !c && X.zoneAt(n.x, n.z) !== 'me') S.gone[id] = S.day; if (S.gone[id] < CLEAR) sprout.push(n); } t0 = 0;
 }
 function draw() {
-  const h = X.focus || X.hero, N = LITE ? 24 : 70; if (!stumps) { stumps = new THREE.InstancedMesh(KIT.stump.g, mat('prop'), N); stumps.frustumCulled = false; stumps.castShadow = !LITE; stumps.receiveShadow = true; X.scene.add(stumps); }
+  const h = X.focus || X.hero, N = LITE ? 24 : 70; if (!stumps) { stumps = new THREE.InstancedMesh(KIT.stump.g, mat('low#i'), N); stumps.frustumCulled = false; stumps.castShadow = !LITE; stumps.receiveShadow = true; X.scene.add(stumps); }
   let i = 0; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(); stumps.userData.at = []; for (const n of sprout) { if (S.gone[n.id] == null || n.fall || abs(n.x - h.x) > 60 || abs(n.z - h.z) > 60) continue; const k = age(n); if (S.gone[n.id] < CLEAR) size(n); if (n.kind === 'tree' && k < .8 && i < N) { stumps.setMatrixAt(i++, M.compose(v.set(n.x, n.e.y - k * .25, n.z), q.setFromAxisAngle(up, n.e.a), s.setScalar(.75 + n.r * .9))); stumps.userData.at.push(n); } }
   stumps.count = i; stumps.instanceMatrix.needsUpdate = true;
 }

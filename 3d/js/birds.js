@@ -1,13 +1,13 @@
 // Птицы: стаи клюют на земле, взлетают от шума и шагов, садятся в другом месте. По одному набору на вид, рисуются тремя вызовами
 import * as THREE from 'three';
-import { KIT, worldMat } from './gfx.js';
+import { KIT, worldMat, depthOf } from './gfx.js';
 import * as W from './world.js';
 import * as R from './game.js';
 
 const { sin, cos, PI, hypot, random, min, max, atan2, floor, abs } = Math, N = 26, KINDS = ['crow', 'pigeon', 'gull'];
 let X, wait = 2; export const flocks = []; const sets = {}, m4 = new THREE.Matrix4(), w4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), flip = new THREE.Matrix4().makeScale(-1, 1, 1);
 export const init = ctx => { X = ctx; }; const dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
-const set = k => sets[k] ||= ['b', 'w', 'w'].map((t, i) => { const m = new THREE.InstancedMesh(i === 2 ? mirror(KIT[k + '_w'].g) : KIT[k + '_' + t].g, worldMat({ see: false }), N); m.frustumCulled = false; m.castShadow = i === 0; m.count = 0; X.scene.add(m); return m; });
+const set = k => sets[k] ||= ['b', 'w', 'w'].map((t, i) => { const m = new THREE.InstancedMesh(i === 2 ? mirror(KIT[k + '_w'].g) : KIT[k + '_' + t].g, worldMat({ see: false }), N); m.frustumCulled = false; m.castShadow = i === 0; m.customDepthMaterial = depthOf('bird'); m.count = 0; X.scene.add(m); return m; });
 /** Левое крыло: та же сетка, развёрнутая по X вместе с обходом граней */
 function mirror(g) { const h = g.clone().applyMatrix4(flip), I = h.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 2]; I[i + 2] = t; } h.index.needsUpdate = true; return h; }
 /** Стая: сколько птиц, где села. own — свои, живут у посёлка и человека не боятся */
