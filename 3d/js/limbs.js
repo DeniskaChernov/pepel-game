@@ -1,0 +1,62 @@
+// Расчленение: отрубленная рука, нога или голова вырезается из сетки самого мертвеца, поэтому лицо, одежда и шапка у куска те же. Без ноги мертвец ползёт, без руки бьёт слабее.
+import * as THREE from 'three';
+import { KIT, part, mat, LITE } from './gfx.js';
+import * as D from './data.js';
+import * as W from './world.js';
+import * as ui from './ui.js';
+import * as Gore from './gore.js';
+
+const { sin, cos, min, max, random, hypot, abs } = Math, MAX = LITE ? 4 : 14, V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0), bits = [], jets = [], _q = new THREE.Quaternion(), _v = V(), _u = V(), _m = new THREE.Matrix4(); let X, told = 0, room = 4, film = 0;
+export function init(ctx) { X = ctx; }
+/** Где режем: кость куска, кость обрубка, дальний конец, толщина среза */
+const CUT = { head: ['head', 'neck_01', null, 1.05], arm_l: ['lowerarm_l', 'upperarm_l', 'hand_l', .8], arm_r: ['lowerarm_r', 'upperarm_r', 'hand_r', .8], leg_l: ['calf_l', 'thigh_l', 'foot_l', 1.1], leg_r: ['calf_r', 'thigh_r', 'foot_r', 1.1] };
+const EDGE = /^(axe|machete|fireaxe|katana)$/, HEAVY = /^(sledge|nailbat|club|crowbar|pipe|bat)$/, pick = L => L[random() * L.length | 0];
+
+/** Треугольники, которые держит кость name и всё, что ниже неё. Центр куска переносится в ноль */
+function slice(A, name) {
+  const g = A.mesh.geometry, B = A.M.skel.bones, own = new Set(); B.find(b => b.name === name).traverse(b => b.isBone && own.add(B.indexOf(b))); const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, on = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let w = 0; for (let k = 0; k < 4; k++) if (own.has(si.getComponent(i, k))) w += sw.getComponent(i, k); on[i] = w > .5; }
+  const map = new Int32Array(n).fill(-1), src = [], idx = [], I = g.index; for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (t.every(v => on[v])) for (const v of t) { if (map[v] < 0) { map[v] = src.length; src.push(v); } idx.push(map[v]); } } if (!src.length) return null;
+  const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], s = a.itemSize, F = new Float32Array(src.length * s); if (k === 'skinIndex' || k === 'skinWeight') { if (k === 'skinWeight') for (let i = 0; i < src.length; i++) F[i * s] = 1; o.setAttribute(k, k === 'skinIndex' ? new THREE.BufferAttribute(new Uint16Array(F.length), s) : new THREE.BufferAttribute(F, s)); continue; } src.forEach((v, i) => { for (let c = 0; c < s; c++) F[i * s + c] = a.getComponent(v, c); }); o.setAttribute(k, new THREE.BufferAttribute(F, s)); }
+  o.setIndex(idx); o.computeBoundingBox(); const c = o.boundingBox.getCenter(V()); o.translate(-c.x, -c.y, -c.z); o.computeBoundingSphere(); return { g: o, c };
+}
+const cap = (p, dir, k) => { const m = part('g_stump', mat('held')); m.matrixAutoUpdate = false; m.matrix.compose(p, _q.setFromUnitVectors(UP, dir), V(k, k, k)); return m; };
+const drop = b => { b.o.removeFromParent(); b.g.dispose(); b.sk.dispose(); };
+
+/** Отнять у тела часть. from — куда летит, v — сила; crush — голова не отлетает, а лопается */
+export function cut(e, id, from = random() * 6.28, v = 3.5, crush) {
+  const A = e.A, [bone, stump, far, k] = CUT[id] || []; if (!bone || !A?.b[bone] || !KIT.g_stump || (e.off ||= {})[id]) return false; e.off[id] = 1; const p0 = A.M.rig.p0, a = p0[bone], dir = a.clone().sub(p0[stump]).normalize(), K = A.M.rig.k * k; A.obj.updateMatrixWorld(true); const at = A.b[bone].getWorldPosition(V());
+  const S = !crush && room >= 1 && slice(A, bone); if (S) room--; if (S) {
+    const o = new THREE.Group(), b = new THREE.Bone(), m = new THREE.SkinnedMesh(S.g, A.mesh.material), sk = new THREE.Skeleton([b], [new THREE.Matrix4()]); o.add(b, m); m.bind(sk, new THREE.Matrix4()); m.castShadow = !LITE; m.frustumCulled = false; if (!LITE) { m.onBeforeRender = () => { m.bindMatrix.elements[3] = .5; }; m.onAfterRender = () => { m.bindMatrix.elements[3] = 0; }; }
+    o.add(cap(a.clone().sub(S.c), dir.clone().negate(), K)); if (id === 'head') for (const h of [...A.b.head.children]) if (!h.isBone) { h.matrix.premultiply(_m.copy(A.M.rig.b.head.matrixWorld)).premultiply(new THREE.Matrix4().makeTranslation(-S.c.x, -S.c.y, -S.c.z)); o.add(h); }   /* шапка улетает с головой */
+    const bw = A.b[bone].getWorldQuaternion(new THREE.Quaternion()).multiply(A.M.rig.q0[bone].clone().invert()), sc = A.obj.scale.x; o.quaternion.copy(bw); o.scale.setScalar(sc); o.position.copy(S.c).sub(a).multiplyScalar(sc).applyQuaternion(bw).add(at); X.scene.add(o); const box = S.g.boundingBox.getSize(V());
+    bits.push({ o, g: S.g, sk, x: o.position.x, y: o.position.y, z: o.position.z, vx: sin(from) * v * (.6 + random() * .6) + (random() - .5) * 2, vz: cos(from) * v * (.6 + random() * .6) + (random() - .5) * 2, vy: 2.4 + random() * 2.2, ax: V(random() - .5, random() - .5, random() - .5).normalize(), w: 6 + random() * 9, long: far ? p0[far].clone().sub(a).normalize() : UP.clone(), r: (id === 'head' ? .1 : min(box.x, box.y, box.z) * .45) * sc, t: 26, head: id === 'head' }); if (bits.length > MAX) drop(bits.shift());
+  }
+  A.b[bone].scale.setScalar(.01); const c = cap(A.M.rig.b[bone].position.clone(), dir, K); c.matrix.premultiply(_m.copy(A.M.rig.b[stump].matrixWorld).invert().multiply(new THREE.Matrix4().setPosition(a)).multiply(new THREE.Matrix4().makeTranslation(-A.M.rig.b[bone].position.x, -A.M.rig.b[bone].position.y, -A.M.rig.b[bone].position.z))); A.b[stump].add(c);
+  Gore.hit(at.x, at.y, at.z, crush ? 20 : 13, from, crush); Gore.soak(A, .3, .8); X.snd(crush ? 'crash' : 'chop', .7); jets.push({ c, t: e.hp > 0 ? 2.2 : 1.3, n: 0, a: from }); return true;
+}
+/** Удар пришёл: решаем, отлетит ли что-нибудь. Главари и сюжетные люди целы, дети тоже */
+export function hit(e, kind, dmg, from, crit, id) {
+  if (e.boss || e.beast || e.kid || e.folk || e.sg || e.mate || e.guest || /^k_/.test(e.A?.model || 'k_') || e.man && e.hp > 0) return; const dead = e.hp <= 0, big = dmg / (e.max || 90), any = () => pick(['arm_l', 'arm_r', 'leg_l', 'leg_r', 'head']), edge = kind === 'saw' || kind === 'melee' && EDGE.test(id), v = 2.5 + min(4, dmg / 40);
+  if (dead) {
+    const show = () => { if (e.off?.head && film <= 0 && !X.hero.car && hypot(e.x - X.hero.x, e.z - X.hero.z) < 4) { film = 9; X.slow(.28, .3); } };   /* замедление только изредка */
+    if (e.crawl && kind === 'melee') return cut(e, 'head', from, v, !edge), show(); if (kind === 'fire') { if (dmg > 60) for (let i = 0, n = 1 + random() * 3 | 0; i < n; i++) cut(e, any(), from + random() - .5, 7); return; } if (kind === 'car') { if (random() < .45) cut(e, any(), from, 6); return; }
+    if (edge && random() < .5) return cut(e, pick(['head', 'head', 'arm_l', 'arm_r', 'leg_l']), from, v), show(); if (kind === 'melee' && HEAVY.test(id) && (crit || random() < .22) || kind === 'gun' && (/shotgun|sniper|rifle/.test(id) && random() < .3 || crit && random() < .5)) return cut(e, 'head', from, v, 1); return;
+  }
+  if (e.V?.act || e.hop || !(edge && random() < .1 + min(.22, big * .4) || kind === 'gun' && id === 'shotgun' && random() < .16)) return; const leg = random() < .4 && e.type !== 'zombie_b', s = pick(['l', 'r']); if (!cut(e, (leg ? 'leg_' : 'arm_') + s, from, v)) return;
+  if (leg && !e.crawl) crawl(e); else if (!leg) e.k.dmg *= .65; X.float(e.x, X.floorY(e.x, e.z) + (e.crawl ? 1 : 2.3), e.z, pick(leg ? D.SEVER.leg : D.SEVER.arm), '#ff9a8a', 1.2);
+}
+export function crawl(e) { e.crawl = 1; e.lg = null; e.hy = 0; e.stag = 0; e.k.v = .3; e.k.run = .8; e.k.dmg *= .75; e.A.do('ZFall', { full: true, fade: .1 }); e.A.crawl = 1; if (!told) { told = 1; ui.msg('Без ноги он ползёт. Медленно, но с душой. Добей в голову', ''); } }
+
+export function step(dt, foes) {
+  room = min(4, room + dt * 5); film -= dt;   /* взрыв в толпе: режем не больше четырёх кусков разом, иначе кадр встанет */
+  for (let i = jets.length; i--;) { const j = jets[i]; j.t -= dt; j.n -= dt; if (j.t <= 0 || !j.c.parent) { jets.splice(i, 1); continue; } if (j.n > 0) continue; j.n = .05; _v.setFromMatrixPosition(j.c.matrixWorld); _u.setFromMatrixColumn(j.c.matrixWorld, 1).normalize(); const p = .5 + .5 * sin(j.t * 14), q = 1.2 + p * 2.4; X.puff(_v.x, _v.y, _v.z, { life: .5, size: .07 + p * .06, vx: _u.x * q, vz: _u.z * q, vy: _u.y * q + .8, spread: .5, g: 9, col: [.24, .012, .012] }); if (random() < .2) Gore.drop(_v.x + _u.x * .5, _v.z + _u.z * .5, 2, .5 + random() * .5); }
+  for (const e of foes) if (e.crawl && hypot(e.x - (e.tx ?? 9e3), e.z - (e.tz ?? 9e3)) > .7) { e.tx = e.x; e.tz = e.z; Gore.drop(e.x - sin(e.a) * .5, e.z - cos(e.a) * .5, 1, .75, e.a, .1, .7); }
+  const h = X.hero; for (let i = bits.length; i--;) {
+    const b = bits[i]; b.t -= dt; if (b.t <= 0) { drop(b); bits.splice(i, 1); continue; } const d = hypot(h.x - b.x, h.z - b.z), kv = h.sp || 0; if (d < .5 && kv > 1.2 && !h.car && !(b.vy > .5)) { b.vx = (b.x - h.x) / (d || 1) * kv * (b.head ? 1.5 : .7); b.vz = (b.z - h.z) / (d || 1) * kv * (b.head ? 1.5 : .7); b.vy = b.head ? 2.2 : .8; b.w = 9; b.rest = 0; }   /* голову можно пнуть */
+    if (b.rest) { if (b.t < 1.5) b.o.position.y -= dt * .2; continue; } b.vy -= 14 * dt; const p = { x: b.x + b.vx * dt, z: b.z + b.vz * dt }; if (W.collide(p, .12)) { b.vx *= -.3; b.vz *= -.3; } b.x = p.x; b.z = p.z; b.y += b.vy * dt; const G = X.floorY(b.x, b.z) + b.r, air = b.y > G + .01;
+    if (b.y <= G) { b.y = G; if (b.vy < -2) { b.vy *= -.34; Gore.drop(b.x, b.z, 2, .6 + random() * .4); X.snd('step', .5); } else b.vy = 0; } b.o.quaternion.premultiply(_q.setFromAxisAngle(b.ax, b.w * dt)); if (!air) { const f = Math.exp(-dt * (b.head ? 2.2 : 5)); b.vx *= f; b.vz *= f; b.w *= f; const s = hypot(b.vx, b.vz); if (s > .1) b.ax.set(b.vz / s, 0, -b.vx / s), b.w = s / max(.08, b.r); _v.copy(b.long).applyQuaternion(b.o.quaternion); _u.set(_v.x, 0, _v.z); if (_u.lengthSq() > 1e-4 && !b.head) b.o.quaternion.premultiply(new THREE.Quaternion().slerp(_q.setFromUnitVectors(_v, _u.normalize()), min(1, dt * 9))); if (s < .12 && abs(b.vy) < .1 && (b.head || abs(_v.y) < .06)) { b.rest = 1; Gore.drop(b.x, b.z, 0, .8, undefined, 3, .7); } }
+    b.o.position.set(b.x, b.y, b.z);
+  }
+}
+export const count = () => bits.length;

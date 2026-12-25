@@ -25,6 +25,9 @@ export const WEAPONS = {
 };
 for (const [k, w] of Object.entries(WEAPONS)) { w.mode ??= 'melee'; w.noise ??= 7; w.arc ??= .7; if (k !== 'fists') ITEMS[k] = { n: w.n, w: w.w, p: w.p, wpn: 1, t: w.t }; }
 
+/** Что вырывается у зрителей, когда отлетает рука или нога */
+export const SEVER = { arm: ['Рука в подарок', 'Чужая рука помощи', 'Минус аплодисменты', 'Теперь левша', 'Ручная работа', 'Маникюр отменяется'], leg: ['Нога, прощай', 'Присаживайся', 'Стал ближе к земле', 'Хромай отсюда', 'Второй носок не нужен'] };
+
 // at: где делается (fire — костёр, bench — верстак), lvl — навык «Ремесло»
 export const RECIPES = [
   { id: 'club', cost: { wood: 3 } }, { id: 'axe', cost: { wood: 2, stone: 3 } }, { id: 'spear', cost: { wood: 4, stone: 1 } }, { id: 'bandage', cost: { cloth: 2 } },

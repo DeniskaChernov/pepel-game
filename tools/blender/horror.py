@@ -67,6 +67,12 @@ def g_bucket():
     b.done('g_bucket')
 def g_half():
     b = B(); quilt(b, .92, lambda t: .12 + bell(t, .08, .07, .09) + bell(t, .6, .2, .03) + bell(t, .95, .05, .03), lambda t: .2 + bell(t, .95, .1, .06), ['8a8478', '7e7a70', '8e897c', '6a4a44'], 5); b.done('g_half')
+def g_stump():
+    b = B(); q = random.Random(5); b.lathe([(.05, -.03), (.056, 0), (.05, .012), (.03, .02), (0, .016)], 'plain', '5a1210', 18)
+    for i in range(22):
+        a = i * 2.4 + q.uniform(-.2, .2); r = q.uniform(.022, .05); h = q.uniform(.02, .045); k = q.uniform(.85, 1.25); c = [FL, FD, '8a2a20'][i % 3]; w = q.uniform(.009, .014)
+        m = (cos(a) * r * k, .008 + h * .55, sin(a) * r * k); b.cyl((cos(a) * r, -.004, sin(a) * r), m, w, w * .7, 7, 'plain', c); b.cyl(m, (cos(a + .3) * r * k, .008 + h, sin(a + .3) * r * k), w * .7, .001, 7, 'plain', c)
+    b.cyl((.004, 0, 0), (.006, .06, .004), .016, .013, 9, 'plain', BN); b.cyl((.006, .058, .004), (.006, .064, .004), .008, .008, 7, 'plain', FD); b.done('g_stump')
 F = {k: v for k, v in list(globals().items()) if k.startswith('g_') and callable(v)}
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]

@@ -59,13 +59,13 @@ export function cover(dt, still) {
 }
 
 // ---------- мертвецы: выпад, оглушение, отдача ----------
-export function stagger(e, t = .8) { if (e.boss || e.beast || e.hp <= 0 || e.hop) return; e.cd = max(e.cd || 0, t); e.sw = -9; if (e.man) return void e.A.do('Hit'); e.lg = null; e.hy = 0; e.stag = t; e.A.do('Stagger', { full: true, speed: .85 / t }); }
+export function stagger(e, t = .8) { if (e.boss || e.beast || e.crawl || e.hp <= 0 || e.hop) return; e.cd = max(e.cd || 0, t); e.sw = -9; if (e.man) return void e.A.do('Hit'); e.lg = null; e.hy = 0; e.stag = t; e.A.do('Stagger', { full: true, speed: .85 / t }); }
 export const push = (e, a, d) => { e.kx = (e.kx || 0) + sin(a) * d * 9; e.kz = (e.kz || 0) + cos(a) * d * 9; };
 /** Отдача: тот же путь, что раньше одним скачком, но за четверть секунды */
 export function knock(e, dt) { if (!e.kx && !e.kz) return; const k = Math.exp(-dt * 9), q = (1 - k) / 9; e.x += e.kx * q; e.z += e.kz * q; e.kx *= k; e.kz *= k; if (hypot(e.kx, e.kz) < .12) e.kx = e.kz = 0; W.collide(e, e.r || .3); }
 /** true — мертвец занят: оглушён или летит на героя */
 export function foe(e, dt, d) {
-  if (e.stag > 0) { e.stag -= dt; return true; } const h = X.hero, q = e.lg; if (!q) { if (e.type === 'zombie_b' || e.boss || e.V || !(e.seen > 0) || h.car || h.ride || h.hop || e.cd > 0 || d < 2 || d > 3.7 || e.A.lock > 0 || random() > dt * .9 || !W.clear(e.x, e.z, h.x, h.z, 1)) return false; e.lg = { t: 0 }; e.a = atan2(h.x - e.x, h.z - e.z); e.cd = 2.2; e.A.do('ZLunge', { full: true }); if (d < 25) X.snd('groan', .6); return true; }
+  if (e.stag > 0) { e.stag -= dt; return true; } const h = X.hero, q = e.lg; if (!q) { if (e.crawl || e.type === 'zombie_b' || e.boss || e.V || !(e.seen > 0) || h.car || h.ride || h.hop || e.cd > 0 || d < 2 || d > 3.7 || e.A.lock > 0 || random() > dt * .9 || !W.clear(e.x, e.z, h.x, h.z, 1)) return false; e.lg = { t: 0 }; e.a = atan2(h.x - e.x, h.z - e.z); e.cd = 2.2; e.A.do('ZLunge', { full: true }); if (d < 25) X.snd('groan', .6); return true; }
   const t = q.t; q.t += dt; if (t < .36) { e.a += wrap(atan2(h.x - e.x, h.z - e.z) - e.a) * min(1, dt * 5); if (q.t >= .3 && !q.go) { q.go = 1; e.sw = X.now(); } }
   else if (t < .7) { e.x += sin(e.a) * 9 * dt; e.z += cos(e.a) * 9 * dt; e.hy = sin((t - .36) / .34 * PI) * .32; if (W.collide(e, e.r)) q.hit ||= 0; if (!q.hit && dist(e, h) < .95 && !(h.hy > .45)) { q.hit = 1; if (!(h.inv > 0)) { X.hurt(e.k.dmg * 1.1); h.kx = sin(e.a) * 5; h.kz = cos(e.a) * 5; } } }
   else { e.hy = 0; if (t > .95) { e.lg = null; if (!q.hit) stagger(e, .7); } } return true;

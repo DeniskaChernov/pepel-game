@@ -214,7 +214,7 @@ function brawl(n) {
 }
 function ring(k) {
   g.zo = k; if (g.zh === 'out') { const f = R.newcomers(1)[0]; Object.assign(f, { n: ZHORA.n, m: ZHORA.m, look: ZHORA.look, job: 'free' }); R.join([f]); } R.xp(250); R.give([['tokens', 25], ['knife', 1]].filter(q => D.ITEMS[q[0]]));
-  talkOut(PAL, [['Доска с кольцами', 'На гвоздях кольца, разложенные по размеру. На третьем слева внутри нацарапано: «П. потерял, собака нашла».\n\nТы снимаешь его. На нём сухое, бурое. Оттирается только слюной.'], ...(g.zh === 'out' ? [[ZHORA, '«Я сидя могу. Картошку чистить, часы чинить, караулить. — Жора смотрит на свои ремни. — Плясать не обещаю».']] : []), 'Паша поджигает булочную сам. Канистру не отдаёт. «Чтоб даже запаха», — говорит он.', '«Бумаги на всех, кого возили, шли через комбинат. Третья лаборатория. Я там грузил, я все двери знаю. Поехали, пока след тёплый».'], () => { withPal(0); done('meat'); });
+  talkOut(PAL, [['Доска с кольцами', 'На гвоздях кольца, разложенные по размеру. На третьем слева внутри нацарапано: «П. потерял, собака нашла».\n\nТы снимаешь его. На нём сухое, бурое. Оттирается только слюной.'], ...(g.zh === 'out' ? [[ZHORA, '«Я сидя могу. Картошку чистить, часы чинить, караулить. — Жора смотрит на свои ремни. — Плясать не обещаю».']] : []), 'Паша поджигает булочную сам. Канистру не отдаёт. «Чтоб даже запаха», — говорит он.', g.late ? '«Шестьдесят одна пара, — говорит он, глядя на огонь. — Я с ними здоровался. Каждое утро. Думал, пекари».' : '«Бумаги на всех, кого возили, шли через комбинат. Третья лаборатория. Я там грузил, я все двери знаю. Поехали, пока след тёплый».'], () => { withPal(0); done('meat'); });
 }
 
 // ================= дверь =================
@@ -287,7 +287,12 @@ export function epilogue() {
 
 // ================= общее =================
 const SCENE = { meat: [meat, h => dist(h, { x: MEAT[0], z: MEAT[1] }) < 5], pocket: [pocket, () => 1], parents: [parents, h => dist(h, { x: HOME[0], z: HOME[1] }) < 5], flat: [flat, h => dist(h, { x: FLAT[0], z: FLAT[1] }) < 6], farewell: [farewell, h => dist(h, { x: GRAVE[0] + 2, z: GRAVE[1] + 1 }) < 9], night: [night, h => dist(h, { x: -57, z: 122 }) < 44], door: [door, h => dist(h, { x: LAB[0], z: LAB[1] }) < 20], trade: [trade, h => dist(h, { x: DOCK[0], z: DOCK[1] }) < 11] };
-export function enter() { g = R.S.d.sg = { ...fresh(), ...R.S.d.sg }; fight = null; q = []; wait = 3; if (W.FAR) return; g.dock = 0; for (const f of R.S.folk) if (f.was && !f.story) { f.job = f.was; delete f.was; } spawnAlya(); if (did('pocket')) Family.catchUp(); if (did('door') && !did('meat')) g.did.push('meat'); }
+export function enter() { g = R.S.d.sg = { ...fresh(), ...R.S.d.sg }; fight = null; q = []; wait = 3; if (W.FAR) return; g.dock = 0; for (const f of R.S.folk) if (f.was && !f.story) { f.job = f.was; delete f.was; } spawnAlya(); if (did('pocket')) Family.catchUp(); if (did('door') && !g.zo) bakery(); }
+/** Кто прошёл «Дверь» до того, как появилась булочная, получает её отдельным делом: метка на карте, задание не сдвигается */
+function bakery() {
+  if (!palAlive()) { if (!did('meat')) g.did.push('meat'); return; } g.did = g.did.filter(k => k !== 'meat'); if (g.late) return;
+  q.push(() => { g.late = 1; talkOut(PAL, ['Паша мнётся у порога и мнёт шапку. «Я не всё про ту квартиру сказал. Зубы на плече помнишь? Мертвецы не солят. А там соль была».', '«Булочная „Батон-убийца“ на углу. Каждое утро дым над трубой. Я думал, люди хлеб пекут. Загляни, когда сможешь, я рядом буду. Я на карте крестик поставил».']); });
+}
 /** Задание сменилось: голос в помехах и последняя страница */
 export function turn(was, next) {
   if (!g) return; if (was === 'pocket') Family.catchUp(); for (const k of Family.due(was)) if (k !== 'last' && k !== 'now') q.push(() => Family.give(k));
@@ -303,6 +308,7 @@ export function turn(was, next) {
 const calm = () => X.hero.busy <= 0 && !X.hero.ride && !ui.isOpen() && document.getElementById('dlg').hidden && !Cine.on() && !X.foes.some(e => e.seen > 0 && dist(e, X.hero) < 18);
 export function step(dt) {
   if (!g || W.FAR) return; if (fight) return battleStep(dt); if ((tick -= dt) > 0) return; tick = .4; firstNight(); const id = quest(), s = SCENE[id]; if ((wait -= .4) > 0 || !calm()) return; if (q.length) { wait = 2; return q.shift()(); }
+  if (g.late && !did('meat') && !X.hero.car && SCENE.meat[1](X.hero)) { wait = 3; withPal(1); return meat(); }
   if (s && !did(id) && !(id === 'trade' && g.dock) && s[1](X.hero)) { if (X.hero.car) return; wait = 3; return s[0](); } if (/^(flat|meat|door)$/.test(id) && !did(id) && !q.length && palAlive() && !palFolk()?.story) withPal(1);
 }
 function battleStep(dt) { const f = fight; f.t += dt; const left = f.L.filter(e => f.dead ? e.hp > 0 && X.foes.includes(e) : X.men.includes(e)).length, far = hypot(X.hero.x - f.x, X.hero.z - f.z) > 105; if (left && !far && f.t < 240) return; fight = null; for (const m of f.L) if (!f.dead && X.men.includes(m)) drop(m); wait = 3; f.end(!left); }
@@ -326,7 +332,7 @@ export function talk(m) {
 }
 export const pin = m => !!g && !W.FAR && (/^Староста Ефим/.test(m.n) && /efim|mole/.test(quest()) || quest() === 'mole' && m.f === 'zar' && !!m.n && !g.ask.includes({ Кузьма: 'kuz', Марина: 'mar', [VEL.n]: 'vel' }[m.n]) && /Кузьма|Марина|Вележев/.test(m.n));
 export function near(c, f) { if (!g || W.FAR || quest() !== 'mole' || did('mole')) return; for (const k in CLUES) { const p = clueAt(k); if (!p || g.clue.includes(k)) continue; const d = hypot(p.x - f.x, p.z - f.z); if (d < 2.4) c(d - 2.5, { t: CLUES[k].t, x: p.x, z: p.z, do: () => look3(k) }); } }
-export const marks = () => !g || W.FAR || quest() !== 'mole' || did('mole') ? [] : Object.keys(CLUES).filter(k => !g.clue.includes(k)).map(k => ({ ...clueAt(k), t: 'Улика', c: '#ffc233' }));
+export const marks = () => g?.late && !did('meat') && !W.FAR ? [{ x: MEAT[0], z: MEAT[1], t: 'Булочная', c: '#e0503c' }] : !g || W.FAR || quest() !== 'mole' || did('mole') ? [] : Object.keys(CLUES).filter(k => !g.clue.includes(k)).map(k => ({ ...clueAt(k), t: 'Улика', c: '#ffc233' }));
 /** Куда ведёт стрелка */
 export function goal(id) {
   if (!g || W.FAR) return null; const E = [-57, 122]; if (id === 'efim' || id === 'night') return E; if (id === 'mole') { const L = marks().map(p => [p.x, p.z]).sort((a, b) => hypot(a[0] - X.hero.x, a[1] - X.hero.z) - hypot(b[0] - X.hero.x, b[1] - X.hero.z)); return L[0] || E; }
