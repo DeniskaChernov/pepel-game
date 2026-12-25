@@ -1,7 +1,7 @@
-"""Собирает атласы Kenney (CC0) в game/assets и размечает тайлы для генератора мира.
+"""Собирает атласы Kenney (CC0) в game/2d/assets и размечает тайлы для генератора мира.
 
 Запуск: python tools/build_assets.py <папка_с_распакованными_паками_kenney>
-Нужен Pillow. Пишет assets/*.png и assets/atlas.json.
+Нужен Pillow. Пишет 2d/assets/*.png и 2d/assets/atlas.json.
 Разметка: дорожные тайлы классифицируются по цвету кромок верхнего ромба
 (асфальт/тротуар/трава), этажи зданий подбираются к основаниям по цвету стен.
 """
@@ -9,7 +9,7 @@ import json, os, re, shutil, sys, xml.etree.ElementTree as ET
 from PIL import Image
 
 SRC = sys.argv[1]
-OUT = os.path.join(os.path.dirname(__file__), '..', 'assets')
+OUT = os.path.join(os.path.dirname(__file__), '..', '2d', 'assets')
 SHEETS = {
     'city': 'isometricCity/Spritesheet/cityTiles_sheet',
     'land': 'isometricLandscape/Spritesheet/landscapeTiles_sheet',
