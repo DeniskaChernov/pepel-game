@@ -47,7 +47,7 @@ export function hit(x, y, z, n = 9, a, big) {
   if (n < 4 && random() < .5) return; X.after(.22, () => { if (dir && wall(x, y, z, a, min(1, n / 14))) return; const d = dir ? .75 + random() * .5 : 0; drop(x + S * d, z + C * d, dir ? JET : DROPS, (dir ? 1.1 : .9) + min(1.3, n * .06) + (big ? .8 : 0), dir ? a : undefined, .2, .55 + random() * .25); });
 }
 /** Пятна на одежде: 0..1, рисует шейдер персонажа в anim.js */
-export const soak = (A, k, lim = .62) => { if (A) A.blood = min(lim, (A.blood || 0) + k); };
+export const soak = (A, k, lim = .62) => { if (A) A.blood = max(A.blood || 0, min(lim, (A.blood || 0) + k)); };
 /** Герой: следы после лужи, капли от раны, дождь и вода смывают */
 let sx = 0, sz = 0, left = 1, soles = 0, drip = 0;
 export function step(dt, h, hurt, rain) {
