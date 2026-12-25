@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Мертвоград</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" hidden>
+  <div id="tl">
+    <div class="bar hp"><i id="hpF"></i><span id="hpT"></span></div>
+    <div class="bar food"><i id="fdF"></i><span id="fdT"></span></div>
+    <div class="bar xp"><i id="xpF"></i><span id="xpT"></span></div>
+    <div id="quest"><b id="qT"></b><span id="qX"></span></div>
+  </div>
+  <div id="tr">
+    <canvas id="mini" width="120" height="120"></canvas>
+    <div id="clock"></div>
+    <div id="tokens"></div>
+    <div class="zoom"><button id="zIn" class="small" aria-label="Приблизить">+</button><button id="zOut" class="small" aria-label="Отдалить">−</button></div>
+  </div>
+  <div id="toast"></div>
+  <div id="prog" hidden><i id="progF"></i></div>
+  <div id="joy"><i id="knob"></i></div>
+  <div id="btns">
+    <button id="bAtk" class="big">Удар</button>
+    <button id="bAct">Действие</button>
+    <button id="bBag">Сумка</button>
+    <button id="bBuild">Строить</button>
+    <button id="bMap" class="small">Карта</button>
+    <button id="bMenu" class="small">Меню</button>
+  </div>
+  <div id="buildbar" hidden></div>
+  <div id="place" hidden>
+    <button id="bRot" class="small">Сдвиг</button>
+    <button id="bOk">Поставить</button>
+    <button id="bNo">Отмена</button>
+  </div>
+</div>
+
+<div id="title" class="screen">
+  <div class="card">
+    <h1>Мертвоград</h1>
+    <p class="lead">Изометрическое выживание в городе, который сгорел дважды: сначала в огне, потом в эпидемии.</p>
+    <div class="row">
+      <button id="bContinue" hidden>Продолжить</button>
+      <button id="bNew">Новая игра</button>
+    </div>
+    <p class="hint" id="loadMsg">Загрузка…</p>
+  </div>
+</div>
+
+<div id="pro" class="screen" hidden>
+  <div class="card"><p id="proText" class="story"></p><div class="row"><button id="proSkip" class="ghost">Пропустить</button><button id="proNext">Далее</button></div></div>
+</div>
+
+<div id="create" class="screen" hidden>
+  <div class="create">
+    <div class="preview"><canvas id="pv" width="220" height="260"></canvas><p id="pvName"></p></div>
+    <form id="cform" class="cform">
+      <h2>Кто ты?</h2>
+      <label>Имя <input id="cName" maxlength="16" autocomplete="off" value="Алексей"></label>
+      <div class="opt"><span>Пол</span><div id="cSex" class="seg"></div></div>
+      <div class="opt"><span>Кожа</span><div id="cSkin" class="sw"></div></div>
+      <div class="opt"><span>Причёска</span><div id="cStyle" class="seg"></div></div>
+      <div class="opt"><span>Волосы</span><div id="cHair" class="sw"></div></div>
+      <div class="opt"><span>Куртка</span><div id="cJacket" class="sw"></div></div>
+      <div class="opt"><span>Штаны</span><div id="cPants" class="sw"></div></div>
+      <div class="opt col"><span>Кем ты был до</span><div id="cOrigin" class="origins"></div></div>
+      <button type="submit" id="cGo">Очнуться в лесу</button>
+    </form>
+  </div>
+</div>
+
+<div id="panel" class="screen" hidden>
+  <div class="pbox">
+    <div class="phead"><div id="ptabs" class="tabs"></div><button id="pClose" class="small" aria-label="Закрыть">✕</button></div>
+    <div id="pbody" class="pbody"></div>
+  </div>
+</div>
+
+<div id="dialog" class="screen" hidden>
+  <div class="card"><h2 id="dT"></h2><p id="dX" class="story"></p><div class="row" id="dB"></div></div>
+</div>
+
+<div id="rotate" class="screen"><div class="card"><h2>Поверни телефон</h2><p>Игра идёт в горизонтальном режиме.</p></div></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
