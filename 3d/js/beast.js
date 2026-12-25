@@ -18,9 +18,16 @@ Object.assign(KIND, { cat: { n: 'Кот', hp: 1e9, v: 3.4, r: .15, leg: 2.6 }, g
 let X, fur, coat, wait = 4; export const list = []; export const init = ctx => { X = ctx; }; export const count = k => list.filter(b => b.hp > 0 && (!k || b.k === k)).length;
 /** Дикие звери держатся леса: ни домов, ни воды, ни чужих участков */
 const wild = (x, z) => abs(x) < W.HALF - 12 && abs(z) < W.HALF - 12 && !W.inTown(x, z) && !W.inLake(x, z) && !W.buildings.some(b => hypot(b.x - x, b.z - z) < b.R + 7) && !X.zoneAt(x, z);
+/** Нога из двух частей: треугольники делим по колену, полоса у сустава остаётся в обеих, поэтому при сгибе нет щели */
+const joints = {}; function shin(id, m) {
+  const J = joints[id] ||= (() => { const g = KIT[id].g, p = g.attributes.position, I = g.index.array; let lo = 0; for (let i = 0; i < p.count; i++) lo = min(lo, p.getY(i)); const y = lo * (id.endsWith('_f') ? .5 : .47), pad = -lo * .035, up = [], dn = []; let z = 0, n = 0;
+    for (let i = 0; i < p.count; i++) if (abs(p.getY(i) - y) < pad * 1.5) { z += p.getZ(i); n++; } for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2], A = p.getY(a), B = p.getY(b), C = p.getY(c); if (max(A, B, C) > y - pad) up.push(a, b, c); if (min(A, B, C) < y + pad) dn.push(a, b, c); }
+    const cut = L => { const q = g.clone(); q.setIndex(L); return q; }; return { y, z: n ? z / n : 0, up: cut(up), dn: cut(dn) }; })();
+  const l = part(id, m), k = new THREE.Group(), d = l.clone(); l.geometry = J.up; d.geometry = J.dn; d.position.set(0, -J.y, -J.z); d.rotation.set(0, 0, 0); k.position.set(0, J.y, J.z); k.add(d); l.add(k); l.knee = k; return l;
+}
 export function add(k, x, z) {
   const K = KIND[k], j = KIT[(K.kit || k) + '_b'].j, m = K.kit && K.kit !== 'dog' ? coat ||= worldMat({ see: false, studio: 1 }) : fur ||= worldMat({ see: false, studio: 1 }), o = new THREE.Group(), body = new THREE.Group(), b = { beast: 1, k, K, x, z, a: random() * 7, hp: K.hp, max: K.hp, r: K.r, v: 0, ph: random() * 6, st: 'idle', t: random() * 3, cd: 0, act: 0, legs: [], o, body, sz: .92 + random() * .16 };
-  if (K.kit) { k = K.kit; if (k === 'wolf') { m.color.set('#cfd8e4'); b.sz = 1; } } body.add(part(k + '_b', m)); b.head = part(k + '_h', m); b.head.position.set(...j[0]); body.add(b.head); for (const [i, s, f] of [[1, 1, 'f'], [1, -1, 'f'], [2, 1, 'r'], [2, -1, 'r']]) { const l = part(`${k}_${f}`, m); l.position.set(j[i][0] * s, j[i][1], j[i][2]); body.add(l); b.legs.push(l); } o.add(body); o.scale.setScalar(b.sz); X.scene.add(o); list.push(b); return b;
+  if (K.kit) { k = K.kit; if (k === 'wolf') { m.color.set('#cfd8e4'); b.sz = 1; } } body.add(part(k + '_b', m)); b.head = part(k + '_h', m); b.head.position.set(...j[0]); body.add(b.head); for (const [i, s, f] of [[1, 1, 'f'], [1, -1, 'f'], [2, 1, 'r'], [2, -1, 'r']]) { const l = k === 'hen' ? part(`${k}_${f}`, m) : shin(`${k}_${f}`, m); l.position.set(j[i][0] * s, j[i][1], j[i][2]); body.add(l); b.legs.push(l); } o.add(body); o.scale.setScalar(b.sz); X.scene.add(o); list.push(b); return b;
 }
 const drop = b => { b.o.removeFromParent(); list.splice(list.indexOf(b), 1); };
 export function enter() { pet = null; for (const b of [...list]) drop(b); wait = 3; }
@@ -56,7 +63,7 @@ export function step(dt) {
   const h = X.hero; wait -= dt; if (wait <= 0) { wait = 5 + random() * 6; spawn(); }
   for (const b of [...list]) {
     const d = dist(b, h); if (!b.pet && d > 90 || (b.st === 'dead' && (b.t -= dt) < 0)) { drop(b); continue; } const y = X.floorY(b.x, b.z);
-    if (b.st === 'dead') { b.fall = min(1, b.fall + dt * 2.6); b.o.position.set(b.x, y + (b.k === 'hare' || b.k === 'fox' ? .06 : b.k === 'bear' ? .3 : .16) * b.fall, b.z); b.o.rotation.set(0, b.a, 0); b.body.rotation.z = b.fall * 1.5; b.legs.forEach((l, i) => { l.rotation.x = (i < 2 ? -.5 : .5) * b.fall; }); b.head.rotation.x = .3 * b.fall; continue; }
+    if (b.st === 'dead') { b.fall = min(1, b.fall + dt * 2.6); b.o.position.set(b.x, y + (b.k === 'hare' || b.k === 'fox' ? .06 : b.k === 'bear' ? .3 : .16) * b.fall, b.z); b.o.rotation.set(0, b.a, 0); b.body.rotation.z = b.fall * 1.5; b.legs.forEach((l, i) => { l.rotation.x = (i < 2 ? -.5 : .5) * b.fall; if (l.knee) l.knee.rotation.x = (i < 2 ? .7 : -.6) * b.fall; }); b.head.rotation.x = .3 * b.fall; continue; }
     b.t -= dt; b.cd -= dt; if (b.calm > 0) b.calm -= dt; let want = 0; const own = X.zoneAt(h.x, h.z) === 'me', safe = own || h.car || h.ride || X.inside();
     if (b.K.shy && !(b.calm > 0) && !(b.k === 'stray' && h.quiet > 0) && b.st !== 'run' && d < max(b.K.shy * (h.quiet > 0 ? .45 : 1), min(34, h.noise || 0))) scare(b, h.x, h.z);
     if (b.k === 'wolf' && !(b.calm > 0) && b.st !== 'run' && b.st !== 'hunt' && d < 24 && !safe && X.night() > .5) for (const q of near(b, 16)) { q.st = 'hunt'; q.t = 20; }
@@ -68,7 +75,7 @@ export function step(dt) {
     else { if (b.t < 0) { b.act = random() < .6 ? 1 : 0; b.t = 3 + random() * 5; if (!b.act) b.to = b.a + (random() - .5) * 2.4; } if (!b.act && b.t > 1.5) { want = 1.1; turn(b, b.to ?? b.a, dt, 2); } }
     b.v += (want - b.v) * min(1, dt * 5); if (b.v > .05) { const ox = b.x, oz = b.z; b.x += sin(b.a) * b.v * dt; b.z += cos(b.a) * b.v * dt; W.collide(b, b.r); if (W.inLake(b.x, b.z)) { b.x = ox; b.z = oz; b.to = b.a = b.a + 2; } else if (hypot(b.x - ox, b.z - oz) < b.v * dt * .4) b.to = b.a + 1.3; }
     // походка: рысью ноги идут накрест, вскачь передние и задние парами
-    b.ph += dt * (b.v < 2 ? b.v * 5 : 7 + b.v * .95) * b.K.leg; const fast = b.v > 4, A = min(.85, b.v * .13 + (b.v > .1 ? .12 : 0)), s = sin(b.ph); b.legs.forEach((l, i) => { l.rotation.x = fast ? sin(b.ph + (i < 2 ? 0 : 2.3) + (i % 2) * .5) * A : (i === 0 || i === 3 ? s : -s) * A; });
+    b.ph += dt * (b.v < 2 ? b.v * 5 : 7 + b.v * .95) * b.K.leg; const fast = b.v > 4, A = min(.85, b.v * .13 + (b.v > .1 ? .12 : 0)), s = sin(b.ph); b.legs.forEach((l, i) => { const q = fast ? b.ph + (i < 2 ? 0 : 2.3) + (i % 2) * .5 : i === 0 || i === 3 ? b.ph : b.ph + PI; l.rotation.x = sin(q) * A; if (l.knee) l.knee.rotation.x = max(0, -cos(q)) * A * (i < 2 ? 1.7 : -1.25); });   /* колено гнётся, пока лапа идёт вперёд: передняя назад, задняя вперёд */
     b.lunge = max(0, (b.lunge || 0) - dt * 3.4); const eat = b.st === 'idle' && b.act && b.v < .2 ? 1 : 0; b.hd = (b.hd || 0) + (eat - (b.hd || 0)) * min(1, dt * 3); b.head.rotation.x = b.hd * (b.k === 'deer' ? 1.75 : b.k === 'hare' ? .3 : .75) + (fast ? .32 : 0) + s * A * .12 + sin(b.ph * .3 + b.t * 5) * .05 * b.hd - b.lunge * .5; b.head.rotation.y = b.hd < .3 && b.v < .2 ? sin(b.t * 1.7) * .5 : 0;
     if (b.down || b.dl) { b.dl = max(0, min(1, (b.dl || 0) + (b.down ? dt * 3 : -dt * 3))); b.body.rotation.z = b.dl * 1.35; } b.body.position.y = b.dl ? .12 * b.dl : fast ? abs(sin(b.ph + .6)) * (b.k === 'hare' ? .22 : .13) : 0; b.body.rotation.x = fast ? sin(b.ph + 1) * .1 : 0; b.body.position.z = b.lunge * .45; const q = .35, fy = X.floorY(b.x + sin(b.a) * q, b.z + cos(b.a) * q), by = X.floorY(b.x - sin(b.a) * q, b.z - cos(b.a) * q); b.o.position.set(b.x, y, b.z); b.o.rotation.set(-atan2(fy - by, q * 2), b.a, 0, 'YXZ');
   }

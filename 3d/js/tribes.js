@@ -4,6 +4,7 @@ import * as W from './world.js';
 import * as R from './game.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
+import { ready } from './anim.js';
 import * as Capers from './capers.js';
 import * as Squad from './squad.js';
 import { KIT, part, mat } from './gfx.js';
@@ -130,7 +131,7 @@ function build(o) {
   const T = TRIBES[o.k], c = { o, L: [], O: [], cs: [], war: 0, fire: null }; camps.push(c); glade(o, T.r + 6); const ca = cos(o.a), sa = sin(o.a), at = (u, v) => ({ x: o.x + u * ca + v * sa, z: o.z - u * sa + v * ca });
   prop(c, T.m, o.x, o.z, o.a); for (const [id, u, v, a] of T.more) { const p = at(u, v); prop(c, id, p.x, p.z, o.a + a); if (id === 'fire') c.fire = p; }
   for (let i = 0; i < T.c; i++) { const boss = !i, w = boss ? T.who[1] : T.women ? 1 : random() < .4, a = i / T.c * 4.4 + .5, p = at(sin(a) * (T.r * .55 + 1.2), 2.6 + cos(a) * 1.6 + (T.m === 't_circus' ? 4 : 0)), q = X.free(p.x, p.z, 1.2) || p, look = T.twin && boss ? { ...R.S.look } : { hair: w ? 'hair_long' : 'hair_short', hairColor: T.m === 'cardtable' ? '#d8d4cc' : pick(['#2a2019', '#5a3a24', '#8a7a6a', '#a8482c']), jacket: T.l[0], pants: T.l[1], skin: pick(['#ffffff', '#f0d2b8', '#d2a583']) };
-    const m = X.man({ model: T.twin && boss ? R.S.model : w ? 'hero_f' : 'hero_m', look, ...q, f: 'tr', tr: o.k, boss, n: boss ? T.who[0] : T.n, stay: boss || i % 2 ? 1 : 0, sit: T.sit > i && !boss ? 1 : 0, mt: T.mt, hp: (boss ? 150 : 80) + min(90, day() * 3) }); m.a = atan2(o.x - m.x, o.z - m.z) + (T.sit > i ? PI : 0); if (T.hat && !(T.twin && boss) && (boss || random() < .75)) m.A.wear(T.hat); if (T.mt) m.A.outfit(T.mt); if (T.kids) m.A.obj.scale.setScalar(boss ? .7 : .6 + random() * .12); c.L.push(m); }
+    const m = X.man({ model: T.twin && boss ? R.S.model : T.kids && ready('k_boy') ? (boss || w ? 'k_girl' : i % 3 ? 'k_boy' : 'k_teen') : w ? 'hero_f' : 'hero_m', look, ...q, f: 'tr', tr: o.k, boss, n: boss ? T.who[0] : T.n, stay: boss || i % 2 ? 1 : 0, sit: T.sit > i && !boss ? 1 : 0, mt: T.mt, hp: (boss ? 150 : 80) + min(90, day() * 3) }); m.a = atan2(o.x - m.x, o.z - m.z) + (T.sit > i ? PI : 0); if (T.hat && !(T.twin && boss) && (boss || random() < .75)) m.A.wear(T.hat); if (T.mt) m.A.outfit(T.mt); if (T.kids) m.A.obj.scale.setScalar((boss ? .7 : .6 + random() * .12) * (/^k_/.test(m.model) ? 1.45 : 1)); c.L.push(m); }
   for (let i = 0; i < (T.dead || 0); i++) { const p = at(-2 + i * 1.1, 5.4 + (T.m === 't_circus' ? 3 : 0) + i % 2), m = X.man({ model: i % 2 ? 'zombie_f' : 'zombie_m', look: { hair: 'hair_short', hairColor: '#8a7a6a', jacket: '#8a8a7a', pants: '#5a5a5a' }, ...p, f: 'tr', tr: o.k, n: 'Прихожанин', stay: 1, tame: 1, hp: 60 }); m.a = atan2(o.x - m.x, o.z - m.z); c.L.push(m); }
   if (!peace(o.k) && rel(o.k) <= -40 && d.suit !== o.k) start(o.k, 1, 1); return c;
 }

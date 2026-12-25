@@ -8,6 +8,8 @@ const SONG = {
   home: { bar: 5.5, ch: [[60, 64, 67, 71], [57, 64, 67, 72], [53, 60, 65, 69], [55, 62, 65, 71]], mel: [72, 74, 76, 79, 81, 84], p: .8, cut: 1300, v: .05 },
   night: { bar: 9, ch: [[50, 57, 60, 65], [46, 53, 58, 62], [48, 55, 58, 63], [45, 52, 57, 60]], mel: [62, 65, 69, 70], p: .28, cut: 480, v: .06 },
   fight: { bar: 2.4, ch: [[45, 52, 57], [45, 52, 58], [43, 50, 55], [41, 48, 53]], mel: [], p: 0, cut: 700, v: .045, beat: 8 },
+  /* колыбельная: простая мелодия, как из музыкальной шкатулки; звучит в воспоминаниях и у могил */
+  lull: { bar: 4.2, ch: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [57, 60, 64], [50, 53, 57], [52, 56, 59], [57, 60, 64]], mel: [], p: 0, cut: 900, v: .034, tune: [76, 0, 74, 72, 69, 0, 72, 0, 69, 0, 72, 77, 76, 0, 0, 0, 79, 0, 77, 76, 72, 0, 74, 0, 74, 0, 71, 74, 71, 0, 0, 0, 76, 0, 74, 72, 69, 0, 72, 0, 74, 0, 77, 74, 69, 0, 0, 0, 71, 0, 72, 74, 76, 0, 71, 0, 69, 0, 0, 0, 0, 0, 0, 0] },
   waltz: { bar: 1.9, ch: [[57, 60, 64], [52, 59, 62], [53, 57, 60], [55, 59, 62], [57, 60, 64], [50, 53, 57], [52, 56, 59], [57, 60, 64]], mel: [69, 71, 72, 74, 76, 77, 80, 81], p: .8, cut: 1600, v: .028, waltz: 1 },
 };
 function noise(sec) { const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), a = b.getChannelData(0); let q = 0; for (let i = 0; i < a.length; i++) { q = q * .96 + (random() * 2 - 1) * .2; a[i] = q; } for (let i = 0, n = ac.sampleRate * .3 | 0; i < n; i++) a[i] = a[i] * i / n + a[a.length - n + i] * (1 - i / n); return b; }
@@ -25,6 +27,7 @@ function play(S, t) {
   const C = S.ch[bar % S.ch.length], L = S.bar;
   if (S.waltz) { note(C[0] - 12, t, L * .4, S.v * 1.6, 'triangle', 700, .02); for (const k of [1, 2]) for (const n of C) note(n, t + L * k / 3, L * .22, S.v * .6, 'square', 1100, .02); for (let i = 0; i < 6; i++) if (random() < (i % 2 ? .35 : S.p)) { const n = S.mel.filter(m => C.some(c => (m - c) % 12 === 0)); note(i % 2 ? pick(S.mel) : pick(n.length ? n : S.mel), t + L * i / 6, L * .3, S.v, 'sawtooth', S.cut, .03); } return; }
   for (const n of C) { note(n, t, L * 1.35, S.v * .55, 'sawtooth', S.cut * .6, L * .3); note(n + .08, t, L * 1.35, S.v * .7, 'triangle', S.cut, L * .25); } note(C[0] - 12, t, L * 1.1, S.v * 1.7, 'sine', 400, L * .1);
+  if (S.tune) for (let i = 0; i < 8; i++) { const n = S.tune[(bar % 8) * 8 + i]; if (n) { note(n, t + L * i / 8, 1.9, S.v * 1.5, 'sine', 3200, .006); note(n + 12, t + L * i / 8, .7, S.v * .35, 'triangle', 4200, .004); } }
   if (S.beat) for (let i = 0; i < S.beat; i++) { const q = t + L * i / S.beat; if (i % 4 === 0 || i === 6) thump(q, .34); note(C[0] - 12 + (i % 3 === 2 ? 12 : 0), q, .2, S.v * 1.8, 'sawtooth', 520, .01); }
   for (let i = 0; i < 8; i++) if (random() < S.p * (i % 2 ? .35 : .7)) note(pick(S.mel), t + L * i / 8 + random() * .04, 2.4, S.v * .8, 'triangle', 1900, .012);
 }
@@ -38,6 +41,6 @@ function life(m) {
 export function step(ctx, mute, dt, m) {
   if (!ctx || ctx.state !== 'running') return; if (!ac) build(ctx); const now = ac.currentTime; tick -= dt; if (tick > 0) return; tick = .5; out.gain.setTargetAtTime(mute ? 0 : 1, now, .1); if (mute) { at = now + .3; return; }
   const q = m.inside ? .35 : 1; wind.g.gain.setTargetAtTime((m.ash ? .3 : .1 + .06 * Math.sin(now * .23)) * q, now, 1.2); wind.l.frequency.setTargetAtTime(280 + 160 * Math.sin(now * .31) + (m.ash ? 260 : 0), now, 1); rain.g.gain.setTargetAtTime(m.rain * .22 * q, now, 1); life(m);
-  const k = m.fight ? 'fight' : m.waltz ? 'waltz' : m.night > .55 ? 'night' : m.home ? 'home' : 'day'; if (k !== cur) { if (k === 'fight' || cur === 'fight') at = min(at, now + .25); cur = k; } if (!on) { at = now + .3; return; } if (at < now) at = now + .1;
+  const k = m.lull ? 'lull' : m.fight ? 'fight' : m.waltz ? 'waltz' : m.night > .55 ? 'night' : m.home ? 'home' : 'day'; if (k !== cur) { if (k === 'fight' || cur === 'fight' || k === 'lull') at = min(at, now + .25); if (k === 'lull') bar = 0; cur = k; } if (!on) { at = now + .3; return; } if (at < now) at = now + .1;
   while (at < now + .7) { play(SONG[k], at); at += SONG[k].bar; bar++; if ((k === 'day' || k === 'night') && bar % 8 === 0) at += 14 + random() * 16; }
 }

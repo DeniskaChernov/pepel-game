@@ -102,6 +102,7 @@ export function dawn() { tollDawn(); grow(); adapt(); folkDawn(); war(); }
 
 // ---------- поезд ----------
 const T = { g: null, gaps: [], cars: [] }, RZ = W.RAIL_Z;
+export const hideTrain = v => { if (T.g) T.g.visible = !v; };
 function makeTrain() { T.g?.removeFromParent(); T.gaps.forEach(m => m.removeFromParent()); T.g = new THREE.Group(); const l = part('loco', mat('lit')); T.g.add(l); [-14.6, -28].forEach(z => { const w = part('wagon', mat('prop')); w.position.z = z; T.g.add(w); }); Capers.trim(T.g); T.g.rotation.y = PI / 2; X.scene.add(T.g); T.gaps = []; W.RAIL_GAPS.forEach((g, i) => g.forEach(x => { const m = part(d.rail[i] ? 'rail' : 'rail_broken', mat('prop')); m.position.set(x, W.heightAt(x, RZ), RZ); m.rotation.y = PI / 2; X.scene.add(m); T.gaps.push(m); })); trainPose(); }
 const trainPose = () => T.g.position.set(d.train.x, W.heightAt(clamp(d.train.x, -54, W.RAIL_END), RZ) + .2, RZ);
 export const retrain = () => makeTrain(), blocked = to => Capers.wag('ram') ? -1 : W.RAIL_GAPS.findIndex((g, i) => !d.rail[i] && (g[0] - d.train.x) * (g[0] - to) < 0);

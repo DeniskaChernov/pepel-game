@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, random, bpy
 from kit import *
 import kit, props
-from beasts import limb, eye, save
+from beasts import limb, eye, save, FUR
 from street import greens
 from works import stone
 from buildings import ivy, leaf, text
@@ -257,6 +257,6 @@ if __name__ == '__main__':
     kit.OUT.clear()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     a = sys.argv[sys.argv.index('--') + 1:]
-    for f in (dog, fox, bear, birds, kennels, bodies, wrecks, ruins, green): f(); print('OK', f.__name__, len(kit.OUT))
+    for f in (dog, fox, bear, birds, kennels, bodies, wrecks, ruins, green): FUR[:] = dict(dog=[1500, .05], fox=[2600, .045], bear=[420, .11]).get(f.__name__, [0, 0]); f(); print('OK', f.__name__, len(kit.OUT))
     if 'only' in a: kit.OUT[:] = [q for q in kit.OUT if q[0] in a]
     print('tris', sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)); bake_and_save(a[0], 'fast' in a)

@@ -8,6 +8,7 @@ import kit
 import buildings as BU
 from buildings import Bld, text, shelf, wardrobe, table, chair, kitchen, rug, bed, crates, barrel_, finish
 from beasts import limb, eye, save
+import beasts
 R = random.Random(131); sin, cos, pi = math.sin, math.cos, math.pi
 
 def loop(b, p, q, sag, col, r): p, q = np.array(p, float), np.array(q, float); b.tube([p + (q - p) * t - (0, sag * 4 * t * (1 - t), 0) for t in np.linspace(0, 1, 7)], r, 6, 'fabric', col)      # верёвка с провисом
@@ -220,6 +221,6 @@ if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     kit.OUT.clear()
-    for f in (cellar, fits, bridge, bushome, wagonhome, derby, start, petbox, parrot, cat, goat, hen, cards): f(); print('OK', f.__name__, len(kit.OUT))
+    for f in (cellar, fits, bridge, bushome, wagonhome, derby, start, petbox, parrot, cat, goat, hen, cards): beasts.FUR[:] = dict(cat=[3600, .022], goat=[1500, .05]).get(f.__name__, [0, 0]); f(); print('OK', f.__name__, len(kit.OUT))
     print('tris', sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True))
     bake_and_save(a[0], 'fast' in a)

@@ -437,7 +437,7 @@ def preview(name, rig):
     s = bpy.data.objects.new('s', bpy.data.lights.new('s', 'SUN')); s.data.energy = 3.2; s.data.angle = .1; s.rotation_euler = (math.radians(48), 0, math.radians(-38)); sc.collection.objects.link(s)
     cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'
     from mathutils import Vector
-    for tag, d, at, sz, rx, ry in (('full', (-.55, -1, .12), (0, -.03, .92), 1.95, 520, 720), ('back', (.6, 1, .35), (0, 0, .92), 1.95, 520, 720), ('face', (-.4, -1, .02), (0, -.05, 1.62), .42, 720, 720)):
+    for tag, d, at, sz, rx, ry in (('full', (-.55, -1, .12), (0, -.03, .92), 1.95, 520, 720), ('back', (.6, 1, .35), (0, 0, .92), 1.95, 520, 720), ('face', (-.4, -1, .02), (0, -.05, max(v.co.z for v in rig.children[0].data.vertices) - .1), .42, 720, 720)):
         d = Vector(d).normalized(); at = Vector(at); cam.data.ortho_scale = sz; cam.location = at + d * 5; cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sc.render.resolution_x, sc.render.resolution_y = rx, ry
         sc.render.filepath = f'{PREV}/{name}_{tag}.png'; bpy.ops.render.render(write_still=True)
 
@@ -474,6 +474,13 @@ CAST.update({
     'z_work': man(.65, .6, .7, [('male_worksuit01', 'jacket', G_), ('shoes03', 'boots', None), ('short03', 'hair', .4)], split='male_worksuit01', zombie=1, skin='8a8d74', dirt=.8, atlas=512, tris=.7),
     'z_dress': woman(.5, .4, .3, [('toigo_camisole_dress_with_full_skirt', 'jacket', G_), ('toigo_flats', 'boots', None), ('long01', 'hair', .4)], zombie=1, skin='9a9785', dirt=.8, atlas=512, tris=.7),
     'z_nana': woman(.95, .3, .6, [('toigo_long_full_skirt', 'pants', P_), ('toigo_fisherman_sweater', 'jacket', G_), ('toigo_ballet_flats', 'boots', None), ('rehmanpolanski_hair_bun_brown', 'hair', .6)], cover=1.7, coverleg=1.3, zombie=1, skin='9c9a88', dirt=.8, atlas=512, tris=.7),
+})
+# Дети: рост и пропорции от возраста MakeHuman (.19 — около десяти лет, .3 — подросток), одежда та же, что у взрослых, по росту
+def child(g, age, wear, **kw): return {**dict(macro=dict(gender=g, age=age, muscle=.5, weight=.5, height=.5, proportions=.6), skin='d6a486', dirt=.12, wear=wear, atlas=768, tris=.9, loose=.9), **kw}
+CAST.update({
+    'k_girl': child(.25, .19, [('male_casualsuit05', 'jacket', G_), ('shoes05', 'boots', None), ('ponytail01', 'hair', .5)], split='male_casualsuit05', lips='b8736a'),
+    'k_teen': child(.1, .33, [('male_casualsuit05', 'jacket', G_), ('shoes02', 'boots', None), ('ponytail01', 'hair', .5)], split='male_casualsuit05', lips='b8736a', dirt=.3),
+    'k_boy': child(.8, .17, [('male_casualsuit03', 'jacket', G_), ('shoes04', 'boots', None), ('short03', 'hair', .5)], split='male_casualsuit03'),
 })
 for k, v in CAST.items():
     if ONLY and k not in ONLY: continue

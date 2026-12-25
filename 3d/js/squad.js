@@ -28,14 +28,14 @@ export function sync() {
   for (const m of [...X.men]) if (m.mate && m.folk.job !== 'mate') X.dismiss(m);
 }
 export function join(f) { if (f.post) return ui.msg('У советника и так полно дел', 'bad'); if (list().length >= LIMIT) return ui.msg('В отряде уже четверо: больше не прокормить и не докричаться', 'bad'); f.job = 'mate'; sync(); X.peopleSync(); ui.msg(`${f.n} идёт с тобой: ${KNACK[f.pro] || 'умеет понемногу всё'}`, 'good'); return true; }
-export function leave(f) { f.job = 'free'; sync(); X.peopleSync(); }
+export function leave(f) { if (f.story) return ui.msg('Паша никуда не уйдёт. Не сейчас', ''); f.job = 'free'; sync(); X.peopleSync(); }
 
 /** Место в строю: двое по бокам, двое сзади */
 const slot = m => { const h = X.hero, i = m.mate - 1, s = i % 2 ? 1 : -1, b = i < 2 ? .9 : 2.5, w = i < 2 ? 1.7 : 1.1; return { x: h.x - sin(h.a) * b + cos(h.a) * w * s, z: h.z - cos(h.a) * b - sin(h.a) * w * s }; };
 const foeNear = (m, r) => { let T = null, d0 = r; for (const L of [X.foes, X.men]) for (const e of L) { if (L === X.men && (e.down || !X.hostile(e))) continue; const d = dist(m, e); if (d < d0 && e.hp > 0 && W.clear(m.x, m.z, e.x, e.z)) { d0 = d; T = e; } } return T; };
 /** Шаг бойца. Возвращает true, если всё решил сам, иначе работает обычный житель: стрельба с места и безделье */
 export function step(m, dt) {
-  const h = X.hero, o = order(), A = m.A, f = m.folk; m.max = maxHp(f); if (m.down > 0) { A.obj.visible = !h.car; if ((m.down -= dt) <= 0 && !(R.perk('squad') && raise(m))) { m.dead = 1; X.killMan(m); } else if (m.down) X.pose(m, dt); return true; }
+  const h = X.hero, o = order(), A = m.A, f = m.folk; m.max = maxHp(f); if (m.down > 0) { A.obj.visible = !h.car; if ((m.down -= dt) <= 0 && !((R.perk('squad') || f.story) && raise(m))) { m.dead = 1; X.killMan(m); } else if (m.down) X.pose(m, dt); return true; }
   if (h.car || h.ride) { A.obj.visible = false; m.x = h.x; m.z = h.z; m.a = h.a; if (h.car && o !== 'quiet') { const T = foeNear(m, 15); if (T) X.fireAt(m, T, 1); } return true; }
   if (m.hp < m.max && !X.foes.some(e => dist(e, m) < 14)) m.hp = min(m.max, m.hp + dt * 2); const d = dist(m, h); if (d < .01 || d > (o === 'hold' ? 95 : 45)) { m.x = h.x - sin(h.a) * 1.6 + random(); m.z = h.z - cos(h.a) * 1.6 + random(); W.collide(m, .3); }
   if (o === 'hold') return false; const go = (x, z, v) => { X.walk(m, x, z, v, dt); if (A.lock <= 0 || !A.fullLock) { const g = v > 3.4 ? 'Run' : 'Walk'; A.move(g, v / X.stride[g]); } X.pose(m, dt); return true; };

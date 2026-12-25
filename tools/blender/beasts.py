@@ -6,19 +6,29 @@ import numpy as np, random
 from kit import *
 R = random.Random(5); sin, cos, pi = math.sin, math.cos, math.pi
 
+FUR = [0, 0]; HR = random.Random(77)                    # клочьев на квадратный метр и длина шерсти: силуэт перестаёт быть гладкой трубой
+def fur(b, P, N, CC, D, W, layer):
+    P, N = np.array(P), np.array(N); m = len(P) // W; ok = [j for j in range(1, m - 1) if np.linalg.norm(P[j * W] - P[j * W + W // 2]) > .07]
+    for j in ok[:-1]:
+        for i in range(W - 1):
+            q = j * W + i; e, f = P[q + 1] - P[q], P[q + W] - P[q]; n = np.linalg.norm(np.cross(e, f)) * FUR[0]; k = int(n) + (HR.random() < n % 1); d = D[j]; d = d if d[1] * -.6 - d[2] > 0 else -d
+            for _ in range(k):
+                p = P[q] + e * HR.random() + f * HR.random(); nn = N[q]; l = FUR[1] * HR.uniform(.6, 1.35); s = norm(np.cross(d, nn)); w = l * .2; t = p + (d * .86 + nn * HR.uniform(.18, .42) + s * HR.uniform(-.25, .25)) * l; c = np.clip(CC[q] * HR.uniform(.72, 1.22), 0, 1)
+                b.add([p - s * w - nn * .004, p + s * w - nn * .004, t], [nn, nn, nn], [(0, 0), (.1, 0), (.05, .3)], [(0, 1, 2), (0, 2, 1)], layer, np.array([c * .9, c * .9, np.clip(c * 1.15, 0, 1)]))
 def limb(b, rows, col, belly=None, layer='plain', seg=12, tip=None, x=0, sub=4, lean=0):
     """Гладкая плоть: сечения (y, z, полуширина, полувысота) идут от конца к концу; belly — светлый низ, tip — тёмный конец, lean — увод вбок."""
     K = np.array(rows, float); n = len(K); Q = []
     for i in range(n - 1):
         p0, p1, p2, p3 = K[max(0, i - 1)], K[i], K[i + 1], K[min(n - 1, i + 2)]
         for k in range(sub): t = k / sub; Q.append(.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
-    Q.append(K[-1]); Q = np.array(Q); m = len(Q); P, N, UV, CC, F = [], [], [], [], []; c0, c1, c2 = np.array(C(col)), np.array(C(belly or col)), np.array(C(tip or col))
+    Q.append(K[-1]); Q = np.array(Q); m = len(Q); P, N, UV, CC, F, DD = [], [], [], [], [], []; c0, c1, c2 = np.array(C(col)), np.array(C(belly or col)), np.array(C(tip or col))
     for j in range(m):
-        a, c = Q[max(0, j - 1)], Q[min(m - 1, j + 1)]; d = norm(np.array([0, c[0] - a[0], c[1] - a[1]])); v = np.cross(d, [1., 0, 0]); y, z, rx, ry = Q[j]; rx, ry = max(rx, .001), max(ry, .001); sl = (max(a[2], .001) - max(c[2], .001)) / max(np.linalg.norm(c[:2] - a[:2]), 1e-4)
+        a, c = Q[max(0, j - 1)], Q[min(m - 1, j + 1)]; d = norm(np.array([0, c[0] - a[0], c[1] - a[1]])); DD.append(d); v = np.cross(d, [1., 0, 0]); y, z, rx, ry = Q[j]; rx, ry = max(rx, .001), max(ry, .001); sl = (max(a[2], .001) - max(c[2], .001)) / max(np.linalg.norm(c[:2] - a[:2]), 1e-4)
         for i in range(seg + 1):
             q = 2 * pi * i / seg; e = np.array([1., 0, 0]) * cos(q) * rx + v * sin(q) * ry; nn = norm(np.array([1., 0, 0]) * cos(q) / rx + v * sin(q) / ry); nn = norm(nn + d * np.clip(sl, -3, 3)); P.append(np.array([x + lean * j / (m - 1), y, z]) + e); N.append(nn); UV.append((i / seg * 2, j / m * 3))
             w = np.clip(-nn[1] * 1.6 - .25, 0, 1) if belly else 0; u = np.clip((j / (m - 1) - .72) * 5, 0, 1) if tip else 0; g = 1 + R.uniform(-.07, .07); CC.append(((c0 * (1 - w) + c1 * w) * (1 - u) + c2 * u) * g)
     W = seg + 1; F = [(j * W + i, j * W + i + 1, (j + 1) * W + i + 1, (j + 1) * W + i) for j in range(m - 1) for i in range(seg)]; b.add(P, N, UV, F, layer, np.array(CC))
+    if FUR[0]: fur(b, P, N, CC, DD, W, layer)
 def eye(b, x, y, z, r=.012): [b.cyl((s * x, y, z), (s * (x + r), y, z), r * 1.3, r * .5, 8, 'paint', '0c0a08') for s in (1, -1)]
 def save(n, body, head, fl, hl, j):
     body.meta = dict(noground=1, j=j); body.done(n + '_b')
@@ -73,4 +83,4 @@ def loot():
     for i in range(n): a = 2 * pi * i / n; r = .26 + .11 * abs(cos(2 * a)) ** 3 + R.uniform(-.015, .015); T.append((r * 1. * cos(a), r * 1.25 * sin(a)))
     P = [(0, .05, 0)] + [(x * .55, .045, -z * .55) for x, z in T] + [(x, .015, -z) for x, z in T]; F = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)] + [(1 + i, 1 + n + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n) for i in range(n)]; b.add(P, [(0, 1, 0)] * len(P), [(p[0] * 2, p[2] * 2) for p in P], F, 'fabric', np.array([C('8a6244')] + [C('9a7050')] * n + [C('c8a888')] * n)); b.done('hide')
     b = B(); b.lathe([(0, 0), (.2, 0), (.24, .05), (.22, .055), (.19, .02), (0, .02)], 'paint', 'd8d0c0', 24); limb(b, [(.08, -.13, .01, .01), (.09, -.1, .07, .055), (.09, .02, .09, .07), (.08, .12, .02, .02)], '7a4020', None, 'paint', 14); b.cyl((0, .08, .1), (0, .1, .24), .014, .012, 8, 'paint', 'f0e6d4'); [b.cyl((.13 * cos(a), .03, .13 * sin(a)), (.13 * cos(a), .06, .13 * sin(a)), .03, .022, 8, 'paint', 'd8b050') for a in (2.6, 3.1, 3.6, .2)]; b.done('roast')
-if __name__ == '__main__': [f() for f in (deer, wolf, boar, hare, loot)]; bake_and_save(sys.argv[sys.argv.index('--') + 1])
+if __name__ == '__main__': [f() for FUR[0], FUR[1], f in ((900, .035, deer), (1100, .075, wolf), (900, .07, boar), (5200, .02, hare), (0, 0, loot))]; bake_and_save(sys.argv[sys.argv.index('--') + 1])
