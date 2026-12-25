@@ -20,6 +20,7 @@ function wake(e, vx, vz, vy = 0) {
   if (L.up) { const f = vx * sin(e.a) + vz * cos(e.a); e.down = 1; e.fall = { t: .02, v: .5 + min(3, hypot(vx, vz) * .25), s: f < 0 ? -1 : 1 }; if (e.c) W.removeCollider(e.c); e.c = null; for (const l of W.lamps) if (hypot(l.x - e.x, l.z - e.z) < 2.4) l.on = false; const wood = /wood|pole/.test(e.b.name); burst(e.x, e.y + .5, e.z, 6, wood ? [.45, .32, .2] : [.5, .5, .52], 2.5); }
   else { e.v ||= { x: 0, z: 0, y: 0, w: 0 }; e.v.x += vx; e.v.z += vz; e.v.y = max(e.v.y, vy); e.v.w += (random() - .5) * hypot(vx, vz) * .5; } awake.add(e);
 }
+export const forget = e => { awake.delete(e); e.v = e.fall = null; };
 /** Герой или мертвец упёрся: лёгкое сдвигает */
 export function nudge(p, dx, dz, v, force = 90) { W.around(p.x, p.z, p.r + .22, c => { const L = loose(c.e); if (!L || L.m > force || L.up && force < 200) return; if ((c.x - p.x) * dx + (c.z - p.z) * dz <= 0) return; const e = c.e, k = v * .9 - ((e.v?.x || 0) * dx + (e.v?.z || 0) * dz); if (k > 0) wake(e, dx * k, dz * k); }); }
 /** Машина сносит то, что легче её. Возвращает долю сохранённого хода и удар */

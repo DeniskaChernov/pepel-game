@@ -5,6 +5,7 @@ import * as R from './game.js'; import * as Care from './care.js';
 import * as C from './city.js';
 import { placed } from './place.js';
 import * as Blaze from './blaze.js';
+import * as Estate from './estate.js';
 
 const { hypot, sin, cos, atan2, random, floor, min, max } = Math, pick = a => a[random() * a.length | 0]; let X, t = 0; export function init(ctx) { X = ctx; }
 export const phase = (h, shift) => shift ? h >= 8 && h < 14 ? 'sleep' : 'work' : h >= 22.5 || h < 6 ? 'sleep' : h < 7 || h >= 13 && h < 14 ? 'eat' : h >= 19 ? 'rest' : 'work';
@@ -22,7 +23,7 @@ function alarm() {
   aidT -= .8; const S = R.S, h = X.hero; for (const m of X.men) {
     if (!m.folk || m.mate || m.gun || m.asleep || m.hid || m.run) continue; if (!danger(m, 13)) continue; const i = S.folk.indexOf(m.folk), d = hypot(h.x - m.x, h.z - m.z);
     if (aidT <= 0 && i % 3 === 0 && d < 28 && S.h.hp < R.maxHp() * .5 && !h.car && (S.stock.bandage || 0) >= 1) { aidT = 40; m.run = { aid: 1, x: h.x, z: h.z, t: 12 }; cry(m, AID); continue; }
-    if (i % 3 === 1) { const o = placed.find(o => D.BUILD[o.p.id]?.zone && o.p.hp < D.BUILD[o.p.id].hp * .6 && hypot(o.x - m.x, o.z - m.z) < 26 && !X.men.some(q => q.run?.fix === o)); if (o && (S.stock.wood || 0) >= 2) { m.run = { fix: o, x: o.x, z: o.z, t: 16 }; cry(m, FIX); continue; } }
+    if (i % 3 === 1) { const o = placed.find(o => D.BUILD[o.p.id]?.zone && o.p.hp < Estate.hpOf(o.p) * .6 && hypot(o.x - m.x, o.z - m.z) < 26 && !X.men.some(q => q.run?.fix === o)); if (o && (S.stock.wood || 0) >= 2) { m.run = { fix: o, x: o.x, z: o.z, t: 16 }; cry(m, FIX); continue; } }
     const b = shelter(m); if (b) { m.run = { x: b.x, z: b.z, t: 14 }; if (random() < .3) cry(m, YELL); }
   }
 }
@@ -31,7 +32,7 @@ export function flee(m, dt) {
   const q = m.run, h = X.hero, S = R.S; if (q.douse) return Blaze.carry(m, q, dt); if ((q.t -= dt) < 0) { m.run = null; return false; } if (q.aid) { q.x = h.x; q.z = h.z; }
   const near = q.fix ? (q.fix.half || .5) + 1.5 : q.aid ? 1.5 : 1.1; if (hypot(q.x - m.x, q.z - m.z) > near) { X.walk(m, q.x, q.z, 4, dt, 'me'); m.A.move('Run', 4 / 3.4); return true; }
   if (q.aid) { m.run = null; if ((S.stock.bandage || 0) >= 1) { S.stock.bandage -= 1; R.add('bandage', 1); m.A.do('Talk'); X.snd('item'); X.msg(`${m.n} приносит бинт прямо под зубами`, 'good'); m.folk.fr = min(100, (m.folk.fr || 0) + 3); } return true; }
-  if (q.fix) { m.a = atan2(q.x - m.x, q.z - m.z); m.A.move('Work', 1, .3); if (!placed.includes(q.fix)) { m.run = null; return true; } if ((q.w = (q.w || 0) + dt) > 3) { m.run = null; if ((S.stock.wood || 0) >= 2) { S.stock.wood -= 2; X.hitPlaced(q.fix, -min(90, D.BUILD[q.fix.p.id].hp - q.fix.p.hp)); } } return true; }
+  if (q.fix) { m.a = atan2(q.x - m.x, q.z - m.z); m.A.move('Work', 1, .3); if (!placed.includes(q.fix)) { m.run = null; return true; } if ((q.w = (q.w || 0) + dt) > 3) { m.run = null; if ((S.stock.wood || 0) >= 2) { S.stock.wood -= 2; X.hitPlaced(q.fix, -min(90, Estate.hpOf(q.fix.p) - q.fix.p.hp)); } } return true; }
   m.hid = { x: m.x, z: m.z, t: 3 }; m.run = null; m.x = m.z = 1e4; return true;
 }
 /** Сидит в доме, пока снаружи не стихнет. true — всё ещё прячется */

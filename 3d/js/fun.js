@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js';
+import * as Estate from './estate.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
 import * as Season from './season.js';
@@ -35,7 +36,7 @@ export const cost = b => { const c = {}; for (const [id] of b.L) for (const [k, 
 export const canSub = () => R.S.d.town && now() >= d.sub && R.S.folk.length > 1;
 export function subbotnik() {
   const S = R.S; if (!S.d.town) return ui.msg('Сначала нужен посёлок', 'bad'); if (S.folk.length < 2) return ui.msg('Выходить некому: нужны хотя бы двое жителей', 'bad'); if (now() < d.sub) return ui.msg(`Люди ещё злятся за прошлый. Дней до следующего: ${Math.ceil((d.sub - now()) / 24)}`, 'bad');
-  ui.close(); d.sub = now() + 24 * 7; let n = 0; for (const p of S.put) { const B = D.BUILD[p.id]; if (B && p.hp < B.hp) { p.hp = B.hp; n++; } } for (const s of Object.values(S.b)) if (s.o === 'me' && s.c < 100) { s.c = 100; n++; } const h = X.hero, L = mates(200); L.forEach((m, i) => { m.fest = { x: h.x + sin(i * 2.4) * 4, z: h.z + cos(i * 2.4) * 4, t: 25, clip: 'Work' }; });
+  ui.close(); d.sub = now() + 24 * 7; let n = 0; for (const p of S.put) { const B = D.BUILD[p.id]; if (B && p.hp < Estate.hpOf(p)) { p.hp = Estate.hpOf(p); n++; } } for (const s of Object.values(S.b)) if (s.o === 'me' && s.c < 100) { s.c = 100; n++; } const h = X.hero, L = mates(200); L.forEach((m, i) => { m.fest = { x: h.x + sin(i * 2.4) * 4, z: h.z + cos(i * 2.4) * 4, t: 25, clip: 'Work' }; });
   mood(-2); R.train('leader', 8); X.sync(); X.snd('horn', .3); C.log(`Субботник: починено ${n}`); ui.banner(['Все на улицу', 'Субботник', n ? `Починено и покрашено: ${n}` : 'Чинить нечего. Красили траву', '#84a857']); [2, 7, 13].forEach(t => X.after(t, () => { const m = pick(L.filter(m => X.men.includes(m))); if (m) X.float(m.x, X.floorY(m.x, m.z) + 2.2, m.z, pick(['А почему в субботу?', 'Я вообще бухгалтер', 'Лопата одна на троих', 'Перекур!', 'За мир! За труд! За что?']), '#ffd98a', 3); }));
 }
 /** Житель на сборе: идёт к месту и пляшет или работает. true — обычные дела подождут */

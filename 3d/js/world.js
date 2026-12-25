@@ -52,11 +52,11 @@ function paintMasks() {
   window.MASKS = [c.toDataURL('image/png'), cf.toDataURL('image/png')]; mask = g.getImageData(0, 0, RES, RES).data; const F = f.getImageData(0, 0, RES, RES).data; flat = new Uint8Array(RES * RES); for (let i = 0; i < flat.length; i++) flat[i] = F[i * 4]; splatCanvas = c; splat = g; cf.width = cf.height = 1; base = document.createElement('canvas'); base.width = base.height = RES; base.getContext('2d').drawImage(c, 0, 0);
 }
 /** Дороги, тропы и площади игрока рисуются прямо в покрытие. all — перерисовать с нуля (после сноса) */
-const PAVE = { road: [4.4, '#ff0000', 1.2], path: [2, '#0000e0', 0], plaza: [3.4, '#00ff00', 0] };
+const PAVE = { road: [4.4, '#ff0000', 1.2], path: [2, '#0000e0', 0], plaza: [3.4, '#00ff00', 0] }, look = p => p.id === 'path' && p.l > 1 ? [2.3, '#00ff00', 0] : PAVE[p.id];
 export function pave(list, all) {
   if (all) { splat.globalCompositeOperation = 'copy'; splat.drawImage(base, 0, 0); splat.globalCompositeOperation = 'lighter'; } else if (!list.length) return; const K = RES / SIZE, B = all ? [0, 0, RES, RES] : [1e9, 1e9, -1e9, -1e9];
   const strip = (p, w, l, col, blur) => { splat.save(); splat.translate(toPx(p.x), toPx(p.z)); splat.rotate(-p.a); splat.fillStyle = col; splat.globalAlpha = 1 / 3; for (const e of [-blur, 0, blur]) splat.fillRect(-l * K / 2, -w * K / 2 - e, l * K, w * K + 2 * e); splat.restore(); };
-  for (const p of list) if (PAVE[p.id][2]) strip(p, PAVE[p.id][0] + 2 * PAVE[p.id][2], 3.4, '#0000a0', 1.2); for (const p of list) { strip(p, PAVE[p.id][0], 3.5, PAVE[p.id][1], .5); if (!all) { B[0] = Math.min(B[0], toPx(p.x) - 9); B[1] = Math.min(B[1], toPx(p.z) - 9); B[2] = Math.max(B[2], toPx(p.x) + 9); B[3] = Math.max(B[3], toPx(p.z) + 9); } }
+  for (const p of list) if (look(p)[2]) strip(p, look(p)[0] + 2 * look(p)[2], 3.4, '#0000a0', 1.2); for (const p of list) { strip(p, look(p)[0], 3.5, look(p)[1], .5); if (!all) { B[0] = Math.min(B[0], toPx(p.x) - 9); B[1] = Math.min(B[1], toPx(p.z) - 9); B[2] = Math.max(B[2], toPx(p.x) + 9); B[3] = Math.max(B[3], toPx(p.z) + 9); } }
   const x0 = Math.max(0, B[0] | 0), z0 = Math.max(0, B[1] | 0), w = Math.min(RES, Math.ceil(B[2])) - x0, h = Math.min(RES, Math.ceil(B[3])) - z0, d = splat.getImageData(x0, z0, w, h).data; for (let j = 0; j < h; j++) mask.set(d.subarray(j * w * 4, (j + 1) * w * 4), ((z0 + j) * RES + x0) * 4); splatTex.needsUpdate = true;
 }
 const px1 = (x, z) => { const u = Math.min(RES - 1.01, Math.max(0, toPx(x))), v = Math.min(RES - 1.01, Math.max(0, toPx(z))), i = u | 0, j = v | 0, f = u - i, g = v - j, o = j * RES + i; return ((flat[o] * (1 - f) + flat[o + 1] * f) * (1 - g) + (flat[o + RES] * (1 - f) + flat[o + RES + 1] * f) * g) / 255; };
@@ -155,10 +155,13 @@ export class Building {
   get spots() { if (this.at) return this._fs; if (this._s) return this._s; const L = this.m.loot, n = NOTES[this.id] && !L.some(l => l[2] === 'note') ? L.findIndex(l => l[2] === 'home' || l[2] === 'cash') : -1; return this._s = L.map((l, i) => ({ ...this.toWorld(l[0], l[1], {}), kind: i === n ? 'note' : l[2], i, b: this })); }
   /** Двор растёт с домом: сначала хлам и коробки, потом фонарь и клумбы, скамейка, столик. Только у своих зданий и только где свободно */
   court() {
-    const key = this.owner === 'me' && KIT.bloom1 ? this.level : 0; if (this.ck === key) return; this.ck = key; this.yard?.removeFromParent(); this.yard = null; if (!key) return;
+    const key = this.owner === 'me' && KIT.bloom1 ? this.level + (this.est || 0) * 10 : 0; if (this.ck === key) return; this.ck = key; this.yard?.removeFromParent(); this.yard = null; if (!key) return;
     const [dx, dz] = this.m.doors[0], f = this.m.d / 2, w = this.m.w / 2, g = this.yard = new THREE.Group(), front = dz > f - .5, v = hash(this.x, this.z), x0 = front ? dx : 0, b = 'bloom' + (1 + (v * 3 | 0)), q = {};
-    const L = key < 2 ? [['boxes', w - .4, f + 1, 20], ['bags', -w + .5, f + 1.1, 50], ['pallet', w + 1, 0, 80]] : [['lantern', x0 + 1.9, f + 2.2, 0], ['mailbox', x0 - 1.8, f + 2.3, 0], [b, x0 + 3, f + 1.9, 0], ...(key > 2 ? [['bench', x0 - 3.4, f + 2.1, 0], [b, x0 - 5, f + 1.9, 90]] : []), ...(key > 3 ? [['tub', x0 + 1.5, f + 3.4, 0], ['tub', x0 - 1.5, f + 3.4, 0], ['bloom2', x0 + 4.4, f + 2.1, 40]] : []), ...(key > 4 ? [['picnic', w + 2, f - 1.4, 90], ['lantern', x0 - 1.9, f + 4.4, 180], ['bloom3', w + 2, f - 3.4, 0]] : [])];
+    const lv = key % 10, est = key / 10 | 0, L = lv < 2 ? [['boxes', w - .4, f + 1, 20], ['bags', -w + .5, f + 1.1, 50], ['pallet', w + 1, 0, 80]] : [['lantern', x0 + 1.9, f + 2.2, 0], ['mailbox', x0 - 1.8, f + 2.3, 0], [b, x0 + 3, f + 1.9, 0], ...(lv > 2 ? [['bench', x0 - 3.4, f + 2.1, 0], [b, x0 - 5, f + 1.9, 90]] : []), ...(lv > 3 ? [['tub', x0 + 1.5, f + 3.4, 0], ['tub', x0 - 1.5, f + 3.4, 0], ['bloom2', x0 + 4.4, f + 2.1, 40]] : []), ...(lv > 4 ? [['picnic', w + 2, f - 1.4, 90], ['lantern', x0 - 1.9, f + 4.4, 180], ['bloom3', w + 2, f - 3.4, 0]] : [])];
     for (const [n, x, z, a] of L) { this.toWorld(x, z, q); if (Math.abs(x) > w + 2.5 || ground(q.x, q.z).road > .2 || buildingAt(q.x, q.z, .3)) continue; const m = part(n, mat(/bloom|tub/.test(n) ? 'leaf' : n === 'lantern' ? 'lit' : 'prop')); m.position.set(x, heightAt(q.x, q.z) - this.y, z); m.rotation.y = a * Math.PI / 180; g.add(m); }
+    // усадьба позади дома: каждая вещь встаёт, только если место свободно
+    if (est && KIT.y_beds) for (const [n, x, z, a] of [['y_fence', -1.6, -f - 6.2, 0], ['y_fence', 1.6, -f - 6.2, 0], ['y_fence', -3.3, -f - 4.6, 90], ['y_fence', 3.3, -f - 4.6, 90], ['y_fence', -3.3, -f - 1.8, 90], ['y_beds', -1.5, -f - 2.6, 0], ['y_wood', 2.7, -f - .7, 0], ...(est > 1 ? [['y_shed', 1.8, -f - 4.7, 180], ['y_coop', -1.8, -f - 5.1, 0]] : []), ...(est > 2 ? [['orchtree', -4.9, -f - 2, 0], ['orchtree', 5, -f - 3.4, 70], ['y_table', 4.8, -f - .6, 20]] : [])]) {
+      this.toWorld(x, z, q); if (ground(q.x, q.z).road > .2 || buildingAt(q.x, q.z, .4) || inLake(q.x, q.z)) continue; const m = part(n, mat(n === 'orchtree' ? 'leaf' : 'prop')); m.position.set(x, heightAt(q.x, q.z) - this.y, z); m.rotation.y = a * Math.PI / 180; g.add(m); }
     this.obj.add(g); g.updateMatrixWorld(true);
   }
   refresh() {   // внешний вид по уровню и состоянию
@@ -182,13 +185,13 @@ export class Building {
   get stairs() { const d = this.doors[0].inn; if (!this.at) return { up: this.floors > 1 ? d : null }; const q = this.at % 2 ? 1 : -1, w = -this.m.w / 2 + 1.95, z = -this.m.d / 2; return { up: this.at + 1 < this.floors ? this.toWorld(w * q, (z + 2.7) * q, {}) : null, down: this.toWorld(w * q, (z + 1.1) * q, {}) }; }
   /** Мебель по уровням (fl: {вид: уровень}) и мелочи: тумбочки у кроватей, уют вдоль стен. Ставится, когда внутрь смотрят */
   furnish() {
-    const L = (this.m.furn || []).map(f => [`f_${f[0]}${this.fl[f[0]] || 1}`, f[1], f[2], f[3], f[0]]), base = KIT[this.type].walls, bed = this.fl.bed || 1, extra = [], hit = (x, z, hx, hz) => [...base, ...extra].some(w => x + hx > w[0] && x - hx < w[2] && z + hz > w[1] && z - hz < w[3]);
+    let base = KIT[this.type].walls; const L = (this.m.furn || []).map(f => [`f_${f[0]}${this.fl[f[0]] || 1}`, f[1], f[2], f[3], f[0]]), bed = this.fl.bed || 1, extra = [], hit = (x, z, hx, hz) => [...base, ...extra].some(w => x + hx > w[0] && x - hx < w[2] && z + hz > w[1] && z - hz < w[3]);
     const add = (n, x, z, ry, hx, hz, t) => { if (ry % 180) [hx, hz] = [hz, hx]; extra.push([x - hx, z - hz, x + hx, z + hz]); L.push([n, x, z, ry, t]); };
     for (const [t, x, z, ry] of this.m.furn || []) if (t === 'bed') { const a = ry * Math.PI / 180; for (const s of [1, -1]) { const px = x + Math.cos(a) * .76 * s - Math.sin(a) * .8, pz = z - Math.sin(a) * .76 * s - Math.cos(a) * .8; if (Math.abs(px) < this.m.w / 2 - .5 && Math.abs(pz) < this.m.d / 2 - .45 && !hit(px, pz, .23, .22)) { add('d_night' + bed, px, pz, ry, .25, .22, 'bed'); break; } } }
     const W = this.m.w / 2 - .27, Dp = this.m.d / 2 - .27, cozy = (this.fl.cozy || 1) - 1; for (const [n, hx, hz] of [['phone', .37, .24], ['plant', .28, .28], ['books', .36, .19], ['tv', .56, .3], ['sofa', .86, .46], ['fridge', .36, .36]].slice(0, cozy * 3)) {
       let ok = false; for (let k = 0; k < 4 && !ok; k++) { const side = (k + n.length) % 4, len = (side % 2 ? Dp : W) - hx, off = (side % 2 ? W : Dp) - hz; for (let q = -len; q <= len && !ok; q += .35) { const [x, z, ry] = [[q, -off, 0], [-off, q, 90], [q, off, 180], [off, q, 270]][side], [ax, az] = side % 2 ? [hz, hx] : [hx, hz]; if (hit(x, z, ax + .12, az + .12) || this.m.doors.some(d => Math.hypot(d[0] - x, d[1] - z) < 1.5) || (this.m.loot || []).some(l => Math.hypot(l[0] - x, l[1] - z) < .8)) continue; add('d_' + n, x, z, ry, hx, hz, 'cozy'); ok = true; } } }
-    this.m.walls = [...base, ...extra]; const key = L.map(l => l[0]).join(); if (this.furKey === key) return; this.furKey = key; if (!this.fur) this.obj.add(this.fur = new THREE.Group()); this.fur.clear(); this.fl0 = L;
-    for (const [n, x, z, ry] of L) { const m = part(n, this.mat); m.position.set(x, .06, z); m.rotation.y = ry * Math.PI / 180; this.fur.add(m); } this.fur.updateMatrixWorld(true);
+    this.m.walls = [...base, ...extra]; if (this.br) base = base.filter(w => !(w[2] - w[0] > .3 && w[3] - w[1] > .3 && this.br.some(i => L[i] && L[i][1] > w[0] - .2 && L[i][1] < w[2] + .2 && L[i][2] > w[1] - .2 && L[i][2] < w[3] + .2))); this.m.walls = [...base, ...extra.filter(w => !this.br?.some(i => L[i] && Math.abs(L[i][1] - (w[0] + w[2]) / 2) + Math.abs(L[i][2] - (w[1] + w[3]) / 2) < .05))];   /* разбитая мебель не мешает ходить */ const key = L.map(l => l[0]).join() + (this.br || ''); if (this.furKey === key) return; this.furKey = key; if (!this.fur) this.obj.add(this.fur = new THREE.Group()); this.fur.clear(); this.fl0 = L;
+    for (const [i, [n, x, z, ry]] of L.entries()) { if (this.br?.includes(i)) continue; const m = part(n, this.mat); m.userData.i = i; m.position.set(x, .06, z); m.rotation.y = ry * Math.PI / 180; this.fur.add(m); } this.fur.updateMatrixWorld(true);
   }
   setInside(on, look) { if (this.at) this.setFloor(0); if (on) this.furnish(); if (this.fur) this.fur.visible = on; this.roof.visible = !on; for (const m of this.fls) m.visible = !on; if (this.up3) this.up3.visible = !on; if (this.up5) this.up5.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
   /** Башня между камерой и героем срезается сверху, чтобы улица была видна */
@@ -233,7 +236,7 @@ function terrainMat() {
 }
 
 // ---------- куски карты 48×48 м: рельеф и россыпь собираются, когда камера подходит ближе ----------
-const CH = 48, chunks = new Map(), ck = (i, j) => i * 512 + j, batch = new Map(); let ground0, root;
+const CH = 48, chunks = new Map(), ck = (i, j) => i * 512 + j, batch = new Map(); let ground0, root; export { batch };
 const chunkAt = (i, j) => chunks.get(ck(i, j)) || chunks.set(ck(i, j), { i, j, L: [], g: null, t: null }).get(ck(i, j));
 function meshTerrain(c) {
   const S = 2, n = CH / S, N = n + 3, H = new Float32Array(N * N), cx = c.i * CH, cz = c.j * CH, P = [], Nn = [], W = [], I = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = heightAt(cx + (i - 1) * S, cz + (j - 1) * S);
@@ -304,12 +307,14 @@ export const nodes = new Map();        // ресурсы: дерево, каме
 let uid = 0;
 /** Ставит деталь. o: {a, s, col, kind, hp, ck: материал, tilt} */
 function put(name, x, z, o = {}) {
-  const k = KIT[name], mk = o.mat || 'prop', ci = Math.floor(x / CH), cj = Math.floor(z / CH), id = `${name}|${mk}|${ci}|${cj}`; let b = batch.get(id); if (!b) { batch.set(id, b = { name, mk, L: [] }); chunkAt(ci, cj).L.push(b); } const a = o.a ?? 0, s = o.s ?? 1, e = { x, z, y: o.y ?? heightAt(x, z), a, s, col: o.col, b, i: b.L.length, tilt: o.tilt }; b.L.push(e);
+  const k = KIT[name], mk = o.mat || 'prop', ci = Math.floor(x / CH), cj = Math.floor(z / CH), id = `${name}|${mk}|${ci}|${cj}`; let b = batch.get(id); if (!b) { batch.set(id, b = { id, name, mk, L: [] }); chunkAt(ci, cj).L.push(b); } const a = o.a ?? 0, s = o.s ?? 1, e = { x, z, y: o.y ?? heightAt(x, z), a, s, col: o.col, b, i: b.L.length, tilt: o.tilt }; b.L.push(e);
   if (!o.ghost) { if (k.box) e.c = addCollider({ x: x + (k.box[2] || 0) * Math.sin(a) * s, z: z + (k.box[2] || 0) * Math.cos(a) * s, w: k.box[0] * s, d: k.box[1] * s, a, h: k.sz[1] }); else if (k.r) e.c = addCollider({ x, z, r: k.r * s, h: k.sz[1] }); else if (k.L) e.c = addCollider({ x, z, w: k.W, d: k.L, a, h: 1.6 }); if (e.c) e.c.e = e; }
   if (o.kind) { const n = { id: ++uid, x, z, kind: o.kind, name, hp: o.hp ?? 3, max: o.hp ?? 3, e, r: e.c ? e.c.R : .5 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   return e;
 }
 const setM = (e, k = e.k ?? 1, fall = 0) => { e.k = k; if (!e.b.mesh) return; _q.setFromAxisAngle(UP, e.a); if (fall || e.tilt) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), fall || e.tilt)); _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(.0001, e.s * k))); e.b.mesh.setMatrixAt(e.i, _m); e.b.mesh.instanceMatrix.needsUpdate = true; };
+/** Всё, что стоит россыпью ближе r: и с преградой, и без неё */
+export function entries(x, z, r, fn) { for (let i = Math.floor((x - r) / CH); i <= Math.floor((x + r) / CH); i++) for (let j = Math.floor((z - r) / CH); j <= Math.floor((z + r) / CH); j++) for (const b of chunks.get(ck(i, j))?.L || []) for (const e of b.L) if (Math.abs(e.x - x) < r && Math.abs(e.z - z) < r) fn(e); }
 export const transformNode = (n, k, fall) => setM(n.e, k, fall);
 export function hideNode(n) { setM(n.e, 0); if (n.e.c) n.e.c.off = true; n.gone = true; }
 export function showNode(n) { setM(n.e, 1); if (n.e.c) n.e.c.off = false; n.gone = false; n.hp = n.max; }

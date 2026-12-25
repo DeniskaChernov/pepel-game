@@ -99,7 +99,7 @@ def leaves(col, n, r0, r1, spread, tw=17):
     def fn(d):   # ветка с боковыми побегами: край рваный, внутри просветы
         tips = []
         for t in range(tw):
-            a = R.uniform(0, 6.28); l = R.uniform(230, 470); x0, y0 = 512 + R.normal(0, 40), 512 + R.normal(0, 40); k = R.uniform(-.7, .7)
+            a = 6.283 * t / tw + R.uniform(-.2, .2); l = R.uniform(330, 480) if t % 2 else R.uniform(180, 330); x0, y0 = 512 + R.normal(0, 40), 512 + R.normal(0, 40); k = R.uniform(-.7, .7)
             for q in np.linspace(.18, 1, 12): b = a + k * q; tips.append((x0 + np.cos(b) * l * q, y0 + np.sin(b) * l * q, b, 1.25 - .75 * q)); 
             d.line([(x0 + np.cos(a + k * q) * l * q, y0 + np.sin(a + k * q) * l * q) for q in np.linspace(0, .95, 8)], fill=sh('4e3e2e', .8), width=6)
         for i in range(n):
@@ -111,7 +111,7 @@ def tuft(d):
     for i in range(120):
         x = R.normal(512, 150); a = R.normal(0, .33); h = R.uniform(420, 960); w = R.uniform(7, 14); k = .5 + .6 * i / 120; tx = x + np.sin(a) * h; q = R.choice(['6b7a3a', '7f8443', '9a8f55', '56682f'])
         d.polygon([(x - w, 1024), (x + (tx - x) * .4 - w * .7, 1024 - h * .55), (tx, 1024 - h), (x + (tx - x) * .4 + w * .7, 1024 - h * .55), (x + w, 1024)], fill=sh(q, k * R.uniform(.8, 1.15)))
-for i, (fn, bg) in enumerate(((pine, (52, 74, 43)), (leaves(['5f7038', '6f7a3a', '536434', '8a8440'], 1250, 15, 27, 1.), (88, 100, 50)), (leaves(['4c6130', '586b38', '3f5228'], 1150, 19, 34, 1.), (72, 92, 46)), (tuft, (110, 116, 62)))): A.paste(card(fn, bg), ((i % 2) * 512, (i // 2) * 512))
+for i, (fn, bg) in enumerate(((pine, (52, 74, 43)), (leaves(['5f7038', '6f7a3a', '536434', '8a8440'], 2900, 11, 20, 1., 21), (88, 100, 50)), (leaves(['4c6130', '586b38', '3f5228'], 2700, 13, 23, 1., 21), (72, 92, 46)), (tuft, (110, 116, 62)))): A.paste(card(fn, bg), ((i % 2) * 512, (i // 2) * 512))
 A.save(f'{OUT}/leaves.webp', quality=88, method=6, exact=True)
 if len(sys.argv) > 2:
     w = Image.new('RGB', (7 * 256, 4 * 256), (90, 100, 110))

@@ -187,6 +187,7 @@ def pine(name, h, seed):
 def fix_leaf(b): pass
 def broad(name, h, seed, cell, barkl, bc, spread=.36, cards=46):
     q = BL.random.Random(seed); b = B(); top = np.array([q.uniform(-.5, .5), h * .62, q.uniform(-.5, .5)]); r = h * .024 + .05; b.cyl((0, -.3, 0), top, r, r * .45, 9, barkl, bc, False, 6, bend=(q.uniform(-.25, .25), 0, q.uniform(-.25, .25))); C_ = np.array([top[0], h * .7, top[2]]); tips = []
+    for i in range(5): a = i * 1.257 + q.random(); b.cyl((math.cos(a) * r * .5, h * .045, math.sin(a) * r * .5), (math.cos(a) * r * 2.6, -.12, math.sin(a) * r * 2.6), r * .5, r * .2, 6, barkl, bc, False)   # корни
     for i in range(9): a = i * 2.4 + q.uniform(-.3, .3); y = h * (.34 + .032 * i); o = top * (y / (h * .62)); e = o + np.array([math.cos(a) * h * spread * q.uniform(.6, .95), h * q.uniform(.14, .3), math.sin(a) * h * spread * q.uniform(.6, .95)]); b.cyl(o, e, r * .42, .02, 6, barkl, bc, False, 3, bend=(0, h * .02, 0)); tips.append(e); tips.append((o + e) / 2 + (0, .4, 0))
     for i in range(cards):
         if i < len(tips): c = tips[i]
@@ -210,7 +211,7 @@ def ball(b, p, r, col, layer='paint'):
     with b.at(*p): b.lathe([(0, -r), (r * .75, -r * .65), (r, 0), (r * .75, r * .65), (0, r)], layer, col, 7)
 B.lathe_at = ball
 def nature():
-    pine('pine1', 11, 1); pine('pine2', 14, 2); pine('pine3', 8, 3); broad('birch1', 9, 4, 1, 'birch', 'f0ece2', .26, 40); broad('birch2', 11, 5, 1, 'birch', 'f0ece2', .24, 46); broad('oak1', 9, 6, 2, 'bark', '9a8a78', .4, 54); deadtree('dead1', 8, 7); deadtree('dead2', 6, 8); bush('bush1', .8, 1); bush('bush2', 1.2, 2); bush('berry', .75, 3, True)
+    pine('pine1', 11, 1); pine('pine2', 14, 2); pine('pine3', 8, 3); broad('birch1', 9, 4, 1, 'birch', 'f0ece2', .26, 58); broad('birch2', 11, 5, 1, 'birch', 'f0ece2', .24, 66); broad('oak1', 9, 6, 2, 'bark', 'b8a690', .4, 84); deadtree('dead1', 8, 7); deadtree('dead2', 6, 8); bush('bush1', .8, 1); bush('bush2', 1.2, 2); bush('berry', .75, 3, True)
     for i, (r, fl) in enumerate(((.55, .75), (1.0, .7), (1.7, .8), (.4, .6))):
         b = B(); o = blob(r, i + 1, fl); b.mesh(o, lambda c, n, m: ('concrete', '6f7a4a') if n[1] > .82 and c[1] > r * .35 else ('concrete', '9a958a'), angle=180); b.meta = dict(r=round(r * .85, 2)); b.done(f'rock{i + 1}')
     b = B(); b.cyl((0, -.1, 0), (0, .42, 0), .27, .22, 12, 'bark', 'b89a80', False); b.cyl((0, .42, 0), (0, .425, 0), .22, seg=12, layer='planks', col='e0c090'); [b.cyl((math.cos(a) * .2, .08, math.sin(a) * .2), (math.cos(a) * .55, -.1, math.sin(a) * .55), .08, .03, 6, 'bark', 'a88a70', False) for a in (0, 1.4, 2.7, 4., 5.2)]; b.done('stump')
@@ -366,5 +367,6 @@ if __name__ == '__main__':
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for f in (BL.all_buildings, vehicles, nature, street, camp, weapons): f(); print('OK', f.__name__, len(kit.OUT))
     [rubble(f'rubble{i}', r, i + 3) for i, r in ((1, .9), (2, 1.6), (3, 2.4))]; [debris(f'debris{i}', i) for i in (1, 2, 3)]
+    import forge; forge.redo()
     if 'nobake' in a: sys.exit(print('tris', sum(len(f) - 2 for _, b in kit.OUT for f in b.f), 'verts', sum(len(b.p) for _, b in kit.OUT), sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)[:14]))
     bake_and_save(a[0], 'fast' in a)
