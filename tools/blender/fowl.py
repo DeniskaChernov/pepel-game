@@ -160,4 +160,6 @@ if __name__ == '__main__':
         if not only or k in only:
             for LO in (0, 1): bird('fw_' + k, q)
     if not only or 'brook' in only: sys.modules['fowl'] = sys.modules['__main__']; import brook; brook.all()
+    for a, b in kit.OUT:      # солнце в игре яркое: средние тона темнее, белый остаётся белым
+        if a.startswith('fw_'): b.c = [[min(1, v) ** 1.45 for v in c[:3]] + list(c[3:]) for c in b.c]
     n = {}; [n.__setitem__(a.rsplit('_', 1)[0] if not a.endswith('_lo') else a.rsplit('_', 2)[0] + '_lo', n.get(a.rsplit('_', 1)[0] if not a.endswith('_lo') else a.rsplit('_', 2)[0] + '_lo', 0) + sum(len(f) - 2 for f in b.f)) for a, b in kit.OUT]; print('tris', n); bake_and_save(out, True, own=True)

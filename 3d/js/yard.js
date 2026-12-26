@@ -9,6 +9,7 @@ import * as ui from './ui.js';
 import * as Capers from './capers.js';
 import * as Cine from './cine.js';
 import * as Season from './season.js';
+import * as Fauna from './fauna.js';
 import { U, KIT, part, mat } from './gfx.js';
 
 const { hypot, sin, cos, min, max, abs, floor, random, PI } = Math, pick = L => L[random() * L.length | 0], dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
@@ -53,14 +54,14 @@ function iceStep(dt) {
 let fish = null; const holes = []; export const fishing = () => fish;
 /** Вода рядом с точкой: летом с берега, зимой только из лунки */
 const water = q => { for (let i = 0; i < 8; i++) { const x = q.x + sin(i * .785) * 2.6, z = q.z + cos(i * .785) * 2.6; if (W.heightAt(x, z) < W.WATER_Y - .1 && W.inLake(x, z)) return { x, z }; } return null; };
-export function cast(o) { const h = X.hero; h.a = Math.atan2(o.x - h.x, o.z - h.z); fish = { ...o, hx: h.x, hz: h.z, t: 2 + random() * 5, bite: 0 }; h.A.hold('rod'); h.A.do('Gather', { full: true }); X.puff(o.x, W.WATER_Y + .1, o.z, { life: .8, size: .3, grow: .8, a: .5, col: [.8, .9, 1] }); }
+export function cast(o) { const h = X.hero; h.a = Math.atan2(o.x - h.x, o.z - h.z); fish = { ...o, hx: h.x, hz: h.z, t: 2 + random() * 5, bite: 0 }; fish.sp = Fauna.hooked(fish); h.A.hold('rod'); h.A.do('Gather', { full: true }); X.puff(o.x, W.WATER_Y + .1, o.z, { life: .8, size: .3, grow: .8, a: .5, col: [.8, .9, 1] }); }
 export function reel(quiet) {
-  const f = fish; fish = null; X.rehold(); if (quiet) return; if (!f.bite) return ui.msg(pick(['Рано дёрнул. Рыба ржёт', 'Пусто. Терпение, рыбак']), ''); X.hero.A.do('Gather', { full: true }); splash(f.x, f.z);
-  let r = random() * 100; const c = D.CATCH.find(q => (r -= q[1]) < 0) || D.CATCH[0]; R.train('survival', 5); if (c[0] === 'dead') { const e = X.spawn(f.hx + 1.5, f.hz, 'zombie_m', null, D.DEAD.drown ? 'drown' : null); e.seen = 9; return ui.msg('Клюнул утопленник. Он не в настроении', 'bad'); } R.give([[c[0], c[2]]]); ui.msg(c[3], 'good'); d.fish = (d.fish || 0) + (c[0] === 'fish' ? c[2] : 0);
+  const f = fish; if (!quiet && f.bite > 0 && f.sp === 'catfish' && (f.tug || 0) < 3) return void Fauna.pull(f); fish = null; X.rehold(); if (quiet) return; if (!f.bite) return ui.msg(pick(['Рано дёрнул. Рыба ржёт', 'Пусто. Терпение, рыбак']), ''); X.hero.A.do('Gather', { full: true }); splash(f.x, f.z);
+  let r = random() * 100; const c = D.CATCH.find(q => (r -= q[1]) < 0) || D.CATCH[0]; R.train('survival', 5); if (c[0] === 'dead') { const e = X.spawn(f.hx + 1.5, f.hz, 'zombie_m', null, D.DEAD.drown ? 'drown' : null); e.seen = 9; return ui.msg('Клюнул утопленник. Он не в настроении', 'bad'); } if (c[0] === 'fish') { if (Fauna.pull(f)) return; const n = D.FISH[f.sp].get[0][1]; d.fish = (d.fish || 0) + n; if (f.sp === 'perch' && (f.row || 0) < 2) X.after(1.1, () => { if (fish || hypot(X.hero.x - f.hx, X.hero.z - f.hz) > .7 || X.hero.car) return; cast(f); fish.row = (f.row || 0) + 1; fish.sp = 'perch'; fish.t = .8; }); return; } R.give([[c[0], c[2]]]); ui.msg(c[3], 'good');
 }
 function fishStep(dt) {
   const f = fish, h = X.hero; if (!f) return; if (hypot(h.x - f.hx, h.z - f.hz) > .7 || h.car || R.S.h.hp <= 0 || X.foes.some(e => dist(e, h) < 6 && e.seen > 0)) { reel(1); return; }
-  if (f.bite > 0) { if (random() < dt * 14) X.puff(f.x, W.WATER_Y + .1, f.z, { life: .5, size: .2, vy: 1.5, spread: 1, g: 5, a: .7, col: [.8, .9, 1] }); if ((f.bite -= dt) <= 0) { f.bite = 0; f.t = 2.5 + random() * 5; ui.msg('Сорвалась', ''); } } else if ((f.t -= dt) <= 0) { f.bite = 1.5; X.snd('drip', 1); X.float(f.x, W.WATER_Y + 1.6, f.z, 'КЛЮЁТ!', '#ffd98a', 1.3); }
+  if (f.bite > 0) { Fauna.thrash(f, dt); if (random() < dt * 14) X.puff(f.x, W.WATER_Y + .1, f.z, { life: .5, size: .2, vy: 1.5, spread: 1, g: 5, a: .7, col: [.8, .9, 1] }); if ((f.bite -= dt) <= 0) { f.bite = 0; f.t = 2.5 + random() * 5; ui.msg('Сорвалась', ''); } } else if ((f.t -= dt) <= 0) { f.bite = f.sp === 'carp' ? 1.1 : 1.5; X.snd('drip', 1); X.float(f.x, W.WATER_Y + 1.6, f.z, 'КЛЮЁТ!', '#ffd98a', 1.3); }
 }
 
 // ---------- дворы ----------

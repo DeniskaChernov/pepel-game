@@ -47,21 +47,6 @@ def bear():
     r = B(); limb(r, [(.2, 0, .06, .12), (0, 0, .17, .24), (-.28, .04, .13, .16), (-.55, -.02, .1, .115), (-.76, .03, .115, .13), (-.84, .09, .1, .14), (-.87, .1, .04, .05)], c, None, tip=dk, seg=12)
     [q.cyl((x, -.84, .2), (x, -.88, .29), .014, .004, 5, 'paint', 'd8ccb0') for q in (f, r) for x in (-.06, -.02, .02, .06)]
     save('bear', b, h, f, r, [[0, 1.02, .72], [.24, .86, .46], [.23, .87, -.52]])
-def birds():
-    """Тело (клюв к +Z) и крыло с шарниром в начале координат, тянется к +X. Второе крыло игра отражает."""
-    for n, k, c, w, wc, bk, fan in (('crow', 1., '20222a', '2c2f3a', '181a20', '2a2a2a', .12), ('pigeon', .8, '8a93a4', 'b4bccb', '70798a', 'c8a090', .1), ('gull', 1.1, 'f0f0ec', 'ffffff', 'a8b0ba', 'e8a830', .1)):
-        b = B()
-        with b.at(0, 0, 0, 0, k):
-            limb(b, [(.13, -.13, .012, .01), (.135, -.09, .04, .036), (.15, -.01, .062, .062), (.175, .07, .055, .06), (.215, .11, .038, .042), (.24, .13, .036, .036), (.235, .165, .022, .022), (.232, .175, .004, .004)], c, w, seg=10); b.cyl((0, .232, .165), (0, .222, .215), .012, .002, 6, 'paint', bk)
-            b.add([(-.02, .135, -.1), (.02, .135, -.1), (fan * .6, .12, -.25), (0, .12, -.27), (-fan * .6, .12, -.25)], [(0, 1, 0)] * 5, [(0, 0)] * 5, [(0, 1, 2, 3, 4)], 'fabric', wc); b.add([(-.02, .134, -.1), (.02, .134, -.1), (fan * .6, .119, -.25), (0, .119, -.27), (-fan * .6, .119, -.25)], [(0, -1, 0)] * 5, [(0, 0)] * 5, [(4, 3, 2, 1, 0)], 'fabric', wc)
-            for s in (1, -1): b.cyl((s * .022, .1, .0), (s * .026, 0, .012), .006, .005, 5, 'paint', 'c07a50' if n != 'crow' else '2a2a2a'); b.cyl((s * .026, .004, -.01), (s * .028, .004, .045), .005, .003, 4, 'paint', 'c07a50' if n != 'crow' else '2a2a2a'); b.cyl((s * .026, .246, .145), (s * .033, .247, .148), .007, .005, 6, 'paint', '0c0a08' if n != 'crow' else 'b0b0b0')
-        b.meta = dict(noground=1); b.done(n + '_b'); b = B()
-        with b.at(0, 0, 0, 0, k):
-            P = [(0, .07), (.13, .1), (.27, .05), (.38, -.05), (.3, -.075), (.2, -.09), (.1, -.1), (0, -.1)]
-            for y, N in ((.004, 1), (-.004, -1)): b.add([(x, y + .018 * sin(x * 7), z) for x, z in P], [(0, N, 0)] * 8, [(0, 0)] * 8, [tuple(range(8)) if N > 0 else tuple(range(8))[::-1]], 'fabric', [C(wc if x > .2 or z < -.05 else c) for x, z in P])
-        b.meta = dict(noground=1); b.done(n + '_w')
-
-# ---------- будки ----------
 def kennels():
     WD, RF = ['a8825a', '9a7650', 'b28c64'], ['7a4a34', '6a5a44', '8a3a2c', '3f5a4a']
     for l in range(1, 5):
@@ -257,6 +242,6 @@ if __name__ == '__main__':
     kit.OUT.clear()
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     a = sys.argv[sys.argv.index('--') + 1:]
-    for f in (dog, fox, bear, birds, kennels, bodies, wrecks, ruins, green): FUR[:] = dict(dog=[1500, .05], fox=[2600, .045], bear=[420, .11]).get(f.__name__, [0, 0]); f(); print('OK', f.__name__, len(kit.OUT))
+    for f in (dog, fox, bear, kennels, bodies, wrecks, ruins, green): FUR[:] = dict(dog=[1500, .05], fox=[2600, .045], bear=[420, .11]).get(f.__name__, [0, 0]); f(); print('OK', f.__name__, len(kit.OUT))
     if 'only' in a: kit.OUT[:] = [q for q in kit.OUT if q[0] in a]
     print('tris', sorted(((sum(len(f) - 2 for f in b.f), n) for n, b in kit.OUT), reverse=True)); bake_and_save(a[0], 'fast' in a)

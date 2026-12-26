@@ -1,4 +1,4 @@
-# Вода и трава: рыбы, рак, лягушка, крыса, бабочки, стрекоза, кузнечик, паук, паутина, муравейник, гнёзда. Собирается вместе с птицами (fowl.py) в 3d/kit44
+# Вода и трава: рыбы, рак, лягушка, крыса, бабочки, стрекоза, кузнечик, паук, паутина, гнёзда. Собирается вместе с птицами (fowl.py) в 3d/kit44
 import math, random, numpy as np
 from math import sin, cos, pi
 from kit import B, C
@@ -94,13 +94,6 @@ def bugs():
     for i in range(7): b.cyl(at(i, .0), at(i, 1), .0016, .001, 3, 'plain', 'd8d8d4', caps=False)
     for k in np.linspace(.14, .95, 10): [b.cyl(at(i, k), (at(i, k) + at(i + 1, k)) / 2 * .965, .0011, .0011, 3, 'plain', 'c8c8c4', caps=False) or b.cyl((at(i, k) + at(i + 1, k)) / 2 * .965, at(i + 1, k), .0011, .0011, 3, 'plain', 'c8c8c4', caps=False) for i in range(6)]
     b.meta = M_; b.done('bug_web')
-    b = B(); r = random.Random(8); n = 22; P = []; F = []; K = []
-    for j in range(9):
-        t = j / 8
-        for i in range(n): a = i / n * 2 * pi; w = .62 * (1 - t) ** .8 * (1 + .10 * sin(a * 3 + 1) + r.uniform(-.05, .05)); P.append((cos(a) * w, .42 * ss(0, 1, t) ** .8, -sin(a) * w)); K.append(list(np.asarray(mix('6a4a2c', '9a7444', r.random()))[:3]) + [1.])
-    F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(8) for i in range(n)]; Q = np.array(P); b.add(P, [V(p[0], .5, p[2]) / max(.1, np.linalg.norm(V(p[0], .5, p[2]))) for p in P], [(0, 0)] * len(P), F, 'plain', 'ffffff'); b.c[-len(P):] = [k[:len(b.c[-1])] for k in K]
-    for i in range(150): a = r.uniform(0, 2 * pi); t = r.random(); w = .62 * (1 - t) ** .8; p = V(cos(a) * w, .42 * ss(0, 1, t) ** .8 + .006, sin(a) * w); d = V(r.uniform(-1, 1), r.uniform(-.3, .5), r.uniform(-1, 1)); d = d / np.linalg.norm(d); b.cyl(p - d * .04, p + d * .04, .0035, .002, 4, 'plain', r.choice(('5a3a1c', '8a6236', 'a8824c', '3a2a18')))
-    b.meta = {}; b.done('bug_hill')
 def nests():
     def cup(b, r):
         for i in range(260): a = r.uniform(0, 2 * pi); t = r.random(); w = .07 + .085 * t + r.uniform(-.008, .008); y = .015 + .075 * t; d = V(-sin(a), r.uniform(-.35, .35), cos(a)) + V(cos(a), 0, sin(a)) * r.uniform(-.4, .4); d = d / np.linalg.norm(d); p = V(cos(a) * w, y, sin(a) * w); l = r.uniform(.04, .085); b.cyl(p - d * l, p + d * l, .0032, .0018, 4, 'plain', r.choice(('6a4e2e', '8a6a40', '4a3420', 'a88a58')))
