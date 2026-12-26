@@ -113,14 +113,14 @@ export function cand(c, f) {
 }
 
 // ---------- Новый год ----------
-const year = () => floor((R.S.day - 1) / 28); export const canParty = () => Season.winter() && d.ny !== year() && R.S.t >= 18;
+const year = () => floor((R.S.day - 1) / 28); export const canParty = () => X.feast.party() || Season.winter() && d.ny !== year() && R.S.t >= 18;
 const GIFT = [['skis', 1], ['uha', 3], ['medkit', 2], ['beanie', 1], ['ammo9', 40]];
 export function party(o) {
   const S = R.S, n = S.folk.length; ui.dialog('Новый год', `Кто-то достал гирлянду, кто-то гармонь, кто-то лежит в салате, хотя праздник ещё не начался. Жителей: ${n}. Как гуляем?`, [
     [`По-человечески: салат, 8 консервов`, () => go({ can: 8 }, 14, 'Ели, пели, плакали. Как раньше. Почти.'), 'pri'], [`Всем подарки: ${10 + n * 2} жетонов`, () => go({ tokens: 10 + n * 2 }, 20, 'Каждому по свёртку. Паша получил носки. Паша счастлив: носков было два.'), ''],
     ['Речь и чай', () => go({}, 6, 'Ты сказал: «Я устал, но я не ухожу». Аплодировали стоя, сидеть было холодно.'), ''], ['Позже']]);
   const go = (cost, m, t) => {
-    if (!R.haul(cost)) return ui.msg('Нужно: ' + R.costText(cost), 'bad'); d.ny = year(); const at = () => [o.x, o.z], L = [0, 1, 2, 3, 4, 5, 6].map(i => { const a = i / 7 * 6.283, f = i % 2; return { m: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_bob' : 'hair_short', hairColor: ['#2a2019', '#8a5a34', '#c8c4bc'][i % 3], jacket: ['#a8342a', '#3f6a94', '#5a7a4a', '#c8963a'][i % 4], pants: '#3a3a44' }, hat: i % 3 ? 'beanie' : '', x: o.x + sin(a) * 3.4, z: o.z + cos(a) * 3.4, a: a + PI, mv: 'Dance' }; });
+    if (!R.haul(cost)) return ui.msg('Нужно: ' + R.costText(cost), 'bad'); X.feast.on() ? X.feast.partied() : d.ny = year(); const at = () => [o.x, o.z], L = [0, 1, 2, 3, 4, 5, 6].map(i => { const a = i / 7 * 6.283, f = i % 2; return { m: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_bob' : 'hair_short', hairColor: ['#2a2019', '#8a5a34', '#c8c4bc'][i % 3], jacket: ['#a8342a', '#3f6a94', '#5a7a4a', '#c8963a'][i % 4], pants: '#3a3a44' }, hat: i % 3 ? 'beanie' : '', x: o.x + sin(a) * 3.4, z: o.z + cos(a) * 3.4, a: a + PI, mv: 'Dance' }; });
     const salute = () => { if (random() > .06) return; const x = o.x + random() * 16 - 8, z = o.z + random() * 16 - 8, y = W.heightAt(o.x, o.z) + 9 + random() * 4, col = pick([[1, .4, .3], [.4, .8, 1], [1, .85, .3], [.5, 1, .5]]); X.snd('boom', .12); for (let i = 0; i < 26; i++) X.puff(x, y, z, { life: 1.3, size: .22, vy: 0, spread: 9, g: 3, a: 1, col }); };
     Cine.play([{ t: 5, a: [0, 0, 15, 40, 14, 2.4], b: [0, 0, 12, 70, 12, 2.8], at, hour: 23.8, sub: 'Новый год', cap: 'Десять… девять… Часы стояли с самой катастрофы, поэтому считали трижды.', cast: L, step: salute, start: () => X.snd('horn', .2) }, { t: 6, a: [0, 0, 9, 110, 10, 2.2], b: [0, 0, 11, 150, 16, 3.4], at, hour: 23.9, cap: t, cast: L, step: salute }], () => { mood(m); for (const f of S.folk) f.fr = min(100, (f.fr || 0) + 6); R.xp(120); const g = pick(GIFT.filter(([id]) => id !== 'skis' || !has('skis') && !worn('skis'))); R.give([g]); ui.dialog('Под ёлкой', `Настроение +${m}. Для тебя тоже лежит свёрток с надписью «Главному, не потеряй»: ${D.ITEMS[g[0]].n.toLowerCase()}${g[1] > 1 ? ' ×' + g[1] : ''}.`); });
   };

@@ -386,3 +386,4 @@ body:has(#panel:not([hidden])) #hud>:not(#msgs){visibility:hidden}#panel{backgro
 #bench button,#bench a{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#33404a;color:#fff;font:600 16px/44px inherit;text-decoration:none}#bench textarea{width:90%;height:90px}
 #gl{transition:opacity .8s}#gl.dark{opacity:0}
 body{background:#11181f url(img/road.jpg) center/cover no-repeat}
+@media (max-height:340px) and (orientation:landscape){#coach{top:134px}}

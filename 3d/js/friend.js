@@ -46,7 +46,7 @@ const touch = () => matchMedia('(pointer:coarse)').matches, act = () => !$('use'
   ['move', () => 1, h => { const o = T.o ||= [h.x, h.z]; return hypot(h.x - o[0], h.z - o[1]) > 1.6; }, () => touch() ? 'Веди пальцем по левой половине экрана, чтобы идти. Дальше от центра быстрее' : 'Ходи клавишами WASD, бег на Shift', '#pad'],
   ['act', () => D.QUESTS[R.S.q]?.id === 'hut', () => R.S.notes.includes('hut'), () => act() ? touch() ? 'Нажми «Действие», чтобы обыскать шкаф' : 'Нажми E, чтобы обыскать шкаф' : 'Подойди к шкафу слева: рядом с вещами появится кнопка «Действие»', '#use'],
   ['gather', () => D.QUESTS[R.S.q]?.id === 'gather', () => D.QUESTS[R.S.q]?.id !== 'gather', () => act() ? 'Держи «Действие», герой будет собирать, пока не закончит' : 'Выйди из хижины. Подойди к бревну, камню или дереву', '#use'],
-  ['find', () => D.QUESTS[R.S.q]?.id === 'gather' && R.S.t > 6.8, () => seen('guide'), () => ui.which() ? 'Слева внизу списка есть «Памятка»: там сказано, где что лежит' : 'Не видно дерева или камня? Открой «Меню», потом «Памятка» и нажми «Показать»', 'nav [data-a="open:menu"]'],
+  ['find', () => D.QUESTS[R.S.q]?.id === 'gather' && R.S.t > 6.8, () => seen('guide'), () => ui.which() ? 'Слева внизу списка есть «Памятка»: там сказано, где что лежит' : 'Не видно дерева или камня? Открой «Меню», потом «Памятка» и нажми «Показать»', 'nav [data-a="open:hub"]'],
   ['craft', () => D.QUESTS[R.S.q]?.id === 'axe', () => R.S.got.axe, () => 'Открой сумку, выбери «Крафт», потом «Инструменты» и сделай каменный топор', '#nBag'],
   ['belt', () => R.S.got.axe && R.S.wpn !== 'axe' && R.count('axe'), () => R.S.wpn === 'axe', () => 'Топор в сумке никого не пугает. Нажми на него внизу экрана или выбери «Взять в руки»', '#hot'],
   ['eat', () => R.S.h.hun < 45 && R.S.inv.some(s => D.ITEMS[s.id].eat), () => R.S.h.hun > 60, () => 'Оранжевая полоска пустеет: ты хочешь есть. Открой сумку и съешь что-нибудь', '.stats'],
@@ -60,11 +60,27 @@ const touch = () => matchMedia('(pointer:coarse)').matches, act = () => !$('use'
   ['build', () => D.QUESTS[R.S.q]?.id === 'fire', () => R.num('fire'), () => 'Открой «Стройка», выбери костёр и поставь его на своей земле', 'nav [data-a="open:build"]'],
   ['home', () => R.mine().length, () => seen('look'), () => $('chip').hidden ? 'Вернись к своему дому: его можно улучшать' : 'Нажми на карточку дома: откроется вся деревня, там его и улучшают', '#chip'],
   ['daily', () => R.mine().length && R.S.day > 1, () => seen('daily'), () => 'Загляни в «Сегодня»: там награда дня, стройки и налёты', '#today'],
+  ['heavy', () => R.weight() > R.maxW(), () => R.weight() <= R.maxW(), () => 'Рюкзак перегружен, ты идёшь вдвое медленнее. Сложи лишнее на склад или выброси из сумки', '#nBag'],
+  ['raid', () => X.raiding?.(), () => R.S.d.tut.raid, () => 'Набег! Встань у костра, спиной к дому. Жители и вышки стреляют сами, на тебе те, кто прорвётся', '#atk', 10],
+  ['back', () => X.foes().some(e => !(e.seen > 0) && !e.boss && hypot(e.x - X.hero.x, e.z - X.hero.z) < 9) && R.S.kills > 0, () => 0, () => 'Он тебя не видит. Иди шагом, не беги, и ударь в спину: урон втрое больше', '#atk', 9],
+  ['noise', () => X.hero.noise > 26, () => 0, () => 'Выстрел слышно за сотню метров, сейчас придут гости. Уйди с места или закройся в доме', '#atk', 9],
+  ['drive', () => X.hero.car, () => 0, () => touch() ? 'Справа внизу газ и тормоз, руль под левым пальцем. Топливо видно у скорости: кончится, пойдёшь пешком' : 'W и S это газ и тормоз, A и D руль. Топливо видно у скорости', '#feet', 10, 1],
+  ['map', () => D.QUESTS[R.S.q]?.id === 'gas', () => seen('map'), () => 'Далеко? Открой карту и нажми на заправку: герой дойдёт сам, а ты смотри по сторонам', '.mini'],
+  ['search', () => X.inside?.() && !X.inside().owner && R.S.notes.includes('hut') && X.unsearched?.(), () => 0, () => 'Подходи к мебели вплотную и жми «Действие». Дом обыскан, когда его карточка вверху предложит заселиться', '#use', 9],
+  ['folk', () => R.S.folk.length > 0, () => seen('town'), () => 'У тебя появился житель. Открой «Посёлок» и дай ему дело: без дела он только ест', 'nav [data-a="open:town"]'],
+  ['zoom', () => R.S.day === 1 && R.S.t > 8.5 && !X.inside?.(), () => X.zoomed?.(), () => touch() ? 'Сведи или разведи два пальца: камера отъедет или подойдёт ближе' : 'Колесо мыши отодвигает и приближает камеру', '#pad', 9],
   ['skill', () => R.S.pts > 0 && R.S.lvl > 1, () => seen('skills'), () => 'Новый уровень! Нажми на имя героя и зажги нейрон', '.me'],
 ];
-let cur = null, ring = null; const seen = k => R.S.d.tut['v_' + k];
-export function coach() {
-  const d = R.S.d, e = $('coach'), off = d.tut.off || ui.isOpen() || !$('dlg').hidden || X.hero.car; const w = X.look() ? 'look' : ui.which(); if (w) d.tut['v_' + w] = 1; const c = off ? null : T.find(q => !d.tut[q[0]] && q[1]()); if (c && c[2](X.hero)) { d.tut[c[0]] = 1; X.snd('good', .35); return; }
-  if (!c) { if (!e.hidden) { e.hidden = true; ring?.classList.remove('lit'); ring = cur = null; } return; } const t = c[3](), el = document.querySelector(c[4]); if (cur !== t) { cur = t; e.innerHTML = `<p>${t}</p><button data-a="tut" aria-label="Убрать подсказки">×</button>`; e.hidden = false; } if (el !== ring) { ring?.classList.remove('lit'); ring = el; el?.classList.add('lit'); }
+/** Минуту ничего не происходит: Паша повторяет, что делать, и подсветка ведёт к стрелке. Задание сменилось или герой занят делом — счёт заново */
+let stall = { q: -1, sum: 0, at: 0, till: 0 }; function lost() {
+  const S = R.S, t = performance.now() / 1e3, sum = S.xp + S.inv.length + S.kills * 3 + Object.keys(S.b).reduce((a, k) => a + (S.b[k].k?.length || 0), 0); if (stall.q !== S.q || stall.sum !== sum || X.foes().some(e => hypot(e.x - X.hero.x, e.z - X.hero.z) < 14)) { if (stall.q !== S.q) stall.till = 0; Object.assign(stall, { q: S.q, sum, at: t }); if (t > stall.till) return null; }
+  if (t - stall.at > 70 && t > stall.till + 60) { stall.till = t + 16; stall.at = t; } return t < stall.till && D.QUESTS[S.q] ? ['lost', 0, () => 0, () => `Паша: «${tip()}»`, '#arrow'] : null;
 }
+const rest = {};   /* подсказка, которую не послушали за 22 секунды, отходит на полторы минуты и даёт место другим */ let cur = null, ring = null, since = 0; const seen = k => R.S.d.tut['v_' + k];
+export function coach() {
+  const d = R.S.d, e = $('coach'), off = d.tut.off || ui.isOpen() || !$('dlg').hidden; const w = X.look() ? 'look' : ui.which(); if (w) d.tut['v_' + w] = 1; const c = off ? null : T.find(q => !d.tut[q[0]] && !(rest[q[0]] > performance.now()) && (!X.hero.car || q[6]) && q[1]()) || (X.hero.car ? null : lost()); if (c && c[2](X.hero)) { d.tut[c[0]] = 1; X.snd('good', .35); return; }
+  if (!c) { if (!e.hidden) { e.hidden = true; ring?.classList.remove('lit'); ring = cur = null; } return; } const t = c[3](), el = document.querySelector(c[4]); if (cur === t && c[5] && performance.now() - since > c[5] * 1e3) { d.tut[c[0]] = 1; return; } if (cur === t && c[0] !== 'lost' && performance.now() - since > 22e3) { rest[c[0]] = performance.now() + 9e4; return; } if (cur !== t) { cur = t; since = performance.now(); e.innerHTML = `<p>${t}</p><button data-a="tut" aria-label="Убрать подсказки">×</button>`; e.hidden = false; } if (el !== ring) { ring?.classList.remove('lit'); ring = el; el?.classList.add('lit'); }
+}
+/** Для проверки: какие подсказки показывают на кнопку, которой нет */
+export const check = () => T.filter(q => !document.querySelector(q[4])).map(q => q[0]), hints = () => T;
 export const quiet = () => { R.S.d.tut.off = 1; ui.msg('Подсказки убраны'); };
