@@ -1,4 +1,5 @@
 // Семья героя: люди, фотоальбом и кадры-воспоминания. Состояние — S.d.sg.ph (открытые снимки). Сами главы в saga.js
+import * as Kin from './kin.js';
 import * as R from './game.js';
 import * as W from './world.js';
 import * as ui from './ui.js';
@@ -61,9 +62,9 @@ export function page() {
 const KIDS = [['k_boy', 'Митя', '#6a4a2a', '#4a7a9a', '#4a4a44'], ['k_girl', 'Ульяна', '#8a5a30', '#b0503c', '#4a5a74'], ['k_boy', 'Гришка', '#c89a5a', '#6a8a4a', '#5a4a3a'], ['k_girl', 'Варежка', '#2a2019', '#8a6aa8', '#3c4458'], ['k_teen', 'Рита', '#5a3a24', '#3c6a6a', '#33333a']];
 const SAYS = ['«А ты настоящий герой или тебя назначили?»', '«Мы играем в мертвецов. Ты мертвец. Нет, ты всегда мертвец, ты же взрослый».', '«Я сегодня нашла гильзу. Меняю на конфету. На две, гильза редкая».', '«Мама сказала не разговаривать с теми, у кого топор. А ты с топором просто так или по делу?»', '«Кто последний до колодца, тот гнилой! Ой. Извини. Ты и так последний».', '«Когда я вырасту, я буду электричеством».', '«Ты правда машину водишь? А сигналить можно? А один раз? А тихонько?»', '«Я умею считать до двадцати. Дальше люди кончились».'];
 let tick = 0, said = 0; export function enter() { tick = 1; }
-export function talk(m) { m.A.do(['Laugh', 'Wave', 'Cheer', 'Shrug'][said % 4]); ui.dialog(m.n, SAYS[said++ % SAYS.length], [['Беги играй']], { m: m.model, look: m.look }); return true; }
+export function talk(m) { m.A.do(['Laugh', 'Wave', 'Cheer', 'Shrug'][said % 4]); ui.dialog(m.n, SAYS[said++ % SAYS.length] + (m.rec ? `\n\n${Kin.about(m.rec)}` : ''), [['Беги играй']], { m: m.model, look: m.look }); return true; }
 export function step(dt) {
   if ((tick -= dt) > 0 || W.FAR) return; tick = 2; if (!ready('k_boy')) return; const h = X.hero, near = (p, r) => Math.hypot(p.x - h.x, p.z - h.z) < r, day = R.S.t > 7 && R.S.t < 20.5, mine = R.hasBase() && R.baseReg() === W.REG && X.homes()[0];
   for (const m of [...X.men]) if (m.kid && (!day || !near(m, 90) || X.foes.some(e => e.seen > 0 && Math.hypot(e.x - m.x, e.z - m.z) < 25))) X.drop(m); if (!day) return;   /* при виде мертвецов дети уходят в дома первыми */
-  for (const [k, p, n] of [['zar', { x: -62, z: 128 }, 2], ['me', mine, Math.min(LITE ? 1 : 3, R.S.folk.length / 4 | 0)]]) if (p && n && near(p, 60) && !X.foes.some(e => e.seen > 0) && !X.men.some(m => m.kid === k)) for (let i = 0; i < n; i++) { const [model, name, hairColor, jacket, pants] = KIDS[(k === 'me' ? 2 : 0) + i], q = X.free(p.x, p.z, 7); if (q) X.man({ model, look: { hairColor, jacket, pants, skin: '#ffffff' }, x: q.x, z: q.z, f: k, n: name, sg: 'kid', kid: k }); }
+  for (const [k, p, n] of [['zar', { x: -62, z: 128 }, 2], ['me', mine, Math.min(LITE ? 1 : 3, Kin.count())]]) if (p && n && near(p, 60) && !X.foes.some(e => e.seen > 0) && !X.men.some(m => m.kid === k)) for (let i = 0; i < n; i++) { const own = k === 'me' && Kin.show()[i]; if (k === 'me' && !own) continue; const [model, name, hairColor, jacket, pants, rec] = own || KIDS[i], q = X.free(p.x, p.z, 7); if (q) X.man({ model, look: { hairColor, jacket, pants, skin: '#ffffff' }, x: q.x, z: q.z, f: k, n: name, sg: 'kid', kid: k, rec }); }
 }

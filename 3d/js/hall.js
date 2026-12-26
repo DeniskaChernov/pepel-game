@@ -10,7 +10,7 @@ import * as Care from './care.js';
 import * as Trade from './trade.js';
 
 const { round, floor, min, max, abs } = Math, cap = s => s[0].toUpperCase() + s.slice(1);
-export const HALL = { hall: 'Обзор', council: 'Совет', wards: 'Районы', trips: 'Вылазки', radio: 'Связь', science: 'Технологии', econ: 'Хозяйство', lines: 'Пути', laws: 'Власть' };
+export const HALL = { hall: 'Обзор', council: 'Совет', kin: 'Семьи', wards: 'Районы', trips: 'Вылазки', radio: 'Связь', science: 'Технологии', econ: 'Хозяйство', lines: 'Пути', laws: 'Власть' };
 let post = 'premier', mix = [], team = {};
 const now = () => R.S.day * 24 + R.S.t, num = v => (v > 0 ? '+' : '') + (abs(v) < 10 && v % 1 ? v.toFixed(1) : round(v));
 

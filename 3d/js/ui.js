@@ -12,7 +12,7 @@ import * as C from './city.js';
 import * as tales from './tales.js';
 import * as Bus from './bus.js';
 import * as Tram from './tram.js';
-import { HALL, pages, acts, typed } from './hall.js'; import * as Tribes from './tribes.js'; import * as Trade from './trade.js'; import * as Wild from './wild.js'; import * as River from './river.js'; import * as Lines from './lines.js'; import * as Plots from './plots.js';
+import { HALL, pages, acts, typed } from './hall.js'; import * as Tribes from './tribes.js'; import * as Trade from './trade.js'; import * as Wild from './wild.js'; import * as River from './river.js'; import * as Lines from './lines.js'; import * as Kin from './kin.js'; import * as Plots from './plots.js';
 import * as look from './look.js';
 import * as Brain from './brain.js';
 import * as Daily from './daily.js';
@@ -61,7 +61,7 @@ const slot = (s, a, on) => `<button class="slot ${on ? 'on' : ''} ${s.n ? '' : '
 // на весь экран и вбок: на телефоне адресная строка съедает треть высоты. iPhone этого не умеет, там всё остаётся как было
 const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (innerWidth > innerHeight) await screen.orientation.lock('landscape'); } catch {} }, touch = () => matchMedia('(pointer:coarse)').matches && full();
 export function init(g) {
-  G = g; G.fungus = () => '<h3 class="t">Исследования грибницы</h3>' + science(); Object.assign(PAGE, pages({ btn, img, cost, name, esc, G, face, stat })); Object.assign(PAGE, Voyage.PAGES, Lines.PAGES); more = { ...Voyage.acts, ...acts(open, G), ...look.acts, ...G.Garage.acts, ...Lines.acts, ...Daily.acts, ...Drama.acts, ...Capers.acts, ...Fun.acts, ...States.acts, ...Tribes.acts, ...Trade.acts, ...River.acts, ...Guide.acts, ...Steward.acts, ...G.village.acts }; document.addEventListener('input', e => { const t = typed[e.target.dataset?.i]; if (t) t(e.target.value); });
+  G = g; G.fungus = () => '<h3 class="t">Исследования грибницы</h3>' + science(); Object.assign(PAGE, pages({ btn, img, cost, name, esc, G, face, stat })); Object.assign(PAGE, Voyage.PAGES, Lines.PAGES, Kin.PAGES); more = { ...Voyage.acts, ...acts(open, G), ...look.acts, ...G.Garage.acts, ...Lines.acts, ...Daily.acts, ...Drama.acts, ...Capers.acts, ...Fun.acts, ...States.acts, ...Tribes.acts, ...Trade.acts, ...River.acts, ...Guide.acts, ...Steward.acts, ...G.village.acts }; document.addEventListener('input', e => { const t = typed[e.target.dataset?.i]; if (t) t(e.target.value); });
   // после перетаскивания браузер иногда не шлёт click на первое касание: тогда нажимаем сами
   let dn = null, late = 0; addEventListener('pointerdown', e => { dn = e.pointerType === 'touch' ? { b: e.target.closest?.('[data-a]'), x: e.clientX, y: e.clientY } : null; }, true); addEventListener('click', () => clearTimeout(late), true);
   addEventListener('pointerup', e => { const b = dn?.b, q = dn; dn = null; if (b && e.target.closest?.('[data-a]') === b && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 9) { clearTimeout(late); late = setTimeout(() => b.isConnected && b.click(), 90); } }, true);
