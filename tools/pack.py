@@ -27,6 +27,15 @@ def repair(d):
         for k in np.where(w)[0]: r['c'][k, 3] = max(r['c'][k, 3], best.get(r['p'][k].tobytes(), 200))
     if tot: open(d + '/kit.bin.gz', 'wb').write(pack(V.tobytes(), bytes(I)))
     print(d, 'развёрнуто', tot)
+def drop(d, names):
+    """Убирает детали из готового набора вместе с их вершинами"""
+    m = json.load(open(d + '/kit.json', encoding='utf-8')); hit = [n for n in m['parts'] if n in names]
+    if not hit: return
+    v, ix = unpack(gzip.open(d + '/kit.bin.gz').read(), m['vbytes']); V, I, D, J, vo, io, out = v.tobytes(), ix.tobytes(), [], [], 0, 0, {}
+    for n, q in m['parts'].items():
+        if n in names: continue
+        a = V[q['vo']:q['vo'] + q['v'] * 20]; b = I[q['io']:q['io'] + q['i'] * (4 if q['i32'] else 2)]; b += b'\0' * (-len(b) % 4); out[n] = {**q, 'vo': vo, 'io': io}; D.append(a); J.append(b); vo += len(a); io += len(b)
+    open(d + '/kit.bin.gz', 'wb').write(pack(b''.join(D), b''.join(J))); json.dump({**m, 'vbytes': vo, 'parts': out}, open(d + '/kit.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(d, 'убрано', hit)
 if __name__ == '__main__':
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '3d'))
     for f in glob.glob('kit*/kit.json'):

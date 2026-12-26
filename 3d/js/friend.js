@@ -12,7 +12,7 @@ let X; export function init(ctx) { X = ctx; }
 /** Хижина, кровать у восточной стены, друг на чурбаке рядом. Слова друга идут подписью, картины прошлого показывают то, о чём он говорит */
 export function wake(done) {
   const b = X.building('hut'), p = b.toWorld(2.4, -1.25, {}), room = 'hut', hour = 5.4, me = (mv, o = {}) => ({ m: R.S.model, look: R.S.look, x: p.x, z: p.z + .22, a: 0, y: -.12, mv, ...o }), pal = (mv, o = {}) => ({ m: 'hero_m', look: LOOK, hat: 'cap', x: p.x - 1.12, z: p.z + .25, a: PI / 2 - .1, y: -.06, mv, ...o });
-  const side = { x: p.x - .28, z: p.z + .2, a: -PI / 2 + .1, y: -.13 }, props = [['stump', p.x - 1.2, p.z + .25, 1.1, 0]], sc = o => ({ room, hour, props, ...o }), at = (dx, dz, d, yaw, pit, up) => [p.x + dx, p.z + dz, d, yaw, pit, up], S = (a, b) => ({ a, b }), past = Cine.INTRO();
+  const side = { x: p.x - .28, z: p.z + .2, a: -PI / 2 + .1, y: -.13 }, props = [['f_stool', p.x - 1.2, p.z + .25, 1.1, 0]], sc = o => ({ room, hour, props, ...o }), at = (dx, dz, d, yaw, pit, up) => [p.x + dx, p.z + dz, d, yaw, pit, up], S = (a, b) => ({ a, b }), past = Cine.INTRO();
   const hearth = [['ember', p.x - 2.6, p.z + 1.7, 1.2]];
   Cine.play([
     { t: 4.5, black: 1, ...S(at(0, 0, 3, 20, 60, .6)), hour, cap: 'Темно. Пахнет дымом и мокрой шерстью. Кто-то говорит совсем рядом.' },

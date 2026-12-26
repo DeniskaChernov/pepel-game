@@ -1,4 +1,5 @@
 // Заставки: камера летит по точкам, сверху и снизу чёрные полосы, внизу подпись. Нажатие — следующий кадр.
+import { LITE } from './gfx.js';
 import * as D from './data.js';
 import { Actor } from './anim.js';
 import * as Gore from './gore.js';
@@ -16,7 +17,7 @@ export function play(shots, done) { stop(1); run = { shots, i: -1, done, cast: [
 function clear() { for (const c of run.cast) c.A ? c.A.dispose() : c.m.removeFromParent(); run.cast = []; }
 function next() {
   if (!run) return; clear(); if (run.loop && run.i + 1 >= run.shots.length) run.i = -1; const s = run.shots[++run.i]; if (!s) return stop(); run.t = 0; run.s = s; run.off = run.shot = 0; run.side = null; s.start?.();
-  for (const q of (s.cast || []).filter(q => q.m)) { const A = new Actor(q.m, q.gear?.some(g => /^platok/.test(g)) ? { ...q.look, veil: 1 } : q.look); if (q.gear) A.outfit(q.gear); if (q.hat) A.wear(q.hat); if (q.gun) A.hold(q.gun); if (q.blood) A.blood = q.blood; for (const b of q.gone || []) A.b[b]?.scale.setScalar(.01); A.move(q.mv, 1, 0); if (q.act && !q.late) A.do(q.act, { full: true, fade: .01 }); A.update(.01); A.obj.rotation.y = q.a || 0; if (q.k) A.obj.scale.setScalar(q.k); X.scene.add(A.obj); run.cast.push({ ...q, A, v: 0, x0: q.x, z0: q.z, a0: q.a }); }
+  for (const q of (s.cast || []).filter(q => q.m)) { const A = new Actor(q.m, q.gear?.some(g => /^platok/.test(g)) ? { ...q.look, veil: 1 } : q.look); if (!LITE) A.fine(true); if (q.gear) A.outfit(q.gear); if (q.hat) A.wear(q.hat); if (q.gun) A.hold(q.gun); if (q.blood) A.blood = q.blood; for (const b of q.gone || []) A.b[b]?.scale.setScalar(.01); A.move(q.mv, 1, 0); if (q.act && !q.late) A.do(q.act, { full: true, fade: .01 }); A.update(.01); A.obj.rotation.y = q.a || 0; if (q.k) A.obj.scale.setScalar(q.k); X.scene.add(A.obj); run.cast.push({ ...q, A, v: 0, x0: q.x, z0: q.z, a0: q.a }); }
   for (const [n, x, z, a, y] of s.props || []) { const m = X.part(n); m.position.set(x, X.floorY(x, z) + y, z); m.rotation.y = a; X.scene.add(m); m.updateMatrixWorld(true); run.cast.push({ m }); }
   run.ev = [...(s.ev || [])]; for (const [x, z, tile, r, a] of s.gore || []) { const k = [x, z, tile].join(); if (!(run.gore ||= new Set()).has(k)) { run.gore.add(k); Gore.drop(x, z, tile, r, a, .01, .82); } }
   run.said = 0; $('cineQ').innerHTML = (s.ask || []).map((q, i) => `<button data-q="${i}">${q[0]}</button>`).join('');

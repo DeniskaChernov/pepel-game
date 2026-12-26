@@ -24,10 +24,10 @@ export const time = l => Q.build[l - 1] * MIN * (1 - C.off('build') * .15) * (C.
 /** Очередь: стройка сама берёт следующее дело, когда свободны люди и на складе всё есть. Платят в день начала */
 export const LINE = 6, inLine = id => d.queue.indexOf(id), fits = id => { const b = S.b[id]; return b?.o === 'me' && b.l < 5 && b.c >= 60 && !work(id) && !S.d.blaze?.some(f => f.id === id) && R.has(R.upgCost(b.l)); };
 /** Чего ждёт дело из очереди */
-export function waits(id) { const b = S.b[id]; if (S.d.blaze?.some(f => f.id === id)) return 'сначала потушить'; if (work(id)) return 'достроят нынешний уровень'; if (b.c < 60) return 'нужен ремонт'; const L = Object.entries(R.upgCost(b.l)).filter(([k, n]) => R.avail(k) < n); return L.length ? 'не хватает: ' + L.map(([k, n]) => `${D.ITEMS[k].n.toLowerCase()} ${ceil(n - R.avail(k))}`).join(', ') : 'ждёт бригаду'; }
+export function waits(id) { const b = S.b[id]; if (!b) return 'дом уже чужой'; if (S.d.blaze?.some(f => f.id === id)) return 'сначала потушить'; if (work(id)) return 'достроят нынешний уровень'; if (b.c < 60) return 'нужен ремонт'; const L = Object.entries(R.upgCost(b.l)).filter(([k, n]) => R.avail(k) < n); return L.length ? 'не хватает: ' + L.map(([k, n]) => `${D.ITEMS[k].n.toLowerCase()} ${ceil(n - R.avail(k))}`).join(', ') : 'ждёт бригаду'; }
 /** Одна кнопка на всё: начать сейчас, поставить в очередь или убрать из неё */
 export function order(id) {
-  const i = inLine(id), b = S.b[id]; if (i >= 0) { d.queue.splice(i, 1); R.save(); return true; } if (fits(id) && d.works.length < crews()) return start(id); if (b.l + !!work(id) > 4) return false;
+  const i = inLine(id), b = S.b[id]; if (i >= 0) { d.queue.splice(i, 1); R.save(); return true; } if (!b) return false; if (fits(id) && d.works.length < crews()) return start(id); if (b.l + !!work(id) > 4) return false;
   if (d.queue.length >= LINE) return ui.msg(`В очереди уже ${LINE}: прораб больше не запомнит`, 'bad'), false; d.queue.push(id); ui.msg(`В очереди ${d.queue.length}-й: ${waits(id)}`, 'good'); pump(); R.save(); return true;
 }
 export function first(id) { const i = inLine(id); if (i > 0) d.queue.unshift(d.queue.splice(i, 1)[0]); }

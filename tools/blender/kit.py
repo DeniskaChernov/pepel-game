@@ -7,7 +7,7 @@ import numpy as np
 
 LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug', 'shingle', 'tar', 'concrete', 'tiles', 'rust', 'bark', 'asphalt', 'slabs', 'grass', 'forest', 'gravel', 'fabric', 'paint', 'birch']
 TILE = dict(plain=2, brick=2, plaster=3.4, planks=1.7, siding=1.7, corrug=1.7, shingle=2.6, tar=5, concrete=4.5, tiles=1.7, rust=1.6, bark=1.1, asphalt=4, slabs=3.4, grass=4, forest=4, gravel=3, fabric=1, paint=2.2, birch=1.2)
-WIN, LAMP, RED, LEAF, GLASS = 100, 101, 102, 110, 104      # окно (светится ночью), лампа, красный огонь, листва (110+n), стекло машины
+WIN, LAMP, RED, LEAF, GLASS, CLEAR, CHROME, SATIN = 100, 101, 102, 110, 104, 103, 105, 106      # окно (светится ночью), лампа, красный огонь, листва (110+n), стекло машины
 def L(n): return n if isinstance(n, int) else LAYERS.index(n)
 def C(h):
     if not isinstance(h, str): return tuple(h)
@@ -136,7 +136,9 @@ def blob(r, seed, flat=.7, rough=.35, sub=2, sx=1., sz=1.):
     me = bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('b', me); bpy.context.collection.objects.link(o); return o
 
 # ---------- запись ----------
-def bake_and_save(path, fast=False):
+GONE = set('z_cap z_beanie z_hard z_straw z_medic z_beret z_helm car_armor car_sedan car_wagon car_police car_muscle car_uaz car_niva car_pickup car_tow car_van car_ambul car_ice car_truck car_bus wheel wheel_big well storage stall turret turret_top sawmill field market mill mill_v weaver statue'.split())      # их собирают coach.py и craft.py
+def bake_and_save(path, fast=False, own=False):
+    if not own: OUT[:] = [q for q in OUT if q[0] not in GONE]
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 20; sc.render.bake.target = 'VERTEX_COLORS'
     w = bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = 2.2; objs = []
     mat = bpy.data.materials.new('m'); mat.use_nodes = True

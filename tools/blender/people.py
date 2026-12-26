@@ -7,7 +7,7 @@ from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
 args = sys.argv[sys.argv.index('--') + 1:]
-OUT, PREV, ONLY = args[0], args[1], args[2:]
+HDM = 'hd' in args[2:]; OUT, PREV, ONLY = args[0], args[1], [a for a in args[2:] if a != 'hd']      # hd — подробное тело hd_<имя>: форма складок и лица в самой сетке, атлас 2048
 ATLAS = 1024
 # Одежда и волосы из наборов MakeHuman (CC0), распакованы рядом с репозиторием
 PACKS = {os.path.basename(p)[:-6]: p for p in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../blender-assets/**/*.mhclo'), recursive=True)}
@@ -40,7 +40,7 @@ def dress(h, item, Z, dirt):
         r = N('ShaderNodeMapRange'); r.inputs[1].default_value, r.inputs[2].default_value, r.inputs[3].default_value, r.inputs[4].default_value = a, b, 0, k; L(no.outputs[0], r.inputs[0]); mx = N('ShaderNodeMix'); mx.data_type = 'RGBA'; L(r.outputs[0], mx.inputs[0]); L(col, mx.inputs[6]); mx.inputs[7].default_value = (*rgb(tint), 1); return mx.outputs[2]
     if not part.startswith('hair'):
         col = spots(col, 7, .5, .72, '3a2d20', dirt) if Z else spots(col, 2.6, .42, .8, '5b4a36', dirt * .6)
-        if Z: col = spots(spots(col, 5, .56, .62, '3a0806', .85, .5), 16, .6, .68, '1c1512', .7)
+        if Z: col = spots(spots(col, 6, .5, .72, '30100b', .85, .4), 16, .56, .74, '1c1512', .7)
     e = N('ShaderNodeEmission'); L(col, e.inputs[0]); ou = N('ShaderNodeOutputMaterial'); L(e.outputs[0], ou.inputs[0]); m['alpha'] = 0
     df = N('ShaderNodeBsdfDiffuse'); m['emit'], m['diff'], m['out'], m['tex'] = e.name, df.name, ou.name, t.name
     if 'normalmapTexture' in f and os.path.exists(at(f['normalmapTexture'])) and 'objnorm' not in f['normalmapTexture']:
@@ -120,6 +120,7 @@ def mask_of(o, n):
 def own_items(lo, own): return [(k, lo[k]) for k in own]
 
 def build(name, S):
+    if HDM: S = {**S, 'tris': S.get('tris', 1) * 2.7, 'atlas': 2048 if S.get('atlas', 1024) == 1024 else 1024}
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.armatures):
         for d in list(coll): coll.remove(d)
@@ -210,7 +211,7 @@ def build(name, S):
         disp = (f2 - .5) * .0012 + (fbm(p, 90, 7, 2) - .5) * .0012
         if Z:
             v = ridge(fbm(p, 24, 21)); vein = ss(.93, .985, v); c = mix(c, rgb('2f3a3a'), vein * .55)
-            rot = ss(.56, .66, fbm(p, 13, 31)); c = mix(c, rgb('5a1712') * (.5 + fbm(p, 120, 4)[:, None]), rot * .55); disp -= rot * .0025
+            rot = ss(.53, .7, fbm(p, 15, 31) * .75 + fbm(p, 80, 33, 2) * .25); c = mix(c, rgb('5a1712') * (.5 + fbm(p, 120, 4)[:, None]), rot * .55); disp -= rot * .0025
             mouth = np.exp(-(((q[:, 2] + .085) / .034) ** 2 + (ax / .035) ** 2)) * front * head; bl = ss(.32, .62, mouth * (.55 + .8 * fbm(p * [1, 1, .35], 70, 6))); c = mix(c, rgb('4a0d0a'), bl * .8)
             hd = ss(.4, 1, weight(o, *FING)) * ss(.42, .6, fbm(p, 22, 8)); c = mix(c, rgb('3a0a08'), hd * .8)
         setco(o, p + n * disp[:, None]); paint(o, c)
@@ -224,7 +225,7 @@ def build(name, S):
             e = eyeL * [s, 1, 1]; m = p[:, 0] * s > 0; r = np.hypot(p[:, 0] - e[0], p[:, 2] - e[2]); fr = p[:, 1] < e[1]
             c = mix(c, rgb(S.get('iris', '5a4630')) if not Z else rgb('d9d2a8'), ss(.0068, .0056, r) * m * fr); c = mix(c, rgb('0a0806') if not Z else rgb('5a1a12'), ss(.0032, .0022, r) * m * fr)
         paint(o, c)
-    pieces.append(('eyes', eyes, 240, 3, do_eyes, .003))
+    pieces.append(('eyes', eyes, 240 * (4 if HDM else 1), 3, do_eyes, .003))
 
     have = {it[1] for it in W or []}
     if not W or S.get('sculpt'):                                             # sculpt — чего нет в наборе вещей, лепим сами
@@ -237,7 +238,7 @@ def build(name, S):
             f = fbm(p, 420, seed, 2); c = np.tile(rgb(c0), (len(p), 1)) * (.82 + .36 * f[:, None]); c = mix(c, c * 1.35, wear * .5)
             g = ss(.52, .75, fbm(p, 7, seed + 3)) * S.get('dirt', .3) * 1.1; c = mix(c, rgb('3a2d20'), g)
             if Z:
-                b = ss(.55, .63, fbm(p * [1, 1, .55], 11, seed + 9)); c = mix(c, rgb('3a0806'), b * .7)
+                b = ss(.5, .72, fbm(p * [1, 1, .4], 12, seed + 9) * .72 + fbm(p, 70, seed + 11, 2) * .28); c = mix(c, rgb('30100b') * (.6 + .9 * fbm(p, 26, seed + 12)[:, None]), b * .8); c = mix(c, c * .55, ss(.5, .8, fbm(p, 5, seed + 14)) * .6)
             return c
         # --- куртка
         jhem = hipZ + S.get('jhem', -.015); top = neckZ + S.get('collar', .045)
@@ -342,6 +343,7 @@ def build(name, S):
     hi, lo = {}, {}
     for nm, base, tris, lv, fn, ext in pieces:
         a = base.copy(); a.data = base.data.copy(); a.name = nm + '_hi'; bpy.context.collection.objects.link(a); modifier(a, 'SUBSURF', levels=lv, render_levels=lv); fn(a); hi[nm] = a
+        if HDM: b = a.copy(); b.data = a.data.copy(); bpy.context.collection.objects.link(b); bpy.data.objects.remove(base); b.name = nm; base = b
         b = base; mt = len(b.data.loop_triangles) if b.data.loop_triangles else 0; b.data.calc_loop_triangles(); mt = len(b.data.loop_triangles)
         if mt < tris * .8: modifier(b, 'SUBSURF', levels=1, render_levels=1); b.data.calc_loop_triangles(); mt = len(b.data.loop_triangles)
         if mt > tris: modifier(b, 'DECIMATE', ratio=tris / mt)
@@ -424,7 +426,7 @@ def build(name, S):
     for o in lo.values(): o.data.calc_loop_triangles(); tot += len(o.data.loop_triangles)
     bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True); rig.name = 'rig'
     for o in lo.values(): o.hide_set(False); o.select_set(True)
-    f = os.path.join(OUT, name + '.glb')
+    f = os.path.join(OUT, ('hd_' if HDM else '') + name + '.glb')
     bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_animations=False, export_image_format='WEBP', export_image_quality=82, export_vertex_color='NONE')
     print('DONE', name, 'tris', tot, 'KB', os.path.getsize(f) // 1024, 'parts', list(lo))
     if PREV != '-': preview(name, rig)
