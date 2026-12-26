@@ -24,6 +24,9 @@ export const skin = p => { const id = p.id === 'orchard' ? 'orchard' + stage(p) 
 export const nameOf = p => lv(p) > 1 && D.PUP[p.id] ? D.PUP[p.id][lv(p) - 2] : D.BUILD[p.id].n;
 /** Цена следующего уровня растёт от цены самой постройки */
 export function liftCost(p) { const l = lv(p), c = {}; for (const [k, n] of Object.entries(R.buildCost(p.id))) c[k] = max(1, round(n * (l === 1 ? 1 : 1.8))); const plus = l === 1 ? { planks: 2, scrap: 3 } : { metal: 3, parts: 1 }; for (const k in plus) c[k] = (c[k] || 0) + plus[k]; return c; }
+/** Все такие же постройки того же уровня: забор улучшают не по куску, а целиком, насколько хватит */
+export const twins = o => R.S.put.filter(p => p.id === o.p.id && lv(p) === lv(o.p) && R.here(p));
+export function liftAll(o) { const L = twins(o); let n = 0; for (const p of L) { if (!canLift(p.id) || lv(p) > 2 || !R.pay(liftCost(p))) break; p.l = lv(p) + 1; p.hp = hpOf(p); const m = X.placed.find(q => q.p === p); if (m) X.remodel(m); n++; } if (!n) return ui.msg('Не хватает материалов', 'bad'); X.sync(); R.xp(6 * n); R.train('craft', 3); X.snd('good'); ui.msg(`Улучшено: ${n}${n < L.length ? ` из ${L.length}, дальше не хватило материалов` : ''}`, 'good'); return n; }
 export function lift(o) { const p = o.p; if (!canLift(p.id) || lv(p) > 2 || !R.pay(liftCost(p))) return ui.msg('Не хватает материалов', 'bad'); p.l = lv(p) + 1; p.hp = hpOf(p); X.remodel(o); X.sync(); R.xp(12 * p.l); R.train('craft', 3); X.snd('good'); ui.msg(`${nameOf(p)}: уровень ${p.l}`, 'good'); return true; }
 
 // ---------- добыча из того, что растёт и лежит рядом ----------

@@ -134,6 +134,26 @@ export function roads(path) {
   ghost.id = 'path'; const cost = R.buildCost('path'), done = []; let lack = 0; for (const q of P) { if (W.pace(q.x, q.z) > 1.21 || placed.some(o => PAVED[o.p.id] ? dist(o, q) < 1.7 : dist(o, q) < o.half + .8) || W.buildingAt(q.x, q.z, .2)) continue; if (!R.pay(cost)) { lack++; continue; } const p = { hp: D.BUILD.path.hp, ...mark, id: 'path', ...q }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, 1.4); done.push(p); }
   ghost.id = null; if (done.length) { W.pave(done); X.grass(); X.sync(); X.snd('chop'); R.train('craft', 2); } ui.msg(done.length ? `Проложено дорожек: ${done.length}${lack ? `. На ${lack} не хватило камня` : '. По ним ходят на 20% быстрее'}` : lack ? 'Не хватает камня' : 'Дома уже соединены', done.length ? 'good' : lack ? 'bad' : ''); return done.length;
 }
+// ---------- стена по границе ----------
+export const FENCES = ['fence_wood', 'fence_net', 'wall', 'swall', 'mwall'];
+const FENCE = /^(fence_|[ms]?wall$|m?gate$|wire)/, gateOf = id => /^[ms]wall$/.test(id) && !C.locked('mgate') && (!D.BUILD.mgate.tech || C.tech(D.BUILD.mgate.tech)) ? 'mgate' : 'gate';
+/** Замкнутая цепь кусков по краю земли. g — круги своей земли, q — ответ rim(): середина и слабое место. Дома обходит изнутри, на дорогах и дорожках ставит ворота; have — здесь уже закрыто */
+export function ringPlan(g, q, id = 'wall') {
+  const M = 720, c = q.c, R0 = [], out = [], bad = (x, z) => X.zoneAt(x, z) !== 'me' || W.buildingAt(x, z, 1.3), at = (r, i) => ({ x: c.x + sin(i * 2 * PI / M) * r, z: c.z + cos(i * 2 * PI / M) * r });
+  for (let i = 0; i < M; i++) { const u = sin(i * 2 * PI / M), v = cos(i * 2 * PI / M); let r = 0; for (const o of g) { const x = o.x - c.x, z = o.z - c.z, b = x * u + z * v, e = b * b - x * x - z * z + (o.r - 1.6) ** 2; if (e > 0) r = max(r, b + Math.sqrt(e)); } let k = r; for (; k > r * .5; k -= .7) { const p = at(k, i); if (!bad(p.x, p.z)) break; } R0.push(k > r * .5 ? k : r); }
+  const pts = R0.map((_, i) => { let r = 1e9; for (let k = -3; k <= 3; k++) r = min(r, R0[(i + k + M) % M]); return at(r, i); }), s = round(q.gap / (2 * PI) * M) % M, put = (A, B) => { const p = { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, a: -atan2(B.z - A.z, B.x - A.x), id }; out.push(p); }; let cur = pts[s];
+  for (let i = 1; i <= M; i++) { const A = pts[(s + i - 1) % M], B = pts[(s + i) % M]; while (dist(cur, B) >= LEN) { let lo = 0, hi = 1; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; dist(cur, { x: A.x + (B.x - A.x) * t, z: A.z + (B.z - A.z) * t }) < LEN ? lo = t : hi = t; } const n = { x: A.x + (B.x - A.x) * hi, z: A.z + (B.z - A.z) * hi }; put(cur, n); cur = n; } } if (dist(cur, pts[s]) > .7) put(cur, pts[s]);
+  const walls = placed.filter(o => FENCE.test(o.p.id)).map(o => { const x = o.x - c.x, z = o.z - c.z, d = hypot(x, z); return { d, u: x / d, v: z / d }; }), big = placed.filter(o => !PAVED[o.p.id] && !FENCE.test(o.p.id) && o.half > 1.2), pave = placed.filter(o => PAVED[o.p.id]);
+  for (const p of out) { const x = p.x - c.x, z = p.z - c.z, d = hypot(x, z); p.have = walls.some(w => w.d > d * .6 && abs(x * w.v - z * w.u) < 1.45 && x * w.u + z * w.v > 0) || big.some(o => dist(o, p) < o.half + 1) || !!W.inLake(p.x, p.z) || !!W.buildingAt(p.x, p.z, .4); p.road = W.ground(p.x, p.z).road > .45 || pave.some(o => dist(o, p) < 1.9); }
+  let last = -9, n = out.length; const gate = i => { const p = out[i]; if (!p || p.have) return; p.id = gateOf(id); p.gate = 1; last = i; }; for (let i = 0; i < n; i++) if (out[i].road && !(i && out[i - 1].road)) { let j = i; while (j < n && out[j].road) j++; const m = (i + j - 1) >> 1; if (m - last > 4) gate(m); }
+  if (!out.some(p => p.gate) && !placed.some(o => /gate$/.test(o.p.id) && dist(o, c) < 160)) gate(out.findIndex(p => !p.have)); return out;
+}
+/** Ставит недостающие куски, пока хватает материалов. day — вечерняя бригада: берёт только со склада и не трогает последнюю треть. Возвращает, сколько поставлено */
+export function ringBuild(L, day) {
+  S = R.S; let n = 0; const T = day && R.town().cap / 3, f = v => +v.toFixed(2); crew = day ? 1 : 0;
+  for (const q of L) { if (q.have) continue; const c = R.buildCost(q.id); if (day) { if (n >= day || Object.entries(c).some(([k, v]) => (S.stock[k] || 0) - v < T)) break; for (const k in c) S.stock[k] -= c[k]; } else if (!R.has(c) || !R.pay(c)) break; const p = { hp: D.BUILD[q.id].hp, ...mark, id: q.id, x: f(q.x), z: f(q.z), a: f(q.a) }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, 2.1); q.have = 1; n++; }
+  crew = felled = 0; if (n) { X.grass(); X.sync(); if (!day) { X.snd('chop'); R.xp(6 + 2 * n); R.train('craft', 1 + n / 4); } R.check(); } return n;
+}
 /** Премьер строит сам, на своей земле, вокруг ратуши: дома лицом к площади, огороды и цеха дальше, вышки по краю. Проход к крыльцу свободен */
 const DECO = { lantern: 9, bench: 7, flowers: 6 }, RING = { well: 12, tent: 17, storage: 20, farm: 24, field: 30, tower: 36, market: 16 };
 export function auto(id, at) {

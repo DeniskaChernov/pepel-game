@@ -70,12 +70,18 @@ if (mem('qv') !== '2') { const own = mem('q') === '2'; mem('qv', 2); mem('qa', o
 if (+mem('boot') > 1) { mem('q', Math.max(0, mem('q') - 1)); mem('qa', 1); mem('qx', +mem('qx') + 1); mem('boot', 0); }
 mem('boot', +mem('boot') + 1);
 export const LITE = mem('q') === '0';
+/** Телефонный путь (уровни 0 и 1): рассеянный свет без блестящей части, земля в шесть выборок, циклы по владениям в вершинах. Полный расчёт только на уровне 2 */
+export const FAST = mem('q') !== '2', Std = FAST ? class extends THREE.MeshLambertMaterial { constructor({ roughness, metalness, ...o } = {}) { super(o); } } : THREE.MeshStandardMaterial;
 /** Чёткость поверхностей, лежащих под углом: дорога и трава не мылятся вдаль */
-export const ANISO = LITE ? 1 : localStorage.getItem('pepel3d-q') === '2' ? 4 : 2;   // камера смотрит под 41°, больше двух почти не видно
+export const ANISO = FAST ? 2 : 4;   // камера смотрит под 41°, больше двух почти не видно
 // Погашенные и далёкие лампы стоили столько же, сколько горящие: пять полных расчётов на каждый пиксель
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('RE_Direct( directLight', 'if ( directLight.visible ) RE_Direct( directLight');
 /** Плавный шум берётся из готовой картинки: одна выборка вместо четырёх хешей с перемешиванием */
 { const N = 256, a = new Uint8Array(N * N); let s = 7; for (let i = 0; i < a.length; i++) { s = s + 0x6D2B79F5 | 0; let q = Math.imul(s ^ s >>> 15, 1 | s); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; a[i] = q >>> 24; } const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uNz = { value: t }; }
+if (FAST) {   // тень: постоянные выборки с аппаратным сглаживанием вместо пяти поворотов с синусами; заодно уходит рябь
+  const c = THREE.ShaderChunk, a = c.shadowmap_pars_fragment, i = a.indexOf('float phi = interleaved'), j = a.indexOf('* 0.2;', i); if (i < 0 || j < 0) throw new Error('three: изменился расчёт теней');
+  const q = (x, y) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x}, ${y} ) * texelSize, shadowCoord.z ) )`; c.shadowmap_pars_fragment = a.slice(0, i) + `shadow = ( ${LITE ? q('-.5', '-.35') + ' + ' + q('.5', '.35') : [q('-.9', '-.4'), q('.4', '-.9'), q('.9', '.4'), q('-.4', '.9')].join(' + ')} ) * ${LITE ? '.5' : '.25'};` + a.slice(j + 6);
+}
 export const NOISE = 'uniform highp sampler2D uNz; float vn(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uNz, (i + f * f * (3. - 2. * f) + .5) / 256., 0.).r; }';
 /** Отражение неба без карты окружения: цвет неба и земли, рваные облака, блик солнца. r — направление в мире, p — точка */
 export const ENV = `uniform vec3 uSky, uGnd, uSunD, uSunC;
@@ -103,21 +109,23 @@ const HOLE = `
   #endif`;
 /** Цвет места: в мрачных углах краски гаснут и холодеют, в светлых теплеют. Поле настроения из plan.js, одна маленькая текстура */
 { const N = 160, a = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = Math.round(127.5 + 127.5 * mood(((i + .5) / N - .5) * SIZE, ((j + .5) / N - .5) * SIZE)); const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.uMood = { value: t }; }
+/** Расстояние до своей земли для дымки стройки: на телефоне считается в вершинах */
+export const OWNV = p => `vOd = 1e3; if (uBuild.w > .01) for (int i = 0; i < 16; i++) vOd = min(vOd, length(${p}.xz - uOwn[i].xy) - uOwn[i].z);`;
 export const GRADE = (p, u = '') => `#include <opaque_fragment>
   { ${u} float md = texture2D(uMood, ${p}.xz / ${SIZE}. + .5).r * 2. - 1., gl = max(0., -md), sn = max(0., md), lu = dot(gl_FragColor.rgb, vec3(.3, .58, .12)); vec3 cc = gl_FragColor.rgb; cc = mix(cc, lu * vec3(.86, .97, 1.04), gl * .26) * (1. - .06 * gl); cc *= mix(vec3(.93, .99, 1.1), vec3(1.045, 1.01, .94), smoothstep(.03, .5, lu)); cc = mix(vec3(lu), cc, 1. + .26 * sn) * mix(vec3(1.), vec3(1.07, 1.04, .94), sn); cc = max(cc, 0.);
-    if (uBuild.w > .01) { float od = 1e3; for (int i = 0; i < 16; i++) od = min(od, length(${p}.xz - uOwn[i].xy) - uOwn[i].z); float bd = smoothstep(-1., 13., od + 2.5 * sin(${p}.x * .23) * cos(${p}.z * .19)) * uBuild.w; float bl = dot(cc, vec3(.3, .58, .12)); cc = mix(cc, vec3(bl) * vec3(.74, .95, 1.2), ((1. - smoothstep(.0, .22, cc.r - cc.b)) * .55 + .16) * (1. - smoothstep(.12, .3, abs(cc.g - cc.r))) * uBuild.w * uNight); float fg = .5 + .25 * sin(${p}.x * .09 + uTime * .11 + 1.7 * sin(${p}.z * .06)) + .25 * sin(${p}.z * .13 - uTime * .08 + 1.4 * sin(${p}.x * .05)); cc = mix(cc, mix(vec3(.05, .078, .108), vec3(.125, .165, .205), fg) * mix(3., 1., uNight) + bl * vec3(.2, .26, .3), bd * mix(.95, .72, smoothstep(2., 11., ${p}.y - uHeroPos.y))); }
+    if (uBuild.w > .01) { ${FAST ? 'float od = vOd;' : `float od = 1e3; for (int i = 0; i < 16; i++) od = min(od, length(${p}.xz - uOwn[i].xy) - uOwn[i].z);`} float bd = smoothstep(-1., 13., od + 2.5 * sin(${p}.x * .23) * cos(${p}.z * .19)) * uBuild.w; float bl = dot(cc, vec3(.3, .58, .12)); cc = mix(cc, vec3(bl) * vec3(.74, .95, 1.2), ((1. - smoothstep(.0, .22, cc.r - cc.b)) * .55 + .16) * (1. - smoothstep(.12, .3, abs(cc.g - cc.r))) * uBuild.w * uNight); float fg = .5 + .25 * sin(${p}.x * .09 + uTime * .11 + 1.7 * sin(${p}.z * .06)) + .25 * sin(${p}.z * .13 - uTime * .08 + 1.4 * sin(${p}.x * .05)); cc = mix(cc, mix(vec3(.05, .078, .108), vec3(.125, .165, .205), fg) * mix(3., 1., uNight) + bl * vec3(.2, .26, .3), bd * mix(.95, .72, smoothstep(2., 11., ${p}.y - uHeroPos.y))); }
     gl_FragColor.rgb = cc; }`;
 /** Есть ли у экрана сглаживание MSAA: от него зависит, как тают деревья */
 const AA = { on: false }; { const g = document.createElement('canvas').getContext('webgl2', { antialias: true }); if (g) { AA.on = g.getParameter(g.SAMPLES) > 1; g.getExtension('WEBGL_lose_context')?.loseContext(); } }
 export function worldMat(o = {}) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
+  const m = new Std({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
   m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 }, uTop: { value: 1e3 } };
   m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1 } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}), ...(LITE ? { LITE: 1 } : {}) };
   if (AA.on && !o.studio && !m.transparent && (o.leaf || o.see !== false)) { m.alphaToCoverage = true; m.defines.A2C = 1; }   // плавные края листвы и таяние вместо сетки; без MSAA остаётся шум
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime;`)
+      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime;${FAST ? 'varying float vOd; uniform vec4 uBuild, uOwn[16];' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCol = aCol; vUv2 = uv; vLay = aLayer; vIC = vec3(1.);
       #ifdef USE_INSTANCING_COLOR
@@ -136,18 +144,18 @@ export function worldMat(o = {}) {
       #ifdef USE_INSTANCING
         w1 = instanceMatrix * w1;
       #endif
-      vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; }`)
+      vWorld = (modelMatrix * w1).xyz; vDepth = -mvPosition.z; ${FAST ? OWNV('vWorld') : ''} }`)
       .replace('#include <color_vertex>', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uLeaf; uniform sampler2D uMood; uniform float uTime, uNight, uHole, uWet, uAsh, uLit, uCut, uDamage, uClean, uGhost, uTop; uniform vec3 uHero, uHeroPos, uTint; uniform vec2 uCamDir, uBoxR, uSeason; uniform vec4 uBox, uBuild, uOwn[16];
-      varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; float mir = 0.;
+      varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; ${FAST ? 'varying float vOd;' : ''} float mir = 0.;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       ${NOISE}
       ${ENV}`)
       .replace('#include <map_fragment>', `${HOLE}
       float lay = floor(vLay + .5); vec3 vc = vCol.rgb * vCol.rgb; float ao = vCol.a; bool glow = false; vec3 emi = vec3(0.); float rgh = .92, met = 0.; vec3 tN = vec3(0., 0., 1.);
       if (lay < 99.) {
-        vec3 tc = texture(uCol, vec3(vUv2, lay)).rgb; if (uClean > .01) tc = mix(tc, textureLod(uCol, vec3(vUv2, lay), 8.).rgb * 1.08, uClean);   /* ремонт: облезлый рисунок уходит, рельеф остаётся */
+        vec3 tc = texture(uCol, vec3(vUv2, lay)${FAST ? ', -.4' : ''}).rgb; if (uClean > .01) tc = mix(tc, textureLod(uCol, vec3(vUv2, lay), 8.).rgb * 1.08, uClean);   /* ремонт: облезлый рисунок уходит, рельеф остаётся */
         tN = texture(uNrm, vec3(vUv2, lay)).xyz * 2. - 1.;
         diffuseColor.rgb = tc * vc * 1.25;
         #ifdef CARPAINT
@@ -156,11 +164,11 @@ export function worldMat(o = {}) {
           diffuseColor.rgb *= uTint * vIC; if (lay == 18.) rgh = .6; if (lay == 9.) rgh = .5; if (lay == 5. || lay == 10.) { rgh = .62; met = .25; mir = .07; }
         #endif
         if (uDamage > .01) { float d = vn(vWorld.xz * .9 + vWorld.y * 1.1) * .6 + vn(vWorld.xz * 3.1 - vWorld.y * 2.7) * .4; diffuseColor.rgb *= mix(1., mix(.22, 1., smoothstep(uDamage * .75 - .12, uDamage * .75 + .1, d)), .85); }
-        #if !defined(LEAFY) && !defined(STUDIO) && !defined(LITE)
+        #if !defined(LEAFY) && !defined(STUDIO)
         if (lay != 14. && lay != 15. && lay != 17. && lay != 11. && lay != 19.) {   // износ: потёки по стенам, мох и лужицы сверху, выбеленные места
           vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix); float wl = 1. - smoothstep(.2, .5, abs(wn.y)), tp = smoothstep(.6, .9, wn.y), hz = dot(vWorld.xz, vec2(-wn.z, wn.x)), old = 1. - .8 * uClean;
-          float st = vn(vec2(hz * 5.5, vWorld.y * .32 + vWorld.x * .02)) * .65 + vn(vec2(hz * 15., vWorld.y * .8)) * .35; diffuseColor.rgb *= mix(1., mix(.62, 1.13, smoothstep(.22, .72, st)), wl * .62 * old);
-          float ms = smoothstep(.58, .76, vn(vWorld.xz * .55 + 3.) * .7 + vn(vWorld.xz * 2.7) * .3) * tp * old; if (lay == 6. || lay == 7. || lay == 8. || lay == 3. || lay == 9.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .034) * (.7 + .7 * vn(vWorld.xz * 9.)), ms * .72 * (1. - uSeason.y)); diffuseColor.rgb *= mix(1., .86 + .28 * vn(vWorld.xz * 1.1 + vWorld.y), tp * old);
+          float st = vn(vec2(hz * 5.5, vWorld.y * .32 + vWorld.x * .02))${LITE ? '' : ' * .65 + vn(vec2(hz * 15., vWorld.y * .8)) * .35'}; diffuseColor.rgb *= mix(1., mix(.62, 1.13, smoothstep(.22, .72, st)), wl * .62 * old);
+          float ms = smoothstep(.58, .76, vn(vWorld.xz * .55 + 3.) * .62 + vn(vWorld.xz * 2.7) * .26 + vn(vWorld.zx * 8.1) * .12 + (dot(tc, vec3(.33)) - .3) * .35) * tp * old; if (lay == 6. || lay == 7. || lay == 8. || lay == 3. || lay == 9.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .034) * (.7 + .7 * vn(vWorld.xz * 9.)), ms * .72 * (1. - uSeason.y)); diffuseColor.rgb *= mix(1., .86 + .28 * vn(vWorld.xz * 1.1 + vWorld.y), tp * old);
         }
         #endif
         #ifndef LEAFY
@@ -205,8 +213,8 @@ export function worldMat(o = {}) {
         if (lay > 105.) normal = normalize(vNormal);
       #endif`)
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += emi;
-      #ifndef LITE
-      if (mir > .01) { vec3 vw = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vw), 0., 1.), 3.); totalEmissiveRadiance += env(inverseTransformDirection(reflect(-vw, normal), viewMatrix), vWorld) * mir * (.22 + .78 * fr) * mix(.4, 1., ao); }
+      #if !defined(STUDIO) || !defined(LITE)
+      if (mir > ${LITE ? '.2' : '.01'}) { vec3 vw = normalize(vViewPosition); float fr = pow(1. - clamp(dot(normal, vw), 0., 1.), 3.); totalEmissiveRadiance += env(inverseTransformDirection(reflect(-vw, normal), viewMatrix), vWorld) * mir * (.22 + .78 * fr) * mix(.4, 1., ao); }
       #endif
       #ifdef A2C
         diffuseColor.a = cov;
@@ -257,12 +265,12 @@ export class Sky {
   constructor(scene, shadow = 2048) {
     this.sun = new THREE.DirectionalLight('#fff', 3); const s = this.sun.shadow; this.sun.castShadow = true; s.mapSize.set(shadow, shadow); s.bias = -.0004; s.normalBias = .05; s.radius = 1.7; s.camera.near = 1; s.camera.far = 140; this.hemi = new THREE.HemisphereLight('#fff', '#444', 1);
     this.fog = scene.fog = new THREE.Fog('#999', 60, 130); scene.background = new THREE.Color('#999'); this.scene = scene; scene.add(this.sun, this.sun.target, this.hemi); this.pool = [];
-    for (let i = 0; i < 5; i++) { const l = new THREE.PointLight('#ffb066', 0, 13, 1.6); scene.add(l); this.pool.push(l); }
+    for (let i = 0; i < (LITE ? 3 : 5); i++) { const l = new THREE.PointLight('#ffb066', 0, 13, 1.6); scene.add(l); this.pool.push(l); }
   }
   /** hour 0..24, c — центр кадра, span — полуширина кадра */
   update(hour, c, span, rain = 0) {
     let i = 0; while (KEY[i + 1][0] < hour) i++; const a = KEY[i], b = KEY[i + 1], t = (hour - a[0]) / (b[0] - a[0]), f = k => a[k] + (b[k] - a[k]) * t;
-    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * 1.25; U.uNight.value = this.night = f(7); { const m = this.mood || 0, g = max(0, -m), s = max(0, m), w = this.night; this.sun.intensity *= 1.1 - g * .16 + s * .06; this.hemi.intensity *= .88 - g * .1 + s * .14; this.sun.color.lerp(_g.set(m < 0 ? '#c4d4dc' : '#ffdf9e'), m < 0 ? g * .55 * (1 - w) : s * .3 * (1 - w)); this.fog.color.lerp(_g.set(m < 0 ? '#3d4a4e' : '#d6cba6'), m < 0 ? g * .6 * (1 - w * .7) : s * .3 * (1 - w)); this.scene.background.copy(this.fog.color); }
+    this.sun.color.lerpColors(a[1], b[1], t); this.hemi.color.lerpColors(a[2], b[2], t); this.hemi.groundColor.lerpColors(a[3], b[3], t); this.fog.color.lerpColors(a[4], b[4], t); this.scene.background.copy(this.fog.color); this.sun.intensity = f(5) * (1 - rain * .5); this.hemi.intensity = f(6) * (FAST ? 1.42 : 1.25); U.uNight.value = this.night = f(7); { const m = this.mood || 0, g = max(0, -m), s = max(0, m), w = this.night; this.sun.intensity *= 1.1 - g * .16 + s * .06; this.hemi.intensity *= .88 - g * .1 + s * .14; this.sun.color.lerp(_g.set(m < 0 ? '#c4d4dc' : '#ffdf9e'), m < 0 ? g * .55 * (1 - w) : s * .3 * (1 - w)); this.fog.color.lerp(_g.set(m < 0 ? '#3d4a4e' : '#d6cba6'), m < 0 ? g * .6 * (1 - w * .7) : s * .3 * (1 - w)); this.scene.background.copy(this.fog.color); }
     const day = this.night < .8, ang = day ? (hour - 13) / 12 * Math.PI : -.5, d = _v.set(Math.sin(ang) * .85 - .25, Math.max(.42, Math.cos(ang) * .95), .28).normalize();
     const cam = this.sun.shadow.camera, r = Math.min(this.wide ? 100 : 46, span * 1.12 + 5); if (cam.right !== r) { cam.far = this.wide ? 330 : 140; cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.updateProjectionMatrix(); }
     const g = r * 2 / this.sun.shadow.mapSize.x * 4; this.sun.target.position.set(Math.round(c.x / g) * g, c.y, Math.round(c.z / g) * g); this.sun.position.copy(this.sun.target.position).addScaledVector(d, this.wide ? 170 : 70); U.uSunD.value.copy(d); U.uSky.value.copy(this.hemi.color).multiplyScalar(this.hemi.intensity * .3 * (1 - this.night * .55)); U.uGnd.value.copy(this.hemi.groundColor).multiplyScalar(this.hemi.intensity * .3); U.uSunC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * .5); this.sun.target.updateMatrixWorld();
