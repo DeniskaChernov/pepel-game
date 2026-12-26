@@ -124,7 +124,7 @@ def bird(k, q):
     flipcheck(b, 0, f0); b.meta = dict(noground=1); b.done(k + '_w' + sfx); UNDER = None
     # хвост: spread 1 — раскрытый (полёт), .2 — сложенный (на земле)
     def tail(b, spread):
-        tl, kind = q['tail']; y, z = ax(.10); T0 = V(0, y + H * .10, z); n = 4 if LO else 11; dy = -tilt * .95
+        tl, kind = q['tail']; y, z = ax(.10); T0 = V(0, y + H * .10, z); n = 4 if LO else 11; dy = q.get('tup', -tilt * .95)
         for i in range(n):
             s = (i / (n - 1) - .5) * 2; ln = tl + L * .16; ln *= dict(fan=1 - .10 * abs(s), long=1 - .52 * abs(s), wedge=1 - .35 * abs(s), fork=.55 + .75 * abs(s) ** 2.2)[kind]; an = s * dict(fan=.42, long=.30, wedge=.24, fork=.30)[kind] * spread
             white = q.get('trail') == 'ffffff'; feather(b, T0 + V(s * H * .22, -abs(s) * H * .06 + i % 2 * .0012, 0), V(sin(an), dy, -cos(an)), V(0, 1, dy), ln, (tl * .15 + H * .16) * (2 if LO else 1), mix(q['tl'], q['wing'] if not white else q['tl'], .12 * (i % 2)))

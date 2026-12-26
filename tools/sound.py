@@ -177,9 +177,26 @@ def fauna():
     yield 'squeak', norm(mix(*[(j * .13, chirp([u(2600, 3200), u(3600, 4400), u(3000, 3400)], .08, 1, .4, .2)) for j in range(3)]), .7)
     yield 'wings', fade(norm(mix(*[(j * .085, bp(noise(.09), 350, 2600) * np.hanning(N(.09)) * (1 - j * .08)) for j in range(9)])), .003, .05)
 
+def beasts():
+    u = R.uniform; seq = lambda *L: norm(mix(*L))
+    yield 'deer', fade(norm(tail(voice(1.5, [190, 250, 230, 160], [O, A, O, U], .4, .6, [.1, 1, .9, 0], .9, 3.2), .7, .5)), .02, .2); yield 'moose', fade(norm(tail(voice(1.7, [120, 165, 150, 100], [U, O, O, U], .3, .5, [.1, 1, .8, 0], .8, 2.6), .8, .5)), .02, .2)
+    for i in range(2): yield f'grunt{i}', seq(*[(j * u(.2, .27), voice(.16, [u(70, 90), u(95, 120), 70], [U, O, U], .5, .9, [.3, 1, 0], 1, 4) * u(.7, 1)) for j in range(3)])
+    yield 'yip', seq((0, voice(.16, [560, 900, 620], [E, A, E], .2, .4, [.5, 1, 0], .3, 3)), (.24, voice(.14, [600, 980, 640], [E, A, E], .2, .4, [.5, 1, 0], .3, 3)), (.46, voice(.3, [640, 1050, 700, 480], [E, A, A, E], .25, .5, [.4, 1, .6, 0], .3, 3)))
+    yield 'bear', fade(norm(tail(voice(1.8, [70, 105, 92, 60], [O, A, A, O], .4, .6, [.1, 1, .9, 0], 1, 4), .8, .7)), .01, .2)
+    for i in range(3): h = u(480, 620); yield f'meow{i}', voice(u(.5, .85), [h * .8, h * 1.25, h * 1.1, h * .7], [I, E, A, U], .03, .12, [.1, 1, .8, 0], 0, 1.4)
+    for i in range(2): h = u(330, 420); s = .9; yield f'bleat{i}', norm(voice(s, [h, h * 1.1, h], [E, A, E], .06, .2, [.3, 1, .8, 0], 0, 2) * (1 + .75 * np.sin(PI2 * 9.5 * T(s)))[:N(s)])
+    for i in range(2): yield f'cluck{i}', seq(*[(j * .17, voice(.09, [u(420, 520), 380], [O, A], .15, .4, [.5, 1, 0], .3, 2.4) * .7) for j in range(4)], (.74, voice(.34, [560, 820, 700, 430], [A, E, A, O], .2, .4, [.3, 1, .7, 0], .3, 3)))
+    yield 'bray', seq(*[(j * .62, voice(.3, [520, 760, 620], [I, E, I], .4, 1.2, [.3, 1, 0], .4, 3) * (1 - j * .12)) for j in range(4)], *[(.31 + j * .62, voice(.3, [150, 175, 130], [A, O, U], .5, .8, [.3, 1, 0], 1, 4) * (1 - j * .12)) for j in range(4)])
+    for i in range(2): h = u(128, 150); yield f'moo{i}', fade(voice(u(1.5, 1.9), [h * .8, h, h * 1.12, h * .8], [M_, U, O, U], .04, .1, [.2, 1, .9, 0], .5, 1.8), .05, .25)
+    s = 1.5; t = T(s); yield 'neigh', norm(voice(s, [700, 1250, 1050, 800, 420], [I, E, E, A, O], .12, .3, [.2, 1, .8, .5, 0], .2, 2.4) * (1 + .6 * np.sin(PI2 * 13 * t))[:N(s)])
+    for i in range(2): yield f'squeal{i}', seq((0, voice(.13, [110, 130], [U, O], .5, .9, [.4, 1, 0], 1, 3.5)), (.17, voice(.13, [115, 135], [U, O], .5, .9, [.4, 1, 0], 1, 3.5)), (.38, voice(.5, [700, 1150, 980, 650], [E, I, E, A], .25, .4, [.2, 1, .8, 0], .4, 3)))
+    yield 'chit', seq(*[(j * .075 + (j > 5) * .2, voice(.06, [u(1300, 1700), 1200], [E, I], .4, 1, [.5, 1, 0], .2, 4)) for j in range(13)]); yield 'snuff', seq(*[(j * u(.13, .19), bp(noise(.09), 700, 3400) * np.hanning(N(.09)) * u(.4, 1)) for j in range(7)])
+    yield 'hare', seq(*[(j * .085, mix((0, thump(130, .09, .02)), (0, bp(noise(.05), 300, 1500) * dec(.05, .008) * .6))) for j in range(6)])
+    s = 2.1; t = T(s); yield 'purr', fade(norm(lp(noise(s), 420) * (.5 + .5 * np.sin(PI2 * 24 * t)) * (.6 + .4 * np.sin(PI2 * .95 * t))), .1, .2) * .6; yield 'hoof', seq((0, thump(210, .1, .018)), (0, click(1300, .04, .7)))
+
 def sfx():
     os.makedirs(OUT, exist_ok=True); y = [np.zeros(N(.1)), [.95], np.zeros(N(.15))]; at = N(.25) + 1; J = {}
-    for G in (shots, mech, hits, voices, steps, world, fauna):
+    for G in (shots, mech, hits, voices, steps, world, fauna, beasts):
         for k, x in G():
             x = np.nan_to_num(x); e = np.abs(x) > .004; x = x[:len(e) - np.argmax(e[::-1])]; rms = np.sqrt(np.mean(x[:N(.35)] ** 2)); x = x * min(1, .93 / np.abs(x).max()); assert rms > .005, k; J[k] = [round((at - N(.1)) / SR, 4), round(len(x) / SR, 4)]; pad = np.zeros(N(.06)); y += [x, pad]; at += len(x) + len(pad)
     save(np.concatenate(y), 'sfx', 1, 96, 44100); json.dump(J, open(os.path.join(OUT, 'sfx.json'), 'w'), separators=(',', ':')); print('sfx', len(J), 'звуков', round(at / SR), 'с')

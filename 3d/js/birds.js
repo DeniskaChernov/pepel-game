@@ -212,4 +212,6 @@ export function enter() {
   F = R.S.d.fauna = { nest: {}, hid: 0, ...R.S.d.fauna }; flocks.length = 0; fields.length = 0; wait = 1; quiet = false; still = 0; for (const n of nests) n.m?.removeFromParent(); nests.length = 0;
   NEST.forEach(([x, z], i) => { const t = tree({ x: x * W.HALF / 480, z: z * W.HALF / 480 }, 30); if (t) nests.push({ i, x: t.x + .34, z: t.z + .34, y: t.y + 1.75 }); });
 }
+/** Туша в лесу: через две минуты над ней вороны */
+export const carrion = (x, z) => { fields.push({ x, z, t: 60 }); if (fields.length > 12) fields.shift(); };
 export const calm = () => { alarm = 0; }, state = () => ({ F, nests, fields, sets });

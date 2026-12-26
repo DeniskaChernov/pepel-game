@@ -38,7 +38,7 @@ let got = 0; export async function grab(url, n = 0, L = []) {
 }
 const json = (u, n = 0) => fetch(ver(u)).then(r => r.json()).catch(e => { if (n > 1) throw e; return new Promise(f => setTimeout(f, 800 * (n + 1))).then(() => json(u, n + 1)); });
 /** Сперва описания (по ним строится мир и карта), следом сами модели: они встают в те же сетки. first — сколько первых наборов ждать, all — обещание, что пришло всё */
-export async function loadKit(dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
+export async function loadKit(dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', 'kit45', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
   const M = await Promise.all(dirs.map(d => json(d + '/kit.json'))), own = M.map(declare); let turn = Promise.resolve(); const one = i => { const b = grab(dirs[i] + '/kit.bin.gz'); return turn = turn.then(async () => { fill(M[i], await b, own[i]); await new Promise(f => setTimeout(f)); }); };
   let all; for (let i = 0; i < first; i++) all = one(i); await all; for (let i = first; i < dirs.length; i++) all = one(i); all.catch(() => { }); return { all };
 }
