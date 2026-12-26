@@ -4,4 +4,5 @@ os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(s): s.send_header('Cache-Control', 'no-store'); super().end_headers()
     def log_message(s, *a): pass
-http.server.ThreadingHTTPServer(('', int(sys.argv[1])), H).serve_forever()
+class S(http.server.ThreadingHTTPServer): request_queue_size = 64   # иначе при двух браузерах сразу Windows отказывает в соединении
+S(('', int(sys.argv[1])), H).serve_forever()

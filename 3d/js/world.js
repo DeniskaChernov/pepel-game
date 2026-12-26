@@ -88,10 +88,12 @@ function farHeight(x, z, f) {
 /** Лава: клетки по 2 м, в которых горячо */
 const hot = V && new Uint8Array(480 * 480), rivers = (FAR?.lava || []).map(p => smoothPts(p, 3)); export const lavaAt = (x, z) => hot ? hot[(Math.floor(z / 2) + 240) * 480 + Math.floor(x / 2) + 240] || 0 : 0;
 export function heightAt(x, z) {
-  if (under(z)) return 0; if (FAR) { let h = farHeight(x, z, px1(x, z)); for (const p of pads) h = padded(p, x, z, h); return h; }
+  if (under(z)) return 0; if (FAR) { let h = farHeight(x, z, px1(x, z)); return onPads(x, z, h); }
   const f = px1(x, z), e = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - HALF + 18) * .16; let lk = 0; for (const [lx, lz, r, kx] of LAKES) { const dx = (x - lx) * kx, dz = z - lz, q = dx * dx + dz * dz; if (q < r * r * 1.9) lk = Math.max(lk, 1 - ss(r * .55, r * 1.25, Math.sqrt(q) + (vnoise(x * .08, z * .08) - .5) * 9)); }
-  let h = ((fbm(x * .016, z * .016) - .36) * 9 + (vnoise(x * .11, z * .11) - .5) * .7) * (1 - Math.min(1, f * 1.1)); h = h * (1 - lk) - 3.4 * lk + e * (1 - f); for (const p of pads) h = padded(p, x, z, h); return h;
+  let h = ((fbm(x * .016, z * .016) - .36) * 9 + (vnoise(x * .11, z * .11) - .5) * .7) * (1 - Math.min(1, f * 1.1)); h = h * (1 - lk) - 3.4 * lk + e * (1 - f); return onPads(x, z, h);
 }
+/** Площадки домов. Под самим домом и в метре от стен решает ближайший дом, иначе насыпь соседа вылезала травой сквозь пол */
+function onPads(x, z, h) { let best = 1, y = 0; for (const p of pads) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz > p.R) continue; h = padded(p, x, z, h); const s = Math.max(Math.abs(dx * p.k - dz * p.s) - p.w + 1, Math.abs(dx * p.s + dz * p.k) - p.d + 1.4); if (s < best) { best = s; y = p.y; } } return best < 1 ? y : h; }
 function padded(p, x, z, h) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz > p.R) return h; const k = 1 - ss(0, 3.2, Math.hypot(Math.max(0, Math.abs(dx * p.k - dz * p.s) - p.w), Math.max(0, Math.abs(dx * p.s + dz * p.k) - p.d))); return h + (p.y - h) * k; }
 
 // ---------- столкновения ----------
@@ -182,7 +184,9 @@ export class Building {
   }
   get floorH() { return this.at ? this.m.h + (this.at - 1) * this.sh + .06 : 0; }
   /** Лестница: куда подойти, чтобы подняться и спуститься */
-  get stairs() { const d = this.doors[0].inn; if (!this.at) return { up: this.floors > 1 ? d : null }; const q = this.at % 2 ? 1 : -1, w = -this.m.w / 2 + 1.95, z = -this.m.d / 2; return { up: this.at + 1 < this.floors ? this.toWorld(w * q, (z + 2.7) * q, {}) : null, down: this.toWorld(w * q, (z + 1.1) * q, {}) }; }
+  get stairs() { const d = this.doors[0].inn; if (!this.at) return { up: this.floors > 1 ? this.st ? this.climb.foot : d : null }; const q = this.at % 2 ? 1 : -1, w = -this.m.w / 2 + 1.95, z = -this.m.d / 2; return { up: this.at + 1 < this.floors ? this.toWorld(w * q, (z + 2.7) * q, {}) : null, down: this.toWorld(w * q, (z + 1.1) * q, {}) }; }
+  /** Ступени на первом этаже: st = [x, z, поворот°, полдлины] в осях дома; foot — где стоять, a и b — низ и верх */
+  get climb() { const [x, z, ry, l] = this.st, a = ry * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), at = q => this.toWorld(x + s * q, z + c * q, {}); return { foot: at(l + .4), a: at(l + .1), b: at(-l) }; }
   /** Мебель по уровням (fl: {вид: уровень}) и мелочи: тумбочки у кроватей, уют вдоль стен. Ставится, когда внутрь смотрят */
   furnish() {
     let base = KIT[this.type].walls; const L = (this.m.furn || []).map(f => [`f_${f[0]}${this.fl[f[0]] || 1}`, f[1], f[2], f[3], f[0]]), bed = this.fl.bed || 1, extra = [], hit = (x, z, hx, hz) => [...base, ...extra].some(w => x + hx > w[0] && x - hx < w[2] && z + hz > w[1] && z - hz < w[3]);
@@ -190,8 +194,13 @@ export class Building {
     for (const [t, x, z, ry] of this.m.furn || []) if (t === 'bed') { const a = ry * Math.PI / 180; for (const s of [1, -1]) { const px = x + Math.cos(a) * .76 * s - Math.sin(a) * .8, pz = z - Math.sin(a) * .76 * s - Math.cos(a) * .8; if (Math.abs(px) < this.m.w / 2 - .5 && Math.abs(pz) < this.m.d / 2 - .45 && !hit(px, pz, .23, .22)) { add('d_night' + bed, px, pz, ry, .25, .22, 'bed'); break; } } }
     const W = this.m.w / 2 - .27, Dp = this.m.d / 2 - .27, cozy = (this.fl.cozy || 1) - 1; for (const [n, hx, hz] of [['phone', .37, .24], ['plant', .28, .28], ['books', .36, .19], ['tv', .56, .3], ['sofa', .86, .46], ['fridge', .36, .36]].slice(0, cozy * 3)) {
       let ok = false; for (let k = 0; k < 4 && !ok; k++) { const side = (k + n.length) % 4, len = (side % 2 ? Dp : W) - hx, off = (side % 2 ? W : Dp) - hz; for (let q = -len; q <= len && !ok; q += .35) { const [x, z, ry] = [[q, -off, 0], [-off, q, 90], [q, off, 180], [off, q, 270]][side], [ax, az] = side % 2 ? [hz, hx] : [hx, hz]; if (hit(x, z, ax + .12, az + .12) || this.m.doors.some(d => Math.hypot(d[0] - x, d[1] - z) < 1.5) || (this.m.loot || []).some(l => Math.hypot(l[0] - x, l[1] - z) < .8)) continue; add('d_' + n, x, z, ry, hx, hz, 'cozy'); ok = true; } } }
+    this.st = null; if (this.floors > 1) if (/^(flats|panel)/.test(this.type)) this.st = [-.75, -3.15, 0, 1.25]; else if (KIT.stairs1) {   /* лестница встаёт вдоль стены, где свободно и ей, и подходу к ней */
+      const free = (x, z, ry) => { const a = ry * Math.PI / 180, s = Math.round(Math.sin(a)), c = Math.round(Math.cos(a)), hx = s ? 1.32 : .52, hz = s ? .52 : 1.32, fx = x + s * 1.75, fz = z + c * 1.75; return !hit(x, z, hx, hz) && !hit(fx, fz, .42, .42) && Math.abs(fx) < this.m.w / 2 - .6 && Math.abs(fz) < this.m.d / 2 - .6 && !this.m.doors.some(d => Math.hypot(d[0] - x, d[1] - z) < 2.7) && !(this.m.loot || []).some(l => Math.abs(l[0] - x) < hx + .35 && Math.abs(l[1] - z) < hz + .35); }, X = this.m.w / 2 - .84, Z = this.m.d / 2 - .84;
+      find: for (const [ax, az, dx, dz, R] of [[-1, 0, 0, 1, [0, 180]], [0, -1, 1, 0, [90, 270]], [1, 0, 0, 1, [0, 180]], [0, 1, 1, 0, [90, 270]], [-.4, 0, 0, 1, [0, 180]], [.4, 0, 0, 1, [0, 180]], [0, -.3, 1, 0, [90, 270]], [0, .3, 1, 0, [90, 270]]].map(w => [w, (w[0] * this.k + w[1] * this.s) + (w[1] * this.k - w[0] * this.s)]).sort((a, b) => a[1] - b[1]).map(w => w[0]))   /* сперва дальние от камеры стены: там ступени видно целиком */
+        for (let q = 0; q < (dx ? X : Z) - 1; q += .3) for (const s of [-1, 1]) for (const ry of R) { const x = ax * X + dx * q * s, z = az * Z + dz * q * s; if (free(x, z, ry)) { this.st = [x, z, ry, 1.25]; add('stairs1', x, z, ry, .5, 1.3, 'st'); break find; } }
+    }
     this.m.walls = [...base, ...extra]; if (this.br) base = base.filter(w => !(w[2] - w[0] > .3 && w[3] - w[1] > .3 && this.br.some(i => L[i] && L[i][1] > w[0] - .2 && L[i][1] < w[2] + .2 && L[i][2] > w[1] - .2 && L[i][2] < w[3] + .2))); this.m.walls = [...base, ...extra.filter(w => !this.br?.some(i => L[i] && Math.abs(L[i][1] - (w[0] + w[2]) / 2) + Math.abs(L[i][2] - (w[1] + w[3]) / 2) < .05))];   /* разбитая мебель не мешает ходить */ const key = L.map(l => l[0]).join() + (this.br || ''); if (this.furKey === key) return; this.furKey = key; if (!this.fur) this.obj.add(this.fur = new THREE.Group()); this.fur.clear(); this.fl0 = L;
-    for (const [i, [n, x, z, ry]] of L.entries()) { if (this.br?.includes(i)) continue; const m = part(n, this.mat); m.userData.i = i; m.position.set(x, .06, z); m.rotation.y = ry * Math.PI / 180; this.fur.add(m); } this.fur.updateMatrixWorld(true);
+    for (const [i, [n, x, z, ry]] of L.entries()) { if (this.br?.includes(i)) continue; const m = part(n, n === 'stairs1' ? mat('prop') : this.mat); m.userData.i = i; m.position.set(x, .06, z); m.rotation.y = ry * Math.PI / 180; if (n === 'stairs1') { m.scale.y = this.m.h / 3; this.stm = m; } this.fur.add(m); } this.fur.updateMatrixWorld(true);
   }
   setInside(on, look) { if (this.at) this.setFloor(0); if (on) this.furnish(); if (this.fur) this.fur.visible = on; this.roof.visible = !on; for (const m of this.fls) m.visible = !on; if (this.up3) this.up3.visible = !on; if (this.up5) this.up5.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
   /** Башня между камерой и героем срезается сверху, чтобы улица была видна */
@@ -266,6 +275,8 @@ export function stream(x, z, r = 96, all) {
 /** Дальний вид на деревню: мелочь под ногами не видна, тень бросает только крупное */
 export let wideOn = 0; export function wide(on) { wideOn = on; for (const c of chunks.values()) if (c.g) for (const b of c.L) far(b); }
 function far(b) { if (!b.mesh) return; const s = KIT[b.name].sz || [1, 1, 1], q = Math.max(...s); b.mesh.visible = !wideOn || q > .85 && !LOW.test(b.name); b.mesh.castShadow = !LOW.test(b.name) && (!wideOn || s[1] > 2.4); }
+/** Дом на склоне: земля под ним выше пола хотя бы в одном углу */
+const sloped = b => Array.from({ length: 25 }, (_, i) => [i % 5 / 2 - 1, (i / 5 | 0) / 2 - 1]).some(([p, q]) => { const o = b.toWorld(p * b.m.w / 2.1, q * b.m.d / 2.1, {}); return Math.abs(heightAt(o.x, o.z) - b.y) > .05; });
 /** Ровная площадка под новым домом: земля подтягивается к его высоте */
 export function addPad(b) {
   const w = b.m.w / 2 + 1, d = b.m.d / 2 + 1.4; pads.push({ x: b.x, z: b.z, k: b.k, s: b.s, w, d, y: b.y, R: (Math.hypot(w, d) + 3.4) ** 2 }); const q = Math.hypot(w, d) + 6; for (let i = Math.floor((b.x - q) / CH); i <= Math.floor((b.x + q) / CH); i++) for (let j = Math.floor((b.z - q) / CH); j <= Math.floor((b.z + q) / CH); j++) { const c = chunkAt(i, j); if (c.g) meshTerrain(c); for (const l of c.L) for (const e of l.L) if (Math.abs(e.x - b.x) < q && Math.abs(e.z - b.z) < q) { e.y = heightAt(e.x, e.z); setM(e); } }
@@ -398,8 +409,8 @@ function populate() {
   for (const b of batch.values()) if (b.name === 'berry' || b.name === 'log' || b.name === 'mushroom') for (const e of b.L) if (!e.node && isFree(e.x, e.z, .5)) { const n = { id: ++uid, x: e.x, z: e.z, kind: b.name === 'log' ? 'log' : 'berry', name: b.name, hp: b.name === 'log' ? 3 : 1, max: b.name === 'log' ? 3 : 1, e, r: .6 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   // стартовая поляна: сразу есть что собрать
   if (!FAR) for (const [n, x, z, k, hp] of [['log', -168.5, -151, 'log', 3], ['rock1', -174.5, -144, 'rock', 4], ['rock4', -170, -144.5, 'rock', 4], ['berry', -176.5, -149, 'berry', 1], ['stump', -167.5, -146, 0, 1]]) put(n, x, z, { a: x, mat: n === 'berry' ? 'leaf' : 'prop', kind: k, hp });
-  const late = SITES.filter(q => q[7]).map(q => { const b = new Building(q); buildings.push(b); root.add(b.obj); return b; }); wipe(e => late.some(b => { b.toLocal(e.x, e.z, _l); return Math.abs(_l.x) < b.m.w / 2 + 1.4 && Math.abs(_l.z) < b.m.d / 2 + 1.8; }));
-  litter(ok, far); signs(); if (TRAM) tramway(ok);
+  const late = SITES.filter(q => q[7]).map(q => { const b = new Building(q); buildings.push(b); root.add(b.obj); if (!under(b.z) && sloped(b)) addPad(b); return b; }); wipe(e => late.some(b => { b.toLocal(e.x, e.z, _l); return Math.abs(_l.x) < b.m.w / 2 + 1.4 && Math.abs(_l.z) < b.m.d / 2 + 1.8; }));
+  litter(ok, far, wreck); signs(); if (TRAM) tramway(ok);
 }
 /** Убрать уже расставленное с занятого места; номера остальных находок не меняются */
 function wipe(hit) { for (const b of batch.values()) for (const e of b.L) if (hit(e)) { e.k = 0; if (e.c) e.c.off = true; if (e.node) nodes.delete(e.node.id); } }
@@ -420,7 +431,9 @@ function signs() {
 }
 
 /** Мелочи мира: папоротник и находки в лесу, цветы на лугу, брошенные вещи у дорог. Случайность своя (hash), ресурсов нет: старые сохранения не сдвигаются */
-let LQ = 1; function litter(ok, near) {
+/** Места сцен из saga.js: здесь обломки на дороге встали бы между камерой и людьми */
+const STAGE = [[-65, 114, 40], [136, -57, 22], [89, -3, 18], [160, -198, 26], [-394, 372, 24]];
+let LQ = 1; function litter(ok, near, wreck) {
   const WOOD = ['logmoss', 'anthill', 'twigs', 'fern', 'twigs', 'camp', 'fern', 'logmoss', 'stand', 'fern', 'twigs', 'picnic', 'fern', 'logmoss', 'case', 'fern'], SIDE = ['tires', 'case', 'twigs', 'cart', 'mattress', 'boxes', 'pram', 'bags', 'pallet', 'bags', 'tires', 'case'], TOWN = ['bags', 'boxes', 'pallet', 'bags', 'mailbox', 'cart', 'vending', 'boxes', 'pram', 'phonebox', 'bags', 'mattress', 'case', 'tires'], SOFT = /weed|sapling|rose|cattail|fern|twigs|bloom|case|cart|pram|bags|boxes|mattress/, G = 5;
   const lay = (n, x, z, a, s = 1) => KIT[n] && (LQ || !SOFT.test(n) || hash(x, z) > .5) && put(n, x, z, { a, s, ghost: SOFT.test(n), ...(/bloom|fern|weed|sapling|rose|cattail/.test(n) ? { mat: 'leaf' } : {}) });
   if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 12; gx < HALF - 12; gx += G) for (let gz = -HALF + 12; gz < HALF - 12; gz += G) {
@@ -461,6 +474,11 @@ let LQ = 1; function litter(ok, near) {
     if (y < WATER_Y + .3) { if (y > WATER_Y - .45 && h < .55) lay('cattail', x, z, k * 6, .8 + h * .7); continue; } if (h > (LQ ? .34 : .16) || !isFree(x, z, .3) || !near(x, z, .8)) continue; const w = wild(x, z), g = ground(x, z); if (g.road > .12 || g.slab > .3) continue;
     const q = k * 10 % 1; if (w > .5 ? q < .35 : q < .42) lay(k < .5 ? 'weed1' : 'weed2', x, z, k * 60, .7 + h * 1.6); else if (q < .6) lay('fern', x, z, k * 60, .6 + h); else if (q < .74 && ok(x, z, 1.2)) lay(k < .5 ? 'sapling1' : 'sapling2', x, z, k * 60, .75 + h * 1.8); else if (q < .84 && ok(x, z, 1.2)) lay('rosebush', x, z, k * 60, .7 + h);
   }
+  // --- заторы: брошенные машины по две-четыре у края дороги. В самом конце, чтобы номера старых находок не сдвинулись
+  for (const rd of roads) if (!rd.run && rd.w > 4) for (let i = 4; i < rd.p.length - 4; i++) {
+    const [x, z] = rd.p[i], [x2, z2] = rd.p[i + 1], a = Math.atan2(x2 - x, z2 - z), v = hash(x * 7.7, z * 3.3), s = hash(z * 2.1, x * 9.1) > .5 ? 1 : -1; if (v > (rd.town ? .075 : .05) || nearOther(rd, x, z, 6) || !FAR && STAGE.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) continue;
+    const n = 2 + (v * 991 | 0) % 3; for (let k = 0; k < n; k++) { const h = hash(x + k * 3.7, z - k), l = k * 5.6 + h * 1.4, d = s * rd.w * (rd.w > 8 ? .3 : .44) + (h - .5) * .9, X = x + Math.sin(a) * l + Math.cos(a) * d, Z = z + Math.cos(a) * l - Math.sin(a) * d, u = hash(X, Z); if (heightAt(X, Z) < WATER_Y + .3 || lavaAt(X, Z) || !ok(X, Z, 2.7)) continue; if (u < .22) node(by(['wr_burnt', 'wr_crush', 'wr_flip'], h), X, Z, a + (u - .1) * 3, 'wreck', 6); else { const t = by(['sedan', 'wagon', 'van', 'pickup', 'sedan', 'police', 'wagon', 'truck'], u); wreck(t, X, Z, a + (s > 0 ? 0 : Math.PI) + (h - .5) * .7, ['#b8382c', '#3f6a94', '#d8d4c8', '#c89a34', '#5a7a5a', '#8a8d92', '#6a4a7a'][h * 97 % 7 | 0], () => hash(X, Z + k)); } }
+  }
 }
 
 // ---------- трава вокруг камеры ----------
@@ -484,7 +502,7 @@ class Grass {
 }
 
 export function buildWorld(scene, quality = 1) { LQ = quality;
-  root = scene;  FAR ? paintFar() : baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { if (s[7]) continue; const b = new Building(s); buildings.push(b); scene.add(b.obj); } if (FAR) for (const b of buildings) if (!under(b.z)) addPad(b); for (const l of SEA ? [...LAKES, [0, 0, 700, 1]] : LAKES) water(scene, l); if (V) lavaFlow(scene); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); markings(); return { grass: new Grass(scene, quality > 0 ? 6000 : 1100) };
+  root = scene;  FAR ? paintFar() : baked ? useMasks(baked) : paintMasks(); ground0 = terrainMat(); for (const s of SITES) { if (s[7]) continue; const b = new Building(s); buildings.push(b); scene.add(b.obj); } for (const b of buildings) if (!under(b.z) && (FAR || sloped(b))) addPad(b); for (const l of SEA ? [...LAKES, [0, 0, 700, 1]] : LAKES) water(scene, l); if (V) lavaFlow(scene); for (const r of roads) if (!r.run) roadDetails(scene, r); populate(); markings(); return { grass: new Grass(scene, quality > 0 ? 6000 : 1100) };
 }
 /** Карта местности для экрана карты */
 export function drawMap(size) {

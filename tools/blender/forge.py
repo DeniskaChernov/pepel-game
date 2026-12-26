@@ -410,6 +410,17 @@ def t_levels():
     b = B(); pole(b, (0, -.1, 0), (0, 2.5, 0), .05, .042, 4, 8, 3); beam(b, (0, 2.36, -.02), (0, 2.42, .45), .05, .06, WOODD, seed=2, seg=1); tube(b, [(0, 2.38, .4), (0, 2.22, .4)], [.006, .006], 4, 'rust', '4a4846', 0, 1); turn(b, [(.08, 0), (.08, .02), (.05, .03)], (0, 1.94, .4), (0, 1, 0), 'rust', '4a4846', 10); b.cyl((0, 1.96, .4), (0, 2.12, .4), .055, .045, 10, LAMP, 'ffc070'); turn(b, [(.09, 0), (.03, .07), (.02, .09)], (0, 2.12, .4), (0, 1, 0), 'rust', '4a4846', 10); block(b, (-.24, 1.25, .045), (.24, 1.56, .07), 'planks', 'a88a66', .008); done(b, 't_lamp3')
     b = B(); q = random.Random(3); [beam(b, (-1.46, y, .2 + i * .02), (1.46, y + q.uniform(-.05, .05), .2 + i * .02), .04, .17, q.choice([WOOD, '9c7f5c']), seed=i) for i, y in enumerate((.3, .72))]; [beam(b, (x, 0, .62), (x, .82, .24), .08, .09, WOODD, seed=int(x * 4)) for x in (-1.1, 0, 1.1)]; done(b, 't_line2')
     b = B(); [tube(b, [(-1.5 + i * .046, .13 + .12 * sin(i * .85), .12 * cos(i * .85)) for i in range(66)], [.0065] * 66, 3, 'rust', '8a8480', 0, 1)]; [pole(b, (x, -.4, 0), (x, .22, 0), .022, .02, 3, 5, 1, '6a6c6e', layer='rust') for x in (-1.45, 0, 1.45)]; [turn(b, [(.02, -.03), (.001, .03)], (-1.45 + i * .13, .13 + .12 * sin(i * 2.4), .12 * cos(i * 2.4)), (0, sin(i * 2.4), cos(i * 2.4)), 'rust', 'a09a96', 3) for i in range(23)]; done(b, 't_line3', noground=1)
+def t_stairs():
+    """Лестница на второй этаж: идёт вверх по -z, высота 3 м (в игре тянется под потолок), 2,6 на 1 м"""
+    b = B(); n = 13; H, D = 3., 2.6; y = lambda t: H * t; z = lambda t: D / 2 - D * t
+    for s in (1, -1): beam(b, (s * .47, .02, D / 2 + .02), (s * .47, H - .1, -D / 2 + .04), .055, .27, WOODD, seed=s + 4, seg=5, warp=.03)
+    for i in range(n):
+        t = (i + 1) / n; beam(b, (-.46, y(t) - .02, z(t) + .1), (.46, y(t) - .02, z(t) + .1), .26, .042, [WOOD, '9c7f5c', 'b39470'][i % 3], seed=i + 1, seg=2, warp=.03, up=(0, 1, 0)); beam(b, (-.44, y(t) - .13, z(t) - .005), (.44, y(t) - .13, z(t) - .005), .02, .19, '6f5a42', seed=i + 20, seg=1, warp=.02)
+    for t in (.06, .5, .94): beam(b, (.47, y(t) - .1, z(t)), (.47, y(t) + (1.02 if t > .1 else 1.08), z(t)), .08, .08, WOODD, seed=int(t * 9) + 3, seg=2, warp=.03)
+    for q in range(12):
+        t = .13 + q * .066
+        if abs(t - .5) > .03 and q != 7: beam(b, (.47, y(t), z(t)), (.47, y(t) + .84, z(t)), .032, .032, WOOD, seed=q + 40, seg=2, warp=.05)
+    beam(b, (.47, y(.05) + .93, z(.05)), (.47, y(.95) + .93, z(.95)), .075, .055, '8a6a48', seed=9, seg=5, warp=.03); nails(b, [(s * .4, y((i + 1) / n) + .002, z((i + 1) / n) + .1 + q) for i in range(n) for s in (1, -1) for q in (-.05, .05)], (0, 1, 0), .009); done(b, 'stairs1')
 F = {k: v for k, v in list(globals().items()) if k[:2] in ('n_', 'w_', 'c_', 't_', 'y_') and callable(v)}
 def redo():
     """Из props.py: свежие детали встают на место старых тёзок"""

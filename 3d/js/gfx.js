@@ -105,7 +105,11 @@ const HOLE = `
   if (uCut > 1.5) {                                         // осмотр: ближние к камере стены срезаны по линии фасада
     vec2 p = vWorld.xz - uBox.xy, l = vec2(p.x * uBoxR.y - p.y * uBoxR.x, p.x * uBoxR.x + p.y * uBoxR.y), c = vec2(uCamDir.x * uBoxR.y - uCamDir.y * uBoxR.x, uCamDir.x * uBoxR.x + uCamDir.y * uBoxR.y);
     if (vWorld.y > uHeroPos.y + .42 && (l.x * sign(c.x) > uBox.z || l.y * sign(c.y) > uBox.w)) discard;
-  } else if (uCut > .5 && vWorld.y > uHeroPos.y + .85 && dot(vWorld.xz - uHeroPos.xz, uCamDir) > .55 ) discard;
+  } else if (uCut > .5 && vWorld.y > uHeroPos.y + .13) {     // внутри: наружная стена у камеры исчезает целиком, перегородки перед героем по пояс
+    vec2 p = vWorld.xz - uBox.xy, l = vec2(p.x * uBoxR.y - p.y * uBoxR.x, p.x * uBoxR.x + p.y * uBoxR.y), c = vec2(uCamDir.x * uBoxR.y - uCamDir.y * uBoxR.x, uCamDir.x * uBoxR.x + uCamDir.y * uBoxR.y);
+    float near = dot(vWorld.xz - uHeroPos.xz, uCamDir); if ((uCut > 1.2 ? near > .25 : vWorld.y > uHeroPos.y + .7 && near > .55) ||   /* в сцене (1.3) перед людьми не остаётся ни одной стены */
+      c.x * c.x > .06 && l.x * sign(c.x) > uBox.z - .5 || c.y * c.y > .06 && l.y * sign(c.y) > uBox.w - .5) discard;
+  }
   #endif`;
 /** Цвет места: в мрачных углах краски гаснут и холодеют, в светлых теплеют. Поле настроения из plan.js, одна маленькая текстура */
 { const N = 160, a = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) a[j * N + i] = Math.round(127.5 + 127.5 * mood(((i + .5) / N - .5) * SIZE, ((j + .5) / N - .5) * SIZE)); const t = new THREE.DataTexture(a, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.uMood = { value: t }; }

@@ -152,7 +152,7 @@ const JK = ['#7a4a3a', '#3f5a74', '#6a7a4a', '#a8803a', '#4a4a50', '#8a3f4a', '#
 export const passers = () => X.men.filter(m => m.pass); let pt = 2;
 function passStep(dt) {
   for (const m of passers()) { if (dist(m, X.hero) > 82) X.drop(m); else if (!m.trip && m.t < 1 && m.st !== 'chat') stroll(m); }
-  if ((pt -= dt) > 0) return; pt = 5; const h = X.hero; if (h.ride || X.night() > .5 || R.S.d.ash?.now || passers().length >= [4, 7, 10][X.q()] || W.under?.(h.z)) return; const town = W.inTown(h.x, h.z); if (!town && random() < .5) return;
+  if ((pt -= dt) > 0) return; pt = 5; const h = X.hero; if (h.ride || X.night() > .5 || R.S.d.ash?.now || passers().length >= [3, 5, 7][X.q()] || W.under?.(h.z)) return; const town = W.inTown(h.x, h.z); if (!town && random() < .5) return;
   for (let i = 0; i < 8; i++) { const a = random() * 6.28, r = 36 + random() * 22, p = X.free(h.x + sin(a) * r, h.z + cos(a) * r, 5); if (!p || X.zoneAt(p.x, p.z) && random() < .6) continue; group(p); return; }
 }
 export function group(p, q = pick(WHO)) { const n = q.w ? 2 + floor(random() * 2) : random() < .25 ? 2 : 1, a = random() * 6.28, L = []; for (let i = 0; i < n; i++) { const f = random() < .45; L.push(X.man({ model: f ? 'hero_f' : 'hero_m', look: { hair: f ? pick(['hair_long', 'hair_bob', 'hair_short']) : pick(['hair_short', 'hair_crop', 'hair_long']), hairColor: pick(HR), jacket: pick(JK), pants: pick(['#3a3a40', '#4a4030', '#2f3a48', '#5a5a50']), skin: pick(['#ffffff', '#f0d2b8', '#d2a583', '#a87b5c']) }, hat: q.hat, gun: i ? null : q.gun, x: p.x + i * .9, z: p.z + i * .5, f: 'free', n: q.n, hp: 150, safe: 1, pass: q, dir: a })); } for (const m of L) stroll(m); return L; }

@@ -10,7 +10,7 @@ import { STATES, who } from './lands.js';
 const { hypot, sin, cos, PI, max, min, floor, random, atan2, abs } = Math, pick = a => a[floor(random() * a.length)], dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
 let X, S, T = 0, next = 0; export const squads = []; export function init(ctx) { X = ctx; }
 const UNI = { mil: ['#55694a', '#3c4a38', ['helm', 'nvg', 'beret']], sci: ['#e4e6e2', '#5a6470', ['glasses', 'helm']], cult: ['#5a1f1a', '#2c2a2c', ['hood']], sand: ['#c8a25a', '#6a5a44', ['straw', 'cap']], isle: ['#3a5a74', '#d8d4c8', ['cap']], under: ['#4a4a50', '#33333a', ['hard']], iron: ['#6a4a34', '#33333a', ['hard', 'helm']], reb: ['#a83a6a', '#2c2a2c', ['beanie', 'cap', 'horn']], crown: ['#7a5a9a', '#e4e0d4', ['beret']], hush: ['#8a867a', '#5a564a', ['hood']], agr: ['#6a8a44', '#6e5a44', ['straw']], zar: ['#5f7048', '#6e5a44', ['cap', 'straw']], vok: ['#4a6a94', '#3a3a40', ['cap']], gar: ['#4a4a50', '#3a3a40', ['helm']], band: ['#3a3a40', '#33333a', ['beanie', 'cap', 'helm']] };
-const GUNS = d => d > 14 ? ['ak', 'ak', 'rifle', 'smg', 'shotgun'] : d > 6 ? ['rifle', 'smg', 'shotgun', 'ak'] : ['pistol', 'shotgun', 'rifle', 'pistol'], cap = () => [8, 13, 18][X.q()];
+const GUNS = d => d > 14 ? ['ak', 'ak', 'rifle', 'smg', 'shotgun'] : d > 6 ? ['rifle', 'smg', 'shotgun', 'ak'] : ['pistol', 'shotgun', 'rifle', 'pistol'], cap = () => [6, 10, 13][X.q()];
 /** Что орут в деле */
 const SAY = {
   cover: ['Прикрываю, беги!', 'Пошёл, пошёл!', 'Я держу его, жопу в горсть и вперёд!', 'Беги, я пока пошумлю!'], aid: ['Держись, дебил, я иду!', 'Сейчас замотаю, не ной!', 'Не помирай, ты мне должен!'], nade: ['Лови гостинец!', 'Граната! Не наша!', 'Выкуривай крысу!'],

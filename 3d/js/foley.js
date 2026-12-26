@@ -41,5 +41,17 @@ export function babble(text, who = {}) {
   if (!ac || on > 9) return; const t0 = ac.currentTime + .05, c = place(null, .5), fem = /_f$|^f_|nana|dress/.test(who.m || ''), kid = who.kid, h = [...(who.n || 'x')].reduce((a, q) => a + q.charCodeAt(0), 0) % 17 / 17, f = (kid ? 290 : fem ? 185 : 98) * (1 + h * .3), n = clamp(text.length / 14 | 0, 3, 11), ask = /\?\s*$/.test(text), loud = /!/.test(text) ? 1.35 : /…/.test(text) ? .7 : 1; let t = t0;
   for (let i = 0; i < n; i++) { const d = rnd(.07, .15) * (loud < 1 ? 1.4 : 1), L = [A, O, U, E, I]; voice(c.g, t, { f: f * rnd(.9, 1.14) * (ask && i > n - 3 ? 1.25 : 1) * (1 - i / n * .1), d, v: .2 * loud, mouth: [L[random() * 5 | 0], L[random() * 5 | 0]], atk: .3, end: .92 }); if (random() < .4) hiss(c.g, t + d * .8, .035, .035, 'highpass', 3600); t += d + (random() < .16 ? .13 : .025); } free(min(2, n * .15));
 }
+/** Выстрелы: щелчок, тело, хвост эха и железо затвора. У каждого оружия свой набор */
+const GUN = { pistol: [.03, .13, 1900, 150, .4, .7], revolver: [.035, .2, 1500, 110, .7, .9], shotgun: [.05, .3, 900, 78, .9, 1], rifle: [.03, .22, 2300, 105, 1.1, .95], ak: [.025, .15, 1700, 120, .55, .8], smg: [.018, .08, 2400, 175, .25, .55], sniper: [.04, .34, 1500, 70, 1.8, 1.15], lmg: [.028, .17, 1400, 98, .6, .9] };
+export function shot(id, vol = 1) {
+  if (!ac || on > 12) return; const [a, b, f, low, tail, v] = GUN[id] || GUN.pistol, c = place(null, .5 * vol * v); if (!c) return; const t = ac.currentTime, k = rnd(.93, 1.07);
+  hiss(c.g, t, a, 1.1, 'highpass', 2900 * k); hiss(c.g, t, b, 1.2, 'lowpass', f * k, .8, f * .3); thud(c.g, t, low * k, b * 1.1, 1.1); hiss(c.g, t + .05, tail, .16, 'lowpass', 780, .5, 220); if (tail > .8) hiss(c.g, t + .19, tail * .7, .09, 'bandpass', 520, .6, 260);
+  if (id === 'shotgun') for (const q of [.36, .5]) hiss(c.g, t + q, .05, .22, 'bandpass', q > .4 ? 1500 : 2300, 3); if (id === 'rifle' || id === 'sniper') for (const q of [.4, .58]) hiss(c.g, t + q, .04, .16, 'bandpass', q > .5 ? 1900 : 2900, 4); if (/smg|ak|pistol|lmg/.test(id)) hiss(c.g, t + .07, .03, .06, 'highpass', 5200); free(b + .3);
+}
+/** Удар героя по телу: лезвие режет, железо ломает, кулак бьёт глухо */
+export function strike(k, vol = 1) {
+  if (!ac || on > 12) return; const c = place(null, .42 * vol); if (!c) return; const t = ac.currentTime;
+  if (k === 'edge') { hiss(c.g, t, .11, .5, 'bandpass', 4200, 1.6, 1100); hiss(c.g, t + .04, .16, .5, 'bandpass', rnd(420, 620), 2.2, 240); thud(c.g, t + .02, 120, .1, .4); } else if (k === 'blunt') { thud(c.g, t, rnd(95, 125), .16, .95); hiss(c.g, t, .05, .55, 'bandpass', rnd(1100, 1600), 2.5); hiss(c.g, t + .035, .05, .3, 'bandpass', rnd(2000, 2700), 4); } else { thud(c.g, t, rnd(140, 175), .1, .7); hiss(c.g, t, .07, .42, 'lowpass', 700); } free(.3);
+}
 /** Усилие и боль героя */
 export function grunt(who, k) { if (!ac || on > 9) return; const c = place(null, .55), f = /_f$/.test(who) ? 230 : 125, t = ac.currentTime; voice(c.g, t, k === 'pain' ? { f: f * 1.2, d: .28, v: .5, mouth: [A, O], rough: .06, atk: .08, end: .65 } : { f, d: .14, v: .22, mouth: [U, O], atk: .15, end: .8 }); if (k !== 'pain') hiss(c.g, t, .14, .05, 'bandpass', 1300); free(.3); }
