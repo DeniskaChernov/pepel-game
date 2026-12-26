@@ -1,7 +1,7 @@
 // Стройка: призрак под пальцем, линии стен и дорог, стыковка, сетка, правка поставленного (снос, перенос, цвет), дома на ровной площадке.
 import { burst } from './physics.js';
 import * as THREE from 'three';
-import { KIT, part, mat, worldMat } from './gfx.js';
+import { KIT, part, mat, worldMat, light, FAST } from './gfx.js';
 import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js';
@@ -27,7 +27,7 @@ const tinted = {}; const matOf = p => { const lit = /^ward_|yolka|wonder|tunnel|
 /** Фонарь без тока гаснет */
 export const relight = (o, on) => o.mesh?.children.forEach(c => { if (c.isMesh) c.material = on ? matOf(o.p) : dark(o.p.tint); }); const dark = t => tinted['off' + (t || '')] ||= worldMat({ tint: t || '#ffffff', lit: 0 });
 /** Корпус постройки по её уровню; второй и третий уровни без своей модели получают навес, бочки и фонарь у стены */
-function body(o) { const p = o.p, id = o.skin = Estate.skin(p), k = KIT[id] || {}, l = Estate.lv(p); for (const c of [...o.mesh.children]) if (c.userData.body) c.removeFromParent(); const add = (n, x, z) => { const c = part(n, n === id ? matOf(p) : mat(/lamp/.test(n) ? 'lit' : 'prop')); c.userData.body = 1; if (x != null) c.position.set(x, 0, z); o.mesh.add(c); }; add(id); if (l > 1 && id === p.id && k.box && KIT.t_lvl2 && D.PUP[p.id] && !k.gate && !D.BUILD[p.id].line && !WALL.test(p.id)) { add('t_lvl2', k.box[0] / 2 - .35, k.box[1] / 2 + .3); if (l > 2) add('t_lamp3', -k.box[0] / 2 + .2, k.box[1] / 2 + .25); }
+function body(o) { const p = o.p, id = o.skin = Estate.skin(p), k = KIT[id] || {}, l = Estate.lv(p); for (const c of [...o.mesh.children]) if (c.userData.body) c.removeFromParent(); const add = (n, x, z) => { const c = part(n, n === id ? matOf(p) : mat(/lamp/.test(n) ? 'lit' : 'prop')); if (FAST) c.geometry = light(n); c.userData.body = 1; if (x != null) c.position.set(x, 0, z); o.mesh.add(c); }; add(id); if (l > 1 && id === p.id && k.box && KIT.t_lvl2 && D.PUP[p.id] && !k.gate && !D.BUILD[p.id].line && !WALL.test(p.id)) { add('t_lvl2', k.box[0] / 2 - .35, k.box[1] / 2 + .3); if (l > 2) add('t_lamp3', -k.box[0] / 2 + .2, k.box[1] / 2 + .25); }
   if (l > 1 && id === p.id && WALL.test(p.id) && KIT.t_line2) { add('t_line2', 0, 0); if (l > 2) { add('t_line3', 0, 0); o.mesh.children.at(-1).position.y = min(3.2, k.sz?.[1] || 1) - .05; } } }
 const WALL = /^(fence_wood|[sm]wall|sandbags|spikes|barricade)$/;
 export const repave = () => W.pave(ways(), 1);

@@ -90,6 +90,7 @@ h3.t{font-size:14px;font-weight:600;margin:12px 0 7px}
 .mapw{display:grid;grid-template-columns:auto 1fr;gap:16px;height:100%}.mapw canvas{height:100%;aspect-ratio:1;border-radius:6px;display:block;min-height:0}.leg{font-size:13px;overflow:auto;touch-action:pan-y}.leg p{display:flex;gap:8px;align-items:center;margin-bottom:5px}.leg i{width:11px;height:11px;border-radius:3px}
 #dlg{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#0c121799;padding:12px}.dlg{background:#16212c;border-radius:10px;padding:18px 20px;max-width:540px;max-height:92vh;overflow:auto;touch-action:pan-y}.dlg h2{font-size:19px;margin-bottom:8px;font-weight:600}.dlg p{white-space:pre-line;line-height:1.5;color:#d2cec3}.dlg div{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
 /* старт и создание героя */
+body:has(#start:not([hidden])) #dlg{z-index:6}#dlg textarea{display:block;width:100%;height:92px;margin-top:12px;padding:8px 10px;border:0;border-radius:6px;background:#0004;color:var(--tx);font:13px/1.35 monospace;word-break:break-all;resize:none;touch-action:pan-y;user-select:text;-webkit-user-select:text}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:#111921}#start.clear{background:linear-gradient(90deg,#111921ee 38%,#11192100 72%)}
 .load{width:min(330px,70vw)}.load h1{font-size:46px;font-weight:600;letter-spacing:.06em}.load p{color:var(--dim);margin:4px 0 14px}.load .bar{height:4px}
 .menu{justify-self:start;width:min(400px,54vw);padding-left:calc(var(--sl) + 20px);display:grid;gap:9px}.menu h1{font-size:54px;font-weight:600;letter-spacing:.05em;line-height:1}.menu p{color:#c4c1b7;margin-bottom:9px;line-height:1.5}.menu .btn{min-height:46px;text-align:left;font-size:15px}
@@ -377,3 +378,11 @@ body:has(#panel:not([hidden])) #hud>:not(#msgs){visibility:hidden}#panel{backgro
 .chips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;margin:0 0 8px}.chips button{flex:none;background:var(--card);border-radius:15px;padding:0 11px;height:30px;font-size:12.5px}.chips small{color:var(--dim)}.chips .on{background:var(--cy);color:#0d2320;font-weight:600}.chips .on small{color:#0d2320}.two h3.t .btn{min-height:28px;padding:3px 10px;font-size:12px;margin-left:8px}
 @media (orientation:portrait),(max-width:620px){.hub{grid-template-columns:repeat(2,minmax(0,1fr))}.tr nav button{padding:0 8px}}@media (max-height:310px){.tr nav .ic{display:none}.hub button{min-height:42px;padding:5px 8px}}
 #panel:has(.hub,#hits){grid-template-columns:1fr}#panel:has(.hub,#hits) .rail{display:none}@media (max-height:430px){.seek{height:38px;margin-bottom:8px}.hub{gap:9px}.hub section{gap:5px}.hub button{min-height:50px;padding:6px 9px}}
+
+/* ---------- проверка телефона ---------- */
+#bench{position:fixed;z-index:200;left:50%;top:10px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;background:#14181bee;color:#f1ebe7;font-weight:600;pointer-events:none}
+#bench.done{inset:0;transform:none;border-radius:0;background:#14181b;overflow:auto;pointer-events:auto;text-align:center;padding:10px}
+#bench img{max-width:100%;max-height:calc(100vh - 80px)}#bench div{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+#bench button,#bench a{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#33404a;color:#fff;font:600 16px/44px inherit;text-decoration:none}#bench textarea{width:90%;height:90px}
+#gl{transition:opacity .8s}#gl.dark{opacity:0}
+body{background:#11181f url(img/road.jpg) center/cover no-repeat}

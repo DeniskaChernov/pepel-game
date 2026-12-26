@@ -6,7 +6,7 @@ import { SITES, REG, FAR, SPAWN } from './world.js';
 import { STATES } from './lands.js';
 import * as C from './city.js';
 import * as Ward from './ward.js';
-import * as Clans from './clans.js'; import * as Care from './care.js'; import * as Trade from './trade.js'; import * as River from './river.js';
+import * as Clans from './clans.js'; import * as Care from './care.js'; import * as Trade from './trade.js'; import * as River from './river.js'; import * as Save from './save.js';
 
 export let S = null;
 export const H = { lost() {}, msg() {}, xp() {}, sync() {}, event() {}, quest() {}, squad: () => 0 };     // сообщения наружу (заполняет main.js)
@@ -19,12 +19,13 @@ export function newGame({ name, look, model, origin, trait }) {
     b: Object.fromEntries(SITES.map(s => [s[0], def(s)])), built: [], put: [], gone: {}, rel: Object.fromEntries([...Object.entries(D.FACTIONS), ...Object.entries(STATES)].map(([k, f]) => [k, f.rel])), routes: [], folk: [], stock: {}, morale: 60, px: {}, cars: FAR ? [] : [{ t: 'uaz', x: -61, z: 11.5, a: 2.2, hp: 18, fuel: 0 }], raid: 3, d: deepState() }; garage();
   S.name = String(name || 'Выживший').slice(0, 14); for (const [k, n] of Object.entries(o.inv)) add(k, n); return S;
 }
-export const save = () => { if (S) try { localStorage.setItem(D.SAVE, JSON.stringify(S)); } catch { say('Не удалось сохранить: нет места', 'bad'); } };
+/** force === 1: копию снять обязательно (главарь, новый день) */
+export const save = force => { if (S) try { if (!Save.write(JSON.stringify(S), force === 1)) throw 0; } catch { say('Не удалось сохранить: нет места', 'bad'); } };
 export const peek = () => { try { const s = JSON.parse(localStorage.getItem(D.SAVE)); return s?.v === 1 ? s : null; } catch { return null; } };
 export const load = () => { S = peek(); if (S) { const old = !S.d?.qv, was = S.d?.town === undefined; S.d = { ...deepState(), ...S.d }; S.d.auto = { ...deepState().auto, ...S.d.auto }; S.d.dip = { ...deepState().dip, ...S.d.dip }; S.reg ??= 0; S.regs ??= {}; S.abroad ??= []; { const NEW = { crane: 'towercrane', pier: 'jetty' }; for (const p of S.put) p.id = NEW[p.id] || p.id; for (const b of S.d.fun?.bp || []) for (const q of b.L) q[0] = NEW[q[0]] || q[0]; } for (const k in STATES) S.rel[k] ??= STATES[k].rel; for (const s of SITES) { const b = S.b[s[0]] ??= def(s); if (FAR && b.o !== 'me') b.o = def(s).o; } S.abroad = S.abroad.filter(s => S.b[s[0]] && regOf(s[0]) !== REG); for (const k in D.CONTACTS) if (S.d.con.includes(k)) S.rel[k] ??= D.CONTACTS[k].rel; if (S.d.qid) S.q = max(0, D.QUESTS.findIndex(q => q.id === S.d.qid)); else { const L = D.OLDQ; if (old && S.q > L.indexOf('pop')) S.q += 2; if (was) S.q = max(0, L.indexOf(L.filter(q => !['found', 'power'].includes(q))[S.q])); S.d.qdone = L.slice(0, S.q); S.q = 0; } if (was) { S.d.town = S.built.length || num('flag') || S.folk.length > 1 ? 1 : 0; } garage(); } return S; };
 /** Брошенные машины, которые можно поднять. Старым сохранениям добавляются */
 function garage() { if (REG || S.d.gar === D.CAR_SPOTS.length) return; S.d.gar = D.CAR_SPOTS.length; for (const [t, x, z, a, col] of D.CAR_SPOTS) if (!S.cars.some(c => c.t === t)) S.cars.push({ t, x, z, a, col, hp: 12 + t.length * 3, fuel: 0 }); }
-function deepState() { return { mail: [], mailOld: [], course: null, courseDay: 0, nodes: null, inf: 0, filt: 0, ash: { at: 24 + 24 + 15, len: 5 }, use: { gun: 0, melee: 0, car: 0, fire: 0 }, trait: null, res: 0, burnt: 0, sick: 0, laws: { sick: 0, food: 0, night: 0, work: 0 }, rail: [0, 0, 0, 0], train: { x: 54, ok: 0 }, tips: [], end: null, past: [], ghost: null, hab: [], qdone: [], sg: null, ...C.fresh() }; }
+export function deepState() { return { mail: [], mailOld: [], course: null, courseDay: 0, nodes: null, inf: 0, filt: 0, ash: { at: 24 + 24 + 15, len: 5 }, use: { gun: 0, melee: 0, car: 0, fire: 0 }, trait: null, res: 0, burnt: 0, sick: 0, laws: { sick: 0, food: 0, night: 0, work: 0 }, rail: [0, 0, 0, 0], train: { x: 54, ok: 0 }, tips: [], end: null, past: [], ghost: null, hab: [], qdone: [], sg: null, ...C.fresh() }; }
 
 // ---------- инвентарь: ячейки {id, n, d — прочность} ----------
 export let base = false; export const setBase = v => base = v;                 // герой на своей земле: доступны общие запасы
@@ -182,7 +183,7 @@ export const jobName = f => f.post ? D.OFFICES[f.post].n : f.ln ? { n: 'Горн
 export function job(k, d) { if (d > 0) { const f = S.folk.find(f => f.job === 'free'); if (f) f.job = k; } else { const f = S.folk.find(f => f.job === k); if (f) f.job = 'free'; } H.sync(); }
 export const store = (id, n) => { n = min(n, count(id), max(0, floor(town().cap - (S.stock[id] || 0)))); if (n > 0) { take(id, n); S.stock[id] = (S.stock[id] || 0) + n; } }, fetchIt = (id, n) => { n = min(n, floor(S.stock[id] || 0)); if (n > 0) { S.stock[id] -= n; add(id, n); } };
 /** Ход времени. h — часы игры. */
-export function time(h) { const a = S.t; S.t += h; for (let i = floor(a) + 1; i <= floor(S.t); i++) hour(); if (a < 6 && S.t >= 6 || S.t >= 30) dawn(); if (S.t >= 24) { S.t -= 24; S.day++; } if (perk('spirit')) S.morale = max(40, S.morale); if (C.tech('vacc') && S.d.inf > 0) S.d.inf = max(0, S.d.inf - h * .8); }
+export function time(h) { const a = S.t; S.t += h; for (let i = floor(a) + 1; i <= floor(S.t); i++) hour(); if (a < 6 && S.t >= 6 || S.t >= 30) dawn(); const eve = S.t >= 24; if (eve) { S.t -= 24; S.day++; } if (perk('spirit')) S.morale = max(40, S.morale); if (C.tech('vacc') && S.d.inf > 0) S.d.inf = max(0, S.d.inf - h * .8); if (eve) save(1); }
 export function body(dt, run, inCar, chill) { const h = S.h, k = 24 / D.DAY * dt, v = 1 - S.sk.vitality * .07; h.hun = max(0, h.hun - 2.9 * k * v * (1 - gear('cozy') * .15) * (chill ? gear('cozy') ? 1.1 : 1.6 : 1) * (run ? 1.7 : 1)); h.thi = max(0, h.thi - 3.7 * k * v * (run ? 1.8 : 1)); if (h.regen > 0) { const r = min(h.regen, 3.2 * dt); h.regen -= r; h.hp = min(maxHp(), h.hp + r); } else if (h.hun > 60 && h.thi > 60 && (S.d.inf < 75 || S.d.end)) h.hp = min(maxHp(), h.hp + (S.sk.vitality > 3 ? .5 : .25) * dt); if (h.hun <= 0 || h.thi <= 0) h.hp -= .8 * dt; h.st = clamp(h.st + (run && !inCar ? perk('runner') ? -5.5 : -11 : (h.thi > 5 ? 16 : 7) * (S.sk.vitality > 1 ? 1.3 : 1)) * dt, 0, 100); }
 
 // ---------- торговля и фракции ----------

@@ -30,14 +30,18 @@ export async function loadTextures() {
 export const KIT = {};
 /** Наборы качаются разом, а раскладываются по порядку: одноимённые детали поздних заменяют ранние */
 /** Качает файл и считает байты для полосы загрузки. Обрыв связи: ещё две попытки */
-let got = 0; export async function grab(url, n = 0) {
-  let here = 0; try {
-    const r = await fetch(ver(url)); if (!r.ok) throw new Error(r.status); const rd = r.body.getReader(), L = []; for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); here += value.length; got += value.length; window.BOOT?.beat(); const b = document.getElementById('loadBar'); if (b) b.style.width = Math.min(78, 3 + got / window.TOTAL * 75) + '%'; }
+let got = 0; export async function grab(url, n = 0, L = []) {
+  let here = L.reduce((a, q) => a + q.length, 0); try {   // после обрыва просим только остаток
+    const r = await fetch(ver(url), here ? { headers: { Range: `bytes=${here}-` } } : undefined); if (!r.ok) throw new Error(r.status); if (here && r.status !== 206) { got -= here; here = L.length = 0; } const rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; L.push(value); here += value.length; got += value.length; window.BOOT?.beat(); const b = document.getElementById('loadBar'); if (b) b.style.width = Math.min(78, 3 + got / window.TOTAL * 75) + '%'; }
     return await new Response(new Blob(L).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
+  } catch (e) { if (n > 3) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1, e.name === 'TypeError' ? L : []); }
 }
 const json = (u, n = 0) => fetch(ver(u)).then(r => r.json()).catch(e => { if (n > 1) throw e; return new Promise(f => setTimeout(f, 800 * (n + 1))).then(() => json(u, n + 1)); });
-export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([json(d + '/kit.json'), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+/** Сперва описания (по ним строится мир и карта), следом сами модели: они встают в те же сетки. first — сколько первых наборов ждать, all — обещание, что пришло всё */
+export async function loadKit(dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
+  const M = await Promise.all(dirs.map(d => json(d + '/kit.json'))), own = M.map(declare); let turn = Promise.resolve(); const one = i => { const b = grab(dirs[i] + '/kit.bin.gz'); return turn = turn.then(async () => { fill(M[i], await b, own[i]); await new Promise(f => setTimeout(f)); }); };
+  let all; for (let i = 0; i < first; i++) all = one(i); await all; for (let i = first; i < dirs.length; i++) all = one(i); all.catch(() => { }); return { all };
+}
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
@@ -45,10 +49,18 @@ function unzip(buf, vb) {
   let a = 0; for (let i = 0, k = vb; i < m; i++, k++) { const z = src[k] | src[m + k] << 8; a += z >> 1 ^ -(z & 1); out[n + i] = a; } return out.buffer;
 }
 const redone = new Set();   // детали «redo_имя» встают на место старых, в каком бы порядке ни пришли наборы
-function unpack([meta, buf]) {
-  buf = unzip(buf, meta.vbytes);
-  for (const [name, m] of Object.entries(meta.parts)) {
-    const g = new THREE.BufferGeometry(), S = 20, v = new DataView(buf, m.vo, m.v * S), P = new Float32Array(m.v * 3), uv = new Float32Array(m.v * 2);
+/** Пока сетка едет, у детали пустая точка: без нормалей three.js собирает под неё другой шейдер, и он не собирается */
+const VOID = new THREE.BufferAttribute(new Float32Array(3), 3);
+function declare(meta) {
+  const own = {}; for (const [name, m] of Object.entries(meta.parts)) {
+    const g = new THREE.BufferGeometry(), re = name.startsWith('redo_') && name.slice(5); g.setAttribute('position', VOID); g.setAttribute('normal', VOID); g.boundingBox = new THREE.Box3(new THREE.Vector3(...m.lo), new THREE.Vector3(...m.lo).add(new THREE.Vector3(...m.sz))); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+    if (re) redone.add(re); if (re || !redone.has(name)) own[name] = KIT[re || name] = { g, ok: 0, ...m };
+  } return own;
+}
+function fill(meta, buf, own) {
+  buf = unzip(buf, meta.vbytes); for (const name in own) {
+    const q = own[name], g = q.g, m = meta.parts[name], S = 20; if (KIT[name.replace(/^redo_/, '')] !== q) continue;   // тёзка из позднего набора уже на этом месте
+    const v = new DataView(buf, m.vo, m.v * S), P = new Float32Array(m.v * 3), uv = new Float32Array(m.v * 2);
     for (let i = 0; i < m.v; i++) {
       for (let k = 0; k < 3; k++) P[i * 3 + k] = m.lo[k] + v.getUint16(i * S + k * 2, true) / 65535 * m.sz[k];
       uv[i * 2] = v.getInt16(i * S + 12, true) / 32767 * m.us; uv[i * 2 + 1] = v.getInt16(i * S + 14, true) / 32767 * m.us;
@@ -57,9 +69,7 @@ function unpack([meta, buf]) {
     const layer = new Uint8Array(m.v); for (let i = 0; i < m.v; i++) layer[i] = v.getUint16(i * S + 6, true);
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 8, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(ub, 4, 16, true)); g.setAttribute('aLayer', new THREE.BufferAttribute(layer, 1));
-    const io = meta.vbytes + m.io; g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf.slice(io, io + m.i * 4)) : new Uint16Array(buf.slice(io, io + m.i * 2)), 1));
-    g.boundingBox = new THREE.Box3(new THREE.Vector3(...m.lo), new THREE.Vector3(...m.lo).add(new THREE.Vector3(...m.sz))); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const re = name.startsWith('redo_') && name.slice(5); if (re) redone.add(re); if (re || !redone.has(name)) KIT[re || name] = { g, ...m };
+    const io = meta.vbytes + m.io; g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf.slice(io, io + m.i * 4)) : new Uint16Array(buf.slice(io, io + m.i * 2)), 1)); q.ok = 1;
   }
 }
 
@@ -126,7 +136,7 @@ const AA = { on: false }; { const g = document.createElement('canvas').getContex
 export function worldMat(o = {}) {
   const m = new Std({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
   m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 }, uTop: { value: 1e3 }, ...(o.cut && !LITE ? Rooms.uniforms() : {}) };
-  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1, ...(LITE ? {} : { ROOMS: 1 }) } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}), ...(LITE ? { LITE: 1 } : {}) };
+  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.pre ? { PRE: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1, ...(LITE ? {} : { ROOMS: 1 }) } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}), ...(LITE ? { LITE: 1 } : {}) };
   if (AA.on && !o.studio && !m.transparent && (o.leaf || o.car || o.see !== false)) { m.alphaToCoverage = true; m.defines.A2C = 1; }   // плавные края листвы и таяние вместо сетки; без MSAA остаётся шум
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
@@ -215,6 +225,14 @@ export function worldMat(o = {}) {
         }
         #endif
       }
+      #ifdef PRE
+        #ifdef A2C
+          gl_FragColor = vec4(0., 0., 0., cov);
+        #else
+          gl_FragColor = vec4(0.);
+        #endif
+        return;
+      #endif
       if (uAsh > .01 && lay < 99. || lay > 109. && uAsh > .01) { float wy = (vec4(normalize(vNormal), 0.) * viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .182, .176), uAsh * .72 * smoothstep(.35, .9, wy)); }
       #ifndef STUDIO
       if (uSeason.y > .01 && (lay < 99. || lay > 109.)) {        // снег ложится сверху, но не внутри открытого дома
@@ -256,12 +274,15 @@ export function leafDepth() {
 }
 
 const shared = {};
+/** Листва в два захода: «вид#ip» пишет только глубину дешёвым шейдером, «вид#id» красит уже видимое. Без этого каждый пиксель кроны считался по пять раз */
 /** «вид#i» — для россыпи копий, «вид#c» — для россыпи с цветом. Один материал на всех заставлял three заново искать программу при каждой смене предмета */
 export function mat(kind) {
   if (shared[kind]) return shared[kind];
-  const o = { prop: {}, low: { see: false }, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false, studio: 1 }, }[kind.split('#')[0]];
+  const o = { prop: {}, low: { see: false }, leaf: { leaf: 1, wind: 1 }, grass: { leaf: 1, wind: 1, see: false, tint: '#a9a998' }, lit: { lit: 1 }, held: { see: false, studio: 1 }, }[kind.split('#')[0]], two = kind.split('#')[1]?.[1]; if (two === 'p') { o.pre = 1; o.std = { colorWrite: false }; } else if (two === 'd') o.std = { depthWrite: false };
   return shared[kind] = worldMat(o);
 }
+/** Лёгкая сетка той же вещи (kit43), если она есть: издалека и на телефоне разницы не видно */
+export const light = n => (KIT[n + '_lo']?.ok ? KIT[n + '_lo'] : KIT[n])?.g;
 export const depthOf = k => shared['тень' + k] ||= /leaf|grass/.test(k) ? leafDepth() : new THREE.MeshDepthMaterial();
 /** Тень рисуется по огрублённой сетке: вершины ближе 5 см слиты. В карте теней точка крупнее, разницы не видно, а треугольников в разы меньше */
 const rough = new WeakMap(); function coarse(g) {

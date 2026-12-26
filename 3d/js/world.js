@@ -4,7 +4,7 @@ import * as Rooms from './rooms.js';
 import { biome } from './lands.js';
 import * as Facade from './facade.js';
 import { NOTES } from './data.js';
-import { KIT, U, GRADE, part, mat, worldMat, image , ENV, NOISE, depthOf, LITE, FAST, Std, OWNV, ANISO } from './gfx.js';
+import { KIT, U, GRADE, part, mat, worldMat, image , ENV, NOISE, depthOf, LITE, FAST, Std, OWNV, ANISO, light } from './gfx.js';
 
 export { EXITS, METRO } from './plan.js';
 import { SIZE, HALF, SPAWN, ROADS, TRAILS, SITES, FIRES, LAKES, WATER_Y, DECO, BUS, PARK, AREAS, RAIL_GAPS, RAIL_END, TOWNS, REG, FAR, under, inTown, rng, mood } from './plan.js';
@@ -92,7 +92,7 @@ function farHeight(x, z, f) {
 const hot = V && new Uint8Array(480 * 480), rivers = (FAR?.lava || []).map(p => smoothPts(p, 3)); export const lavaAt = (x, z) => hot ? hot[(Math.floor(z / 2) + 240) * 480 + Math.floor(x / 2) + 240] || 0 : 0;
 export function heightAt(x, z) {
   if (under(z)) return 0; if (FAR) { let h = farHeight(x, z, px1(x, z)); return onPads(x, z, h); }
-  const f = px1(x, z), e = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - HALF + 18) * .16; let lk = 0; for (const [lx, lz, r, kx] of LAKES) { const dx = (x - lx) * kx, dz = z - lz, q = dx * dx + dz * dz; if (q < r * r * 1.9) lk = Math.max(lk, 1 - ss(r * .55, r * 1.25, Math.sqrt(q) + (vnoise(x * .08, z * .08) - .5) * 9)); }
+  const f = px1(x, z), e = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - HALF + 18) * .16; let lk = 0; for (let i = 0; i < LAKES.length; i++) { const L = LAKES[i], r = L[2], dx = (x - L[0]) * L[3], dz = z - L[1], q = dx * dx + dz * dz; if (q < r * r * 1.9) lk = Math.max(lk, 1 - ss(r * .55, r * 1.25, Math.sqrt(q) + (vnoise(x * .08, z * .08) - .5) * 9)); }
   let h = ((fbm(x * .016, z * .016) - .36) * 9 + (vnoise(x * .11, z * .11) - .5) * .7) * (1 - Math.min(1, f * 1.1)); h = h * (1 - lk) - 3.4 * lk + e * (1 - f); return onPads(x, z, h);
 }
 /** Площадки домов. Под самим домом и в метре от стен решает ближайший дом, иначе насыпь соседа вылезала травой сквозь пол */
@@ -102,7 +102,7 @@ function padded(p, x, z, h) { const dx = x - p.x, dz = z - p.z; if (dx * dx + dz
 // ---------- столкновения ----------
 const CELL = 8, grid = new Map(), key = (i, j) => i * 4096 + j;
 export function addCollider(c) {   // {x,z,r} или {x,z,w,d,a}
-  const R = c.r || Math.hypot(c.w, c.d) / 2; c.R = R; c.cells = []; if (c.w) { c.s = Math.sin(c.a || 0); c.k = Math.cos(c.a || 0); }
+  const R = c.r || Math.hypot(c.w, c.d) / 2; c.R = R; c.cells = []; if (c.w) { c.s = Math.sin(c.a || 0); c.k = Math.cos(c.a || 0); c.box = [-c.w / 2, -c.d / 2, c.w / 2, c.d / 2]; }
   for (let i = Math.floor((c.x - R) / CELL); i <= Math.floor((c.x + R) / CELL); i++) for (let j = Math.floor((c.z - R) / CELL); j <= Math.floor((c.z + R) / CELL); j++) { const k = key(i + 512, j + 512); (grid.get(k) || grid.set(k, []).get(k)).push(c); c.cells.push(k); } if (c.wall) walls.add(c); return c;
 }
 export function removeCollider(c) { walls.delete(c); for (const k of c.cells || []) { const a = grid.get(k), i = a.indexOf(c); if (i >= 0) a.splice(i, 1); } c.cells = []; }
@@ -113,16 +113,17 @@ export function around(x, z, r, fn) {
   seen.forEach(fn);
 }
 export const buildings = [];
-const pushBox = (o, r, x0, z0, x1, z1) => { const cx = Math.max(x0, Math.min(o.x, x1)), cz = Math.max(z0, Math.min(o.z, z1)); let dx = o.x - cx, dz = o.z - cz, d = dx * dx + dz * dz; if (d >= r * r) return false; if (d > 1e-8) { d = Math.sqrt(d); o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const a = o.x - x0, b = x1 - o.x, c = o.z - z0, e = z1 - o.z, m = Math.min(a, b, c, e); if (m === a) o.x = x0 - r; else if (m === b) o.x = x1 + r; else if (m === c) o.z = z0 - r; else o.z = z1 + r; } return true; };
+/** Стену передаём массивом: восемь отдельных чисел на вызов давали мегабайты мусора в секунду */
+const pushBox = (o, r, w) => { const x0 = w[0], z0 = w[1], x1 = w[2], z1 = w[3], cx = Math.max(x0, Math.min(o.x, x1)), cz = Math.max(z0, Math.min(o.z, z1)); let dx = o.x - cx, dz = o.z - cz, d = dx * dx + dz * dz; if (d >= r * r) return false; if (d > 1e-8) { d = Math.sqrt(d); o.x = cx + dx / d * r; o.z = cz + dz / d * r; } else { const a = o.x - x0, b = x1 - o.x, c = o.z - z0, e = z1 - o.z, m = Math.min(a, b, c, e); if (m === a) o.x = x0 - r; else if (m === b) o.x = x1 + r; else if (m === c) o.z = z0 - r; else o.z = z1 + r; } return true; };
 const _l = { x: 0, z: 0 };
 /** Выталкивает круг (p.x, p.z, r) из препятствий. skip — свой коллайдер. Возвращает true при касании. */
 export function collide(p, r, skip) {
   let hit = false; for (let it = 0; it < 2; it++) {
     for (const c of grid.get(key(Math.floor(p.x / CELL) + 512, Math.floor(p.z / CELL) + 512)) || []) {
       if (c === skip || c.off || c.gate && skip === 'me') continue; const dx = p.x - c.x, dz = p.z - c.z; if (c.r) { const R = c.r + r, d = dx * dx + dz * dz; if (d < R * R && d > 1e-8) { const q = R / Math.sqrt(d); p.x = c.x + dx * q; p.z = c.z + dz * q; hit = true; } }
-      else { _l.x = dx * c.k - dz * c.s; _l.z = dx * c.s + dz * c.k; if (pushBox(_l, r, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2)) { p.x = c.x + _l.x * c.k + _l.z * c.s; p.z = c.z - _l.x * c.s + _l.z * c.k; hit = true; } }
+      else { _l.x = dx * c.k - dz * c.s; _l.z = dx * c.s + dz * c.k; if (pushBox(_l, r, c.box)) { p.x = c.x + _l.x * c.k + _l.z * c.s; p.z = c.z - _l.x * c.s + _l.z * c.k; hit = true; } }
     }
-    for (const b of cellB(p.x, p.z) || []) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w[0], w[1], w[2], w[3])) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
+    for (const b of cellB(p.x, p.z) || []) { const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > b.R * b.R) continue; b.toLocal(p.x, p.z, _l); let h = false; for (const w of b.m.walls) if (pushBox(_l, r, w)) h = true; if (h) { b.toWorld(_l.x, _l.z, p); hit = true; } }
   }
   if (cell.on && under(p.z)) { p.x = Math.max(cell.x - cell.w + r, Math.min(cell.x + cell.w - r, p.x)); p.z = Math.max(cell.z - cell.d + r, Math.min(cell.z + cell.d - r, p.z)); return hit; }
   if (under(p.z)) { const b = buildings.reduce((a, q) => q.type === 'subway' && (!a || Math.abs(q.x - p.x) < Math.abs(a.x - p.x)) ? q : a, null); if (b) { p.x = Math.max(b.x - b.m.w / 2 - 1.6, Math.min(b.x + b.m.w / 2 + 1.6, p.x)); p.z = Math.max(b.z - b.m.d / 2 + .5, Math.min(b.z + b.m.d / 2 - .5, p.z)); } return hit; }
@@ -132,13 +133,13 @@ export function collide(p, r, skip) {
 }
 /** Где отрезок упрётся в стену: доля пути 0…1 (1 — чисто). low: 1 — и низкие заборы, 0 — высокие стены, -1 — только здания (свои бьют через бойницы) */
 export function cast(ax, az, bx, bz, low = 0, me) {
-  let t = 1; const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2, A = _a, D = _d;
-  for (const b of buildings) { if ((b.x - mx) ** 2 + (b.z - mz) ** 2 > (b.R + L) ** 2) continue; b.toLocal(ax, az, A); D.x = dx * b.k - dz * b.s; D.z = dx * b.s + dz * b.k; for (const w of b.m.walls) if (w[2] - w[0] < .42 || w[3] - w[1] < .42) t = Math.min(t, slab(A, D, w[0], w[1], w[2], w[3])); }
-  if (low >= 0) for (const c of walls) { if (c.wall < 2 && !low || c.gate && me || (c.x - mx) ** 2 + (c.z - mz) ** 2 > (c.R + L) ** 2) continue; const x = ax - c.x, z = az - c.z; A.x = x * c.k - z * c.s; A.z = x * c.s + z * c.k; D.x = dx * c.k - dz * c.s; D.z = dx * c.s + dz * c.k; t = Math.min(t, slab(A, D, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2)); }
+  let t = 1; const dx = bx - ax, dz = bz - az, L = Math.sqrt(dx * dx + dz * dz) / 2, mx = (ax + bx) / 2, mz = (az + bz) / 2, A = _a, D = _d;
+  for (const b of buildings) { if ((b.x - mx) ** 2 + (b.z - mz) ** 2 > (b.R + L) ** 2) continue; b.toLocal(ax, az, A); D.x = dx * b.k - dz * b.s; D.z = dx * b.s + dz * b.k; for (const w of b.m.walls) if (w[2] - w[0] < .42 || w[3] - w[1] < .42) t = Math.min(t, slab(A, D, w)); }
+  if (low >= 0) for (const c of walls) { if (c.wall < 2 && !low || c.gate && me || (c.x - mx) ** 2 + (c.z - mz) ** 2 > (c.R + L) ** 2) continue; const x = ax - c.x, z = az - c.z; A.x = x * c.k - z * c.s; A.z = x * c.s + z * c.k; D.x = dx * c.k - dz * c.s; D.z = dx * c.s + dz * c.k; t = Math.min(t, slab(A, D, c.box)); }
   return t;
 }
-const _a = {}, _d = {}, walls = new Set(), slab = (A, D, x0, z0, x1, z1) => {
-  let a = 0, b = 1; if (Math.abs(D.x) < 1e-9) { if (A.x < x0 || A.x > x1) return 1; } else { const p = (x0 - A.x) / D.x, q = (x1 - A.x) / D.x; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
+const _a = {}, _d = {}, walls = new Set(), slab = (A, D, w) => {
+  const x0 = w[0], z0 = w[1], x1 = w[2], z1 = w[3]; let a = 0, b = 1; if (Math.abs(D.x) < 1e-9) { if (A.x < x0 || A.x > x1) return 1; } else { const p = (x0 - A.x) / D.x, q = (x1 - A.x) / D.x; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); }
   if (Math.abs(D.z) < 1e-9) { if (A.z < z0 || A.z > z1) return 1; } else { const p = (z0 - A.z) / D.z, q = (z1 - A.z) / D.z; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); } return a <= b ? a : 1;
 };
 /** Есть ли прямая видимость: для выстрелов, ударов и слуха */
@@ -148,10 +149,12 @@ const cellB = (x, z) => { if (buildings.length !== nearN || buildings[nearN - 1]
 export const buildingAt = (x, z, pad = 0) => { const L = pad > 1 ? buildings : cellB(x, z); if (L) for (const b of L) { b.toLocal(x, z, _l); if (Math.abs(_l.x) < b.m.w / 2 + pad && Math.abs(_l.z) < b.m.d / 2 + pad) return b; } };
 
 // ---------- здание ----------
+/** Снаружи дом рисуется просто: без изнанки стен и обоев. Полный вид включается, когда вошли: на улице он стоил трети кадра */
+export function skinOf(m, inn) { if (m.userData.inn === inn) return m; m.userData.inn = inn; m.side = inn ? THREE.DoubleSide : THREE.FrontSide; if (inn && !LITE) m.defines.ROOMS = 1; else delete m.defines.ROOMS; m.needsUpdate = true; return m; }
 export class Building {
   constructor([id, type, x, z, deg, owner, name]) {
     Object.assign(this, { id, type, x, z, deg, owner, m: { ...KIT[type] }, fl: {}, level: 1, cond: owner ? 85 : 45 + Math.floor(hash(x, z) * 25), name: name || KIT[type].title, looted: {} }); const a = this.a = deg * Math.PI / 180; this.s = Math.sin(a); this.k = Math.cos(a); this.R = Math.hypot(this.m.w, this.m.d) / 2 + 1.2; this.y = heightAt(x, z);
-    const g = this.obj = new THREE.Group(); g.position.set(x, this.y, z); g.rotation.y = a; this.mat = worldMat({ cut: 1, std: { side: THREE.DoubleSide } }); this.shell = part(type, this.mat); this.roof = part(type + '_roof', this.mat); g.add(this.shell, this.roof); if (KIT[type + '_canopy']) { this.canopy = part(type + '_canopy', this.mat); g.add(this.canopy); } this.refresh(); g.updateMatrixWorld(true);
+    const g = this.obj = new THREE.Group(); g.position.set(x, this.y, z); g.rotation.y = a; this.mat = skinOf(worldMat({ cut: 1, std: { shadowSide: THREE.DoubleSide } }), false); this.shell = part(type, this.mat); this.roof = part(type + '_roof', this.mat); this.roof.renderOrder = -1; g.add(this.shell, this.roof); if (KIT[type + '_canopy']) { this.canopy = part(type + '_canopy', this.mat); g.add(this.canopy); } this.refresh(); g.updateMatrixWorld(true);
   }
   toLocal(x, z, o) { const dx = x - this.x, dz = z - this.z; o.x = dx * this.k - dz * this.s; o.z = dx * this.s + dz * this.k; return o; }
   toWorld(x, z, o) { o.x = this.x + x * this.k + z * this.s; o.z = this.z - x * this.s + z * this.k; return o; }
@@ -178,7 +181,7 @@ export class Building {
   /** Этажи: sh — высота, extra — достроено уровнями, floors — всего доступно (у многоэтажек есть и свои) */
   get sh() { return KIT[this.type + '_fl']?.sh || 0; } get extra() { return this.sh ? (this.level > 2) + (this.level > 4) + (this.sh > 2 && this.plus || 0) : 0; } get nat() { return this.sh > 2 ? KIT[this.type + '_fl'].nat : 1; } get floors() { return this.sh > 2 ? this.nat + this.extra : 1; }
   /** Деталь этажа i (0 — второй этаж). Нечётные повёрнуты: балконы с разных сторон */
-  storey(suf, i) { const m = part(this.type + suf, this.mat); m.position.y = this.m.h + i * this.sh; m.rotation.y = i % 2 ? Math.PI : 0; this.obj.add(m); m.updateMatrixWorld(true); return m; }
+  storey(suf, i) { const m = part(this.type + suf, this.mat); m.position.y = this.m.h + i * this.sh; m.rotation.y = i % 2 ? Math.PI : 0; m.renderOrder = -1; this.obj.add(m); m.updateMatrixWorld(true); return m; }
   /** Герой переходит на этаж f: снизу остаётся стопка этажей, сверху всё скрыто */
   setFloor(f) {
     this.at = f; for (const m of this.stack || []) m.removeFromParent(); this.stack = []; this.fls.forEach((m, i) => m.visible = i < f); for (let i = this.fls.length; i < f; i++) this.stack.push(this.storey('_fl', i)); if (this.fur) this.fur.visible = !f;
@@ -215,7 +218,7 @@ export class Building {
     if (this.mat.userData.u.uRoomN) Rooms.tint(this, D, this.floorH, q); if (this.dkey === key && this.deco) return; this.dkey = key; this.deco?.removeFromParent(); this.deco?.geometry.dispose(); this.deco = null; if (!D) return;
     const G = Facade.merge(D.items.map(([n, x, y, z, ry]) => [n, x, y, z, ry * Math.PI / 180])); if (!G) return; const g = this.deco = new THREE.Mesh(G, this.mat); g.castShadow = g.receiveShadow = true; g.position.y = f ? this.floorH : .06; g.rotation.y = q < 0 ? Math.PI : 0; this.obj.add(g); g.updateMatrixWorld(true);
   }
-  setInside(on, look) { if (this.at) this.setFloor(0); if (on) this.furnish(); if (this.fur) this.fur.visible = on; if (this.deco) this.deco.visible = on; this.cutaway = on; if (this.fac) this.fac.visible = !on; this.roof.visible = !on; for (const m of this.fls) m.visible = !on; if (this.up3) this.up3.visible = !on; if (this.up5) this.up5.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
+  setInside(on, look) { skinOf(this.mat, on); if (this.at) this.setFloor(0); if (on) this.furnish(); if (this.fur) this.fur.visible = on; if (this.deco) this.deco.visible = on; this.cutaway = on; if (this.fac) this.fac.visible = !on; this.roof.visible = !on; for (const m of this.fls) m.visible = !on; if (this.up3) this.up3.visible = !on; if (this.up5) this.up5.visible = !on; this.roof.castShadow = true; this.mat.userData.u.uCut.value = on ? look ? 2 : 1 : 0; if (this.canopy) this.canopy.visible = !this.under; }
   /** Башня между камерой и героем срезается сверху, чтобы улица была видна */
   slice(on, y, dt) { const u = this.mat.userData.u.uTop, full = this.obj.position.y + this.top; if (!on && u.value > 900) return; if (u.value > 900) u.value = full; u.value += ((on ? y : full + 1) - u.value) * Math.min(1, dt * 5); if (!on && u.value > full) u.value = 1e3; }
   get top() { return this._top ||= this.m.h + (this.nat - 1) * this.sh + this.extra * this.sh + 6; }
@@ -277,7 +280,7 @@ const chunkAt = (i, j) => chunks.get(ck(i, j)) || chunks.set(ck(i, j), { i, j, L
 function meshTerrain(c) {
   const S = 2, n = CH / S, N = n + 3, H = new Float32Array(N * N), cx = c.i * CH, cz = c.j * CH, P = [], Nn = [], W = [], I = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = heightAt(cx + (i - 1) * S, cz + (j - 1) * S);
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const o = (j + 1) * N + i + 1, x = cx + i * S, z = cz + j * S, h = H[o], nx = H[o - 1] - H[o + 1], nz = H[o - N] - H[o + N], l = Math.hypot(nx, 4, nz); P.push(x, h, z); Nn.push(nx / l, 4 / l, nz / l); W.push(Math.min(1, wild(x, z) + (h < WATER_Y + .7 ? 1 : 0))); if (i < n && j < n) { const a = j * (n + 1) + i; I.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); } }
-  if (holes.length) carve(cx, cz, P, Nn, W, I); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('aWild', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I); c.t?.geometry.dispose(); c.t?.removeFromParent(); c.t = new THREE.Mesh(g, ground0); c.t.receiveShadow = true; c.t.matrixAutoUpdate = false; c.g.add(c.t);
+  if (holes.length) carve(cx, cz, P, Nn, W, I); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('aWild', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I); c.t?.geometry.dispose(); c.t?.removeFromParent(); c.t = new THREE.Mesh(g, ground0); c.t.renderOrder = .5;   /* земля последней: под домами и кронами её не красим */ c.t.receiveShadow = true; c.t.matrixAutoUpdate = false; c.g.add(c.t);
 }
 /** Ямы в рельефе: каждый треугольник режется по четырём краям, внутренняя часть выбрасывается. Стены и дно рисует модель */
 const holes = []; const inHole = (x, z) => holes.some(h => { const X = x - h.x, Z = z - h.z, u = h.c * X - h.s * Z, v = h.s * X + h.c * Z; return Math.abs(u) < h.w + .15 && v > h.z0 - .15 && v < h.z1 + .15; });
@@ -291,17 +294,18 @@ function carve(cx, cz, P, N, W, I) {
       for (const e of E) { const out = [], inn = []; T.forEach((a, j) => { const b = T[(j + 1) % T.length], p = side(e, a), q = side(e, b); (p >= 0 ? out : inn).push(a); if (p >= 0 !== q >= 0) { const m = mid(a, b, p / (p - q)); out.push(m); inn.push(m); } }); for (let j = 1; j + 1 < out.length; j++) I.push(out[0], out[j], out[j + 1]); T = inn; if (T.length < 3) break; } }
   }
 }
-function buildChunk(c) { c.g = new THREE.Group(); c.g.userData.still = 1; c.g.matrixAutoUpdate = false; root.add(c.g); if (Math.max(Math.abs(c.i * CH + CH / 2), Math.abs(c.j * CH + CH / 2)) < HALF + CH * 1.5) meshTerrain(c); for (const b of c.L) flush(b, c.g); }
+function buildChunk(c) { c.g = new THREE.Group(); c.g.userData.still = 1; c.g.matrixAutoUpdate = false; root.add(c.g); if (Math.max(Math.abs(c.i * CH + CH / 2), Math.abs(c.j * CH + CH / 2)) < HALF + CH * 1.5) meshTerrain(c); for (const b of c.L) flush(b); }
 /** Показать куски вокруг (x, z); all — собрать всё сразу, иначе не больше двух за кадр */
 /** С какого расстояния виден фасад со всеми мелочами */
 const FACE = FAST ? 52 : 78;
 export function stream(x, z, r = 96, all) {
   let left = all ? 1e9 : 2; const R = r + CH / 2, i0 = Math.floor((x - r) / CH), i1 = Math.floor((x + r) / CH), j0 = Math.floor((z - r) / CH), j1 = Math.floor((z + r) / CH), want = []; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = Math.max(Math.abs(i * CH + CH / 2 - x), Math.abs(j * CH + CH / 2 - z)); if (d < R) want.push([d, chunkAt(i, j)]); }
-  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); if (wideOn) for (const b of c.L) far(b); } on.add(c); } for (const c of chunks.values()) if (c.g) c.g.visible = on.has(c); let one = all ? 99 : 1; for (const b of buildings) { b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6; if (!KIT.x_ac || LITE && !b.fac) continue; const d = Math.hypot(b.x - x, b.z - z); if (!b.fac && d < FACE && one-- > 0) b.face(1); else if (b.fac && d > FACE + 14) b.face(0); }
+  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); } on.add(c); } for (const c of chunks.values()) if (c.g) c.g.visible = on.has(c); if (on.size !== shown.length || shown.some(c => !on.has(c))) { shown = [...on]; stale = 1; } let one = all ? 99 : 1; for (const b of buildings) { b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6; if (!KIT.x_ac?.ok || LITE && !b.fac) continue; const d = Math.hypot(b.x - x, b.z - z); if (!b.fac && d < FACE && one-- > 0) b.face(1); else if (b.fac && d > FACE + 14) b.face(0); }
 }
 /** Дальний вид на деревню: мелочь под ногами не видна, тень бросает только крупное */
-export let wideOn = 0; export function wide(on) { wideOn = on; for (const c of chunks.values()) if (c.g) for (const b of c.L) far(b); }
-function far(b) { if (!b.mesh) return; const s = KIT[b.name].sz || [1, 1, 1], q = Math.max(...s); b.mesh.visible = !wideOn || q > .85 && !LOW.test(b.name); b.mesh.castShadow = !LOW.test(b.name) && (!wideOn || s[1] > 2.4); }
+export let wideOn = 0; /** Пришли поздние модели: россыпь пересобрать, обстановку домов переставить */
+export const fresh = () => { stale = 1; Rooms.forget(); for (const b of buildings) if (b.fur) b.furnish(); };
+export function wide(on) { wideOn = on; stale = 1; }
 /** Дом на склоне: земля под ним выше пола хотя бы в одном углу */
 const sloped = b => Array.from({ length: 25 }, (_, i) => [i % 5 / 2 - 1, (i / 5 | 0) / 2 - 1]).some(([p, q]) => { const o = b.toWorld(p * b.m.w / 2.1, q * b.m.d / 2.1, {}); return Math.abs(heightAt(o.x, o.z) - b.y) > .05; });
 /** Ровная площадка под новым домом: земля подтягивается к его высоте */
@@ -347,7 +351,7 @@ function roadDetails(scene, r) {
     }
   }
   if (!P.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(I);
-  const m = roadDetails.m ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, depthWrite: false });
+  /* плоская разметка рисуется в один проход: два прохода заставляли three.js каждый кадр заново подбирать шейдер */ const m = roadDetails.m ||= new THREE.MeshStandardMaterial({ forceSinglePass: true, vertexColors: true, roughness: .9, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide, depthWrite: false });
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); } float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }').replace('#include <color_fragment>', '#include <color_fragment>\nvec2 wp = mat2(.8, .6, -.6, .8) * vW.xz, wq = mat2(.28, .96, -.96, .28) * vW.xz; float wr = vn(wp * .7) * .4 + vn(wq * 4.3) * .3 + vn(wp * 13.) * .18 + vn(wq * 34.) * .12; diffuseColor.a = .82 * smoothstep(.3, .62, wr) * (.7 + .3 * vn(wp * 40.));'); };
   const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.renderOrder = 1; scene.add(q);
   if (!cu.P.length) return; const c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(cu.P, 3)); c.setAttribute('normal', new THREE.Float32BufferAttribute(cu.N, 3)); c.setIndex(cu.I); const cm = new THREE.Mesh(c, roadDetails.c ||= new THREE.MeshStandardMaterial({ color: '#8f8a80', roughness: .95, side: THREE.DoubleSide })); cm.receiveShadow = true; scene.add(cm);
@@ -364,7 +368,10 @@ function put(name, x, z, o = {}) { name = Facade.local(name, x, z);
   if (o.kind) { const n = { id: ++uid, x, z, kind: o.kind, name, hp: o.hp ?? 3, max: o.hp ?? 3, e, r: e.c ? e.c.R : .5 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   return e;
 }
-const setM = (e, k = e.k ?? 1, fall = 0) => { e.k = k; if (!e.b.mesh) return; _q.setFromAxisAngle(UP, e.a); if (fall || e.tilt) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), fall || e.tilt)); _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(.0001, e.s * k))); e.b.mesh.setMatrixAt(e.i, _m); e.b.mesh.instanceMatrix.needsUpdate = true; };
+const setM = (e, k = e.k ?? 1, fall = 0) => {
+  e.k = k; const b = e.b, i = e.i; if (!b.M) return; _q.setFromAxisAngle(UP, e.a); if (fall || e.tilt) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), fall || e.tilt)); _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(.0001, e.s * k))); _m.toArray(b.M, i * 16); b.P[i * 4] = e.x; b.P[i * 4 + 1] = e.y; b.P[i * 4 + 2] = e.z; b.P[i * 4 + 3] = k > 0 ? e.s * k : 0;
+  const at = b.at[i], q = b.pool; if (at >= 0 && q) { _m.toArray(q.M, at * 16); const m = q.mesh.instanceMatrix; m.addUpdateRange(at * 16, 16); m.needsUpdate = true; } else if (k > 0) stale = 1;
+};
 /** Всё, что стоит россыпью ближе r: и с преградой, и без неё */
 export function entries(x, z, r, fn) { for (let i = Math.floor((x - r) / CH); i <= Math.floor((x + r) / CH); i++) for (let j = Math.floor((z - r) / CH); j <= Math.floor((z + r) / CH); j++) for (const b of chunks.get(ck(i, j))?.L || []) for (const e of b.L) if (Math.abs(e.x - x) < r && Math.abs(e.z - z) < r) fn(e); }
 export const transformNode = (n, k, fall) => setM(n.e, k, fall);
@@ -374,8 +381,33 @@ const wreckMat = worldMat({ car: 1 }); wreckMat.userData.u.uDamage.value = .62; 
 const special = { wreck: wreckMat, good: goodMat };
 /** Низкая мелочь тени не бросает: её не видно, а рисовать пришлось бы дважды */
 const LOW = /^(grass|tramrail|debris|bloom|weed|fern|twigs|mushroom|sapling|manhole|body)/;
-function flush(b, scene) {
-  { const cols = b.L.some(e => e.col), k = (b.mk === 'prop' && KIT[b.name].sz[1] < 1.3 ? 'low' : b.mk) + (cols ? '#c' : '#i'), m = special[b.mk] || mat(k), me = b.mesh = new THREE.InstancedMesh(KIT[b.name].g, m, b.L.length); me.customDepthMaterial = depthOf(k); me.castShadow = !LOW.test(b.name); me.receiveShadow = true; b.L.forEach((e, i) => { setM(e); if (cols) me.setColorAt(i, _c.set(e.col || '#ffffff')); }); me.boundingSphere = null; me.computeBoundingSphere(); me.matrixAutoUpdate = false; scene.add(me); }
+/** Кусок карты хранит матрицы своих вещей. На экран они идут через общие списки: в списке только то, что видно сейчас или бросает видимую тень */
+function flush(b) {
+  const n = b.L.length; b.M = new Float32Array(n * 16); b.P = new Float32Array(n * 4); b.at = new Int32Array(n).fill(-1); b.O = Uint32Array.from(b.L.keys()).sort((p, q) => b.L[q].x + b.L[q].z - b.L[p].x - b.L[p].z);   // ближние к камере первыми: видеокарта не красит то, что закрыто
+  if (b.L.some(e => e.col)) { b.C = new Float32Array(n * 3); b.L.forEach((e, i) => _c.set(e.col || '#ffffff').toArray(b.C, i * 3)); } b.L.forEach(e => setM(e)); stale = 1;
+}
+const pools = new Map(); let farOn = false, stale = 1, shown = [], used = []; const cut = { p: new THREE.Vector3(1e9), d: new THREE.Vector3(), x: 0, y: 0, t: 0 }, _f = new THREE.Frustum(), _dir = new THREE.Vector3();
+function pool(b) {
+  const k = (b.mk === 'prop' && KIT[b.name].sz[1] < 1.3 ? 'low' : b.mk) + (b.C ? '#c' : '#i'), id = b.name + '|' + k; let q = pools.get(id); if (q) return q; const z = KIT[b.name].sz, big = Math.max(...z);
+  pools.set(id, q = { name: b.name, k, mk: b.mk, col: !!b.C, n: 0, cap: 0, h: z[1], r: KIT[b.name].g.boundingSphere?.radius || big, cast: !LOW.test(b.name), wide: big > .85 && !LOW.test(b.name) }); grow(q, 64); return q;
+}
+function grow(q, cap) {
+  const M = new Float32Array(cap * 16), C = q.col ? new Float32Array(cap * 3) : null; if (q.M) M.set(q.M); if (q.C) C.set(q.C); for (const m of [q.mesh, q.pre]) if (m) { m.removeFromParent(); m.dispose(); } Object.assign(q, { M, C, cap }); const two = q.mk === 'leaf', me = q.mesh = new THREE.InstancedMesh(KIT[q.name].g, special[q.mk] || mat(q.k + (two ? 'd' : '')), 0);
+  me.instanceMatrix = new THREE.InstancedBufferAttribute(M, 16); me.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (C) { me.instanceColor = new THREE.InstancedBufferAttribute(C, 3); me.instanceColor.setUsage(THREE.DynamicDrawUsage); } me.customDepthMaterial = depthOf(q.k); me.receiveShadow = true; me.frustumCulled = me.matrixAutoUpdate = false; me.userData.still = 1; root.add(me);
+  if (two) { const p = q.pre = new THREE.InstancedMesh(KIT[q.name].g, mat(q.k + 'p'), 0); p.instanceMatrix = me.instanceMatrix; if (C) p.instanceColor = me.instanceColor; p.frustumCulled = p.matrixAutoUpdate = false; p.userData.still = 1; p.renderOrder = -2; root.add(p); }
+}
+/** Пересобрать списки, когда камера сдвинулась. h — высота обзора: чем она больше, тем реже пересборка и шире запас по краям */
+export function cull(cam, h, t) {
+  const E = cam.projectionMatrix.elements, mv = Math.max(1.6, h * .06); _dir.setFromMatrixColumn(cam.matrixWorld, 2); if (!stale && cut.p.distanceToSquared(cam.position) < mv * mv && cut.d.dot(_dir) > .9996 && cut.x === E[0] && cut.y === E[5] && t - cut.t < 2) return;
+  stale = 0; farOn = h > (farOn ? 26 : 30); cut.p.copy(cam.position); cut.d.copy(_dir); cut.x = E[0]; cut.y = E[5]; cut.t = t; _m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); _f.setFromProjectionMatrix(_m); const F = _f.planes, S = U.uSunD.value, k = Math.min(2.4, 1 / Math.max(.05, S.y)), pad = mv * 1.35 + .4;
+  const see = (x, y, z, r) => { for (let i = 0; i < 6; i++) { const p = F[i], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -r) return false; } return true; };
+  for (const b of used) b.at.fill(-1); used.length = 0; for (const q of pools.values()) q.n = 0;
+  for (const c of shown) { if (!see(c.i * CH + 24, cam.position.y * .1, c.j * CH + 24, 60)) continue; for (const b of c.L) {
+    if (!b.M) continue; const q = b.pool ||= pool(b); if (wideOn && !q.wide) continue; const cast = q.cast && (!wideOn || q.h > 2.4), P = b.P, O = b.O; used.push(b);
+    for (let o = 0; o < O.length; o++) { const i = O[o], s = P[i * 4 + 3]; if (!s) continue; const x = P[i * 4], y = P[i * 4 + 1] + q.h * s * .5, z = P[i * 4 + 2], r = q.r * s + pad; if (!see(x, y, z, r) && !(cast && see(x - S.x * k * q.h * s, y - q.h * s * .5, z - S.z * k * q.h * s, r))) continue;
+      if (q.n === q.cap) grow(q, q.cap * 2); const at = q.n++; b.at[i] = at; for (let u = at * 16, v = i * 16, e = u + 16; u < e;) q.M[u++] = b.M[v++]; if (q.C) { q.C[at * 3] = b.C[i * 3]; q.C[at * 3 + 1] = b.C[i * 3 + 1]; q.C[at * 3 + 2] = b.C[i * 3 + 2]; } }
+  } }
+  for (const q of pools.values()) { const m = q.mesh, G = FAST || farOn ? light(q.name) : KIT[q.name].g; if (m.geometry !== G) m.geometry = G; m.count = q.n; m.visible = q.n > 0; if (q.pre) { q.pre.geometry = m.geometry; q.pre.count = q.n; q.pre.visible = m.visible; } m.castShadow = q.cast && (!wideOn || q.h > 2.4); if (!q.n) continue; const A = m.instanceMatrix; A.clearUpdateRanges(); A.addUpdateRange(0, q.n * 16); A.needsUpdate = true; if (q.C) { const C = m.instanceColor; C.clearUpdateRanges(); C.addUpdateRange(0, q.n * 3); C.needsUpdate = true; } }
 }
 const _c = new THREE.Color();
 

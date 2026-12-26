@@ -16,7 +16,7 @@ export function burst(x, y, z, n, col, v = 3, size = .1) {
   for (let i = 0; i < n; i++) { const a = random() * 6.28, k = v * (.3 + random() * .8), s = size * (.5 + random()); bits[bi] = { x, y, z, vx: sin(a) * k, vz: cos(a) * k, vy: v * (.5 + random() * .8), r: random() * 6, w: 6 + random() * 14, t: 2.4 + random() * 1.6, sx: s * (.4 + random() * .4), sy: s * .35, sz: s * (.8 + random() * 1.1) }; mesh.setColorAt(bi, _c.setRGB(...col).multiplyScalar(.75 + random() * .5)); bi = (bi + 1) % N; } mesh.instanceColor.needsUpdate = true;
 }
 function wake(e, vx, vz, vy = 0) {
-  const L = loose(e); if (!L || e.down) return; const g = e.b.mesh?.boundingSphere; if (g && !e.b.wide) { e.b.wide = 1; g.radius += 14; }
+  const L = loose(e); if (!L || e.down) return;
   if (L.up) { const f = vx * sin(e.a) + vz * cos(e.a); e.down = 1; e.fall = { t: .02, v: .5 + min(3, hypot(vx, vz) * .25), s: f < 0 ? -1 : 1 }; if (e.c) W.removeCollider(e.c); e.c = null; for (const l of W.lamps) if (hypot(l.x - e.x, l.z - e.z) < 2.4) l.on = false; const wood = /wood|pole/.test(e.b.name); burst(e.x, e.y + .5, e.z, 6, wood ? [.45, .32, .2] : [.5, .5, .52], 2.5); }
   else { e.v ||= { x: 0, z: 0, y: 0, w: 0 }; e.v.x += vx; e.v.z += vz; e.v.y = max(e.v.y, vy); e.v.w += (random() - .5) * hypot(vx, vz) * .5; } awake.add(e);
 }

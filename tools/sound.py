@@ -149,9 +149,37 @@ def world():
     f = 28; s = 40 / f; t = T(s); ph = (t * f) % 1; k = np.floor(t * f).astype(int) % 4; w = np.exp(-ph * 5) * np.array([1, .82, .93, .76])[k]; yield 'engine', norm(np.tanh(2.2 * (lp(noise(s), 900) * w * 1.2 + np.sin(PI2 * f * t) * .9 + np.sin(PI2 * f * 2 * t + 1) * .6 + np.sin(PI2 * f * .5 * t) * .5 + np.sin(PI2 * f * 3 * t) * .25)), .7)
     s = 3.1; yield 'fire', loop(lp(noise(s), 380) * .8 + bp(noise(s), 1500, 7000) * (lp((R.random(N(s)) > .9994) * 60., 300) + .02) * 2); s = 1.7; t = T(s); yield 'flies', loop(sum(np.sin(glide(f + 14 * lp(noise(s), 3) * 12, s)) * (.6 + lp(noise(s), 2) * 9) for f in (178, 203, 231)))
 
+# ---------- птицы, лягушки, насекомые ----------
+def chirp(f, s, v=1, h=.25, buzz=0):   # свист птичьей гортани: высота бежит по точкам f, h — вторая гармоника, buzz — дрожь
+    t = T(s); ph = glide(f, s); x = np.sin(ph) + h * np.sin(2 * ph) + h * h * np.sin(3 * ph); return x * np.hanning(N(s)) ** .6 * (1 - buzz * (.5 + .5 * np.sin(PI2 * 47 * t))) * v
+def fauna():
+    u = R.uniform
+    for i in range(2): h = u(400, 440); yield f'coo{i}', fade(norm(lp(mix(*[(a, voice(d, [h * k, h * k * 1.12, h * k * .92], [U, U, U], .02, .06, [0, 1, 1, 0]) * v) for a, d, k, v in ((0, .28, .9, .6), (.32, .62, 1, 1), (1.02, .3, .86, .6))]), 1300)), .01, .1)
+    for i in range(2): yield f'gullcry{i}', norm(mix(*[(a, voice(d, [760 * k, 1180 * k, 1040 * k, 700 * k], [E, A, A, O], .05, .2, [.2, 1, .8, 0], 0, 2) * v) for a, d, k, v in ((0, .5, 1, 1), (.58, .26, .94, .9), (.88, .24, .92, .8), (1.16, .22, .9, .6))]))
+    for i in range(4): yield f'tweet{i}', norm(mix(*[(j * u(.15, .2) + u(0, .03), chirp([u(3300, 3900), u(4300, 5200), u(2900, 3500)], u(.05, .09), u(.6, 1), .3, .3)) for j in range(3 + i % 3)]), .7)   # воробей
+    for i in range(2): k = u(.96, 1.04); yield f'tit{i}', norm(mix(*[(j * .36 + a, chirp([f * k, f * k * .985], d, v, .08)) for j in range(3) for a, f, d, v in ((0, 5600, .11, 1), (.15, 4100, .15, .85))]), .6)
+    yield 'finch', fade(norm(mix((0, chirp([2350, 2250, 1980], .42, 1, .1)), (.6, chirp([2300, 2200, 1900], .46, .8, .1)))), .02, .1) * .6
+    for i in range(2): yield f'magpie{i}', norm(mix(*[(j * u(.082, .094), voice(.075, [u(1000, 1150), 900], [A, E], .5, 1.4, [.3, 1, 0], .4, 4) * u(.7, 1)) for j in range(9 + i * 4)]))
+    yield 'owl', fade(norm(tail(mix((0, voice(.55, [355, 390, 365], [U, U, U], .01, .08, [0, 1, .9, 0])), (.95, voice(.14, [350, 370], [U, U], .01, .08, [0, 1, 0]) * .5), (1.2, voice(1.1, [360, 400, 380, 350], [U, U, U, U], .05, .08, [0, .8, 1, .7, 0]))), .9, .6)), .01, .4)
+    yield 'peck', norm(mix(*[(.043 * j + .0004 * j * j, (ring(noise(.05) * dec(.05, .0016), u(840, 900), 11) * 3 + bp(noise(.05), 900, 3800) * dec(.05, .003)) * (1 - .028 * j)) for j in range(20)]))
+    for i in range(2): h = u(215, 250); yield f'quack{i}', norm(mix(*[(j * .21, voice(.17, [h * 1.1, h * 1.25, h * .9], [E, A, E], .12, .2, [.4, 1, 0], .6, 4) * (1 - j * .14)) for j in range(3 + i)]))
+    for i in range(2): h = u(330, 390); yield f'honk{i}', norm(tail(mix((0, voice(.16, [h, h * 1.2], [O, A], .1, .2, [.4, 1, 0], .5, 3)), (.17, voice(.26, [h * 1.5, h * 1.7, h * 1.3], [A, E, A], .1, .2, [.4, 1, .6, 0], .5, 3))), .6, .4))
+    yield 'swallow', norm(mix(*[(u(0, 1.5), chirp([u(2900, 6200) for _ in range(4)], u(.05, .13), u(.4, 1), .2, .4)) for _ in range(20)]), .6)
+    yield 'stork', norm(mix(*[(.071 * j - .0006 * j * j, (ring(noise(.05) * dec(.05, .0012), u(1500, 1750), 8) * 3) * np.interp(j, [0, 5, 16, 22], [.4, 1, .9, .3])) for j in range(22)]))
+    yield 'hawk', fade(norm(tail(voice(1.05, [2100, 2650, 2500, 1900], [E, I, I, E], .06, .35, [.1, 1, .85, .5, 0], 0, 2) + .5 * chirp([2150, 2700, 2500, 1900], 1.05), .6, .5)), .01, .2)
+    yield 'heron', voice(.42, [210, 260, 190], [A, A, O], .6, .9, [.4, 1, .7, 0], .9, 4)
+    yield 'zhora', norm(tail(mix((0, voice(.3, [300, 340, 320], [U, O, U], .03, .1, [0, 1, 0])), *[(.42 + j * .2, voice(.15, [400 - j * 16, 330 - j * 14], [O, A], .1, .35, [.2, 1, 0], .4, 2)) for j in range(6)]), .8, .5))
+    for i in range(3): h = u(500, 680); s = .32; t = T(s); yield f'frog{i}', fade(norm(bp(np.sign(np.sin(PI2 * h * t)) * (np.sin(PI2 * u(34, 42) * t) > .1) + noise(s) * .1, 500, 2600) * np.interp(t, [0, .05, .26, s], [0, 1, 1, 0])), .005, .03)
+    s = 1.3; t = T(s); yield 'cricket', fade(norm(np.sin(PI2 * 4350 * t) * np.maximum(0, np.sin(PI2 * 27 * t)) ** 2 * (((t * 2.6) % 1) < .62)), .01, .05) * .5
+    s = 1.8; yield 'gnat', fade(norm(np.sin(glide([610, 640, 600, 660, 620], s)) + .5 * np.sin(2 * glide([610, 640, 600, 660, 620], s))) * np.interp(T(s), [0, .8, s], [.1, 1, .05]), .1, .3) * .5
+    s = 1.5; yield 'bees', fade(norm(np.tanh(2 * sum(np.sin(glide(f + 160 * lp(noise(s), 3), s)) for f in (208, 226, 247)))) * np.interp(T(s), [0, .5, s], [.2, 1, .1]), .1, .3) * .7
+    for i in range(2): yield f'splash{i}', fade(norm(mix((0, bp(noise(.5), 500, 4200) * dec(.5, .09)), (.02, lp(noise(.3), 600) * dec(.3, .05) * 1.4), *[(u(.05, .5), np.sin(glide([u(500, 900), u(1000, 1700)], .05)) * np.hanning(N(.05)) * u(.1, .35)) for _ in range(9)])), .002, .1)
+    yield 'squeak', norm(mix(*[(j * .13, chirp([u(2600, 3200), u(3600, 4400), u(3000, 3400)], .08, 1, .4, .2)) for j in range(3)]), .7)
+    yield 'wings', fade(norm(mix(*[(j * .085, bp(noise(.09), 350, 2600) * np.hanning(N(.09)) * (1 - j * .08)) for j in range(9)])), .003, .05)
+
 def sfx():
     os.makedirs(OUT, exist_ok=True); y = [np.zeros(N(.1)), [.95], np.zeros(N(.15))]; at = N(.25) + 1; J = {}
-    for G in (shots, mech, hits, voices, steps, world):
+    for G in (shots, mech, hits, voices, steps, world, fauna):
         for k, x in G():
             x = np.nan_to_num(x); e = np.abs(x) > .004; x = x[:len(e) - np.argmax(e[::-1])]; rms = np.sqrt(np.mean(x[:N(.35)] ** 2)); x = x * min(1, .93 / np.abs(x).max()); assert rms > .005, k; J[k] = [round((at - N(.1)) / SR, 4), round(len(x) / SR, 4)]; pad = np.zeros(N(.06)); y += [x, pad]; at += len(x) + len(pad)
     save(np.concatenate(y), 'sfx', 1, 96, 44100); json.dump(J, open(os.path.join(OUT, 'sfx.json'), 'w'), separators=(',', ':')); print('sfx', len(J), 'звуков', round(at / SR), 'с')
