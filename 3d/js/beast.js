@@ -44,7 +44,7 @@ function spawn() {
   const lakes = W.LAKES.some(([a, b, q]) => hypot(a - x, b - z) < q + 45), k = S.day > 4 && random() < .05 ? 'bear' : night ? S.day > 1 && random() < .5 ? 'wolf' : random() < .45 ? 'fox' : random() < .5 ? 'hedgehog' : 'hare' : lakes && random() < .25 ? 'moose' : ['deer', 'deer', 'hare', 'hare', 'boar', 'fox', 'squirrel', 'squirrel'][random() * 8 | 0]; if (count(k) || k === 'hedgehog' && Season.winter()) return; const [p, q] = KIND[k].pack, n = p + (random() * (q - p + 1) | 0), young = /deer|boar|moose/.test(k) && (Season.now() === 3 || Season.now() === 0) && random() < .6; let lead = null;
   for (let i = 0; i < n + (young ? 1 : 0); i++) { const X2 = x + (random() - .5) * 5, Z2 = z + (random() - .5) * 5; if (!wild(X2, Z2)) continue; const b = add(k, X2, Z2, { kid: young && i === n ? 1 : 0, sick: S.day > 6 && /deer|boar|hare|moose/.test(k) && random() < .07 ? 1 : 0 }); b.lead = lead; lead ||= b; if (k === 'squirrel') b.tree = tree(b); }
 }
-const TREE = /^(pine|birch|oak)\d$/; function tree(b) { let t = null, d = 1e9; W.entries(b.x, b.z, 16, e => { if (!TREE.test(e.b.name) || (e.k ?? 1) <= 0) return; const q = hypot(e.x - b.x, e.z - b.z); if (q < d) { d = q; t = e; } }); return t; }
+const TREE = /^(pine|sosna|larch|birch|aspen|oak|maple|rowan|willow|apple)\d$/; function tree(b) { let t = null, d = 1e9; W.entries(b.x, b.z, 16, e => { if (!TREE.test(e.b.name) || (e.k ?? 1) <= 0) return; const q = hypot(e.x - b.x, e.z - b.z); if (q < d) { d = q; t = e; } }); return t; }
 const say = (b, v = 1) => { b.c = 9 + random() * 22; if (b.K.snd) X.snd(b.K.snd, v, b); };
 const near = (b, r) => list.filter(q => q.k === b.k && q.hp > 0 && dist(q, b) < r);
 /** Стадо срывается в одну сторону, за вожаком */

@@ -60,7 +60,7 @@ const yard = (x, z) => abs(x) < W.HALF - 14 && abs(z) < W.HALF - 14 && !W.buildi
 function spot(o, r0, r1, ok = good) { for (let i = 0; i < 16; i++) { const a = random() * 6.28, r = rnd(r0, r1), x = o.x + sin(a) * r, z = o.z + cos(a) * r; if (ok(x, z)) return { x, z }; } return null; }
 const lakeAt = (o, r0, r1) => W.ice.on ? null : spot(o, r0, r1, (x, z) => abs(x) < W.HALF && abs(z) < W.HALF && W.heightAt(x, z) < W.WATER_Y - .35 && W.inLake(x, z)), shore = (o, r0, r1) => spot(o, r0, r1, (x, z) => { const y = W.heightAt(x, z) - W.WATER_Y; return y > -.12 && y < .5 && W.LAKES.some(([a, b, r, k]) => abs(hypot((x - a) * (k || 1), z - b) - r) < 9); });
 const ring = (o, n, r = 2.6) => Array.from({ length: n }, () => { const a = random() * 6.28, d = .4 + random() * r, x = o.x + sin(a) * d, z = o.z + cos(a) * d; return { x, z, y: ground(x, z) }; });
-const TREE = /^(pine|birch|oak|dead)\d$/; /** Ближайшее дерево, с разбросом, чтобы не садиться всегда на одно */
+const TREE = /^(pine|sosna|larch|birch|aspen|oak|maple|rowan|willow|apple|dead)\d$/; /** Ближайшее дерево, с разбросом, чтобы не садиться всегда на одно */
 function tree(o, r) { let best = null, D0 = 1e9; W.entries(o.x, o.z, r, t => { if (!TREE.test(t.b.name) || (t.k ?? 1) <= 0) return; const d = dist(t, o) + random() * 5; if (d < D0) { D0 = d; best = t; } }); return best; }
 /** Места на возвышении: конёк крыши, забор, макушка дерева, ствол */
 function roost(kind, o, n) {

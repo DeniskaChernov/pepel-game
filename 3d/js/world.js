@@ -364,7 +364,10 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vect
 export const nodes = new Map();        // ресурсы: дерево, камень, куст, машина, мусор …
 let uid = 0;
 /** Ставит деталь. o: {a, s, col, kind, hp, ck: материал, tilt} */
-function put(name, x, z, o = {}) { name = Facade.local(name, x, z);
+/** Какое именно дерево выросло: решает место, а не случай, поэтому номера находок в старых сохранениях не сдвигаются */
+const KINDRED = { pine1: h => h < .30 ? 'sosna1' : h < .40 ? 'larch1' : 0, pine2: h => h < .34 ? 'sosna1' : 0, birch1: h => h < .34 ? 'aspen1' : h < .48 ? 'rowan1' : 0, birch2: (h, wet) => wet ? 'willow1' : h < .16 ? 'aspen1' : 0, oak1: (h, wet, town) => town && h < .4 ? 'apple1' : h < .5 ? 'maple1' : 0 };
+const kindred = (n, x, z) => { const k = !FAR && KINDRED[n]?.(hash(x * 1.31 + 7, z * .77), LAKES.some(([a, b, r, q]) => Math.hypot((x - a) * (q || 1), z - b) < r + 13), inTown(x, z)); return k && KIT[k] ? k : n; };
+function put(name, x, z, o = {}) { name = kindred(Facade.local(name, x, z), x, z);
   const k = KIT[name], mk = o.mat || 'prop', ci = Math.floor(x / CH), cj = Math.floor(z / CH), id = `${name}|${mk}|${ci}|${cj}`; let b = batch.get(id); if (!b) { batch.set(id, b = { id, name, mk, L: [] }); chunkAt(ci, cj).L.push(b); } const a = o.a ?? 0, s = o.s ?? 1, e = { x, z, y: o.y ?? heightAt(x, z), a, s, col: o.col, b, i: b.L.length, tilt: o.tilt }; b.L.push(e);
   if (!o.ghost) { if (k.box) e.c = addCollider({ x: x + (k.box[2] || 0) * Math.sin(a) * s, z: z + (k.box[2] || 0) * Math.cos(a) * s, w: k.box[0] * s, d: k.box[1] * s, a, h: k.sz[1] }); else if (k.r) e.c = addCollider({ x, z, r: k.r * s, h: k.sz[1] }); else if (k.L) e.c = addCollider({ x, z, w: k.W, d: k.L, a, h: 1.6 }); if (e.c) e.c.e = e; }
   if (o.kind) { const n = { id: ++uid, x, z, kind: o.kind, name, hp: o.hp ?? 3, max: o.hp ?? 3, e, r: e.c ? e.c.R : .5 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
