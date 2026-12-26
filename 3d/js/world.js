@@ -76,7 +76,7 @@ export const inLake = (x, z) => !onDeck(x, z) && lake(x, z), lake = (x, z) => he
 const pads = [];
 // ---------- рельеф дальних краёв: большие холмы вдали от домов, берега островов, конус вулкана ----------
 const SEA = FAR?.sea, V = FAR?.volc, GN = 125, lerp = (a, b, k) => a + (b - a) * k;
-const big = FAR && (() => { const A = new Float32Array(GN * GN); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = (i - 62) * 8, z = (j - 62) * 8; let c = 1; for (const q of SITES) if (!under(q[3])) c = Math.min(c, ss(13, 74, Math.hypot(q[2] - x, q[3] - z))); for (const [a, b, q, k] of LAKES) c = Math.min(c, ss(q * 1.1, q * 1.1 + 50, Math.hypot((x - a) * k, z - b))); A[j * GN + i] = c * FAR.hill * Math.max(0, (vnoise(x * .0085 + 5, z * .0085 + 2) - .36) * 1.5 + (vnoise(x * .021, z * .021 + 9) - .5) * .5); } return A; })();
+const big = FAR && (() => { const A = new Float32Array(GN * GN); for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = (i - 62) * 8, z = (j - 62) * 8; let c = 1; for (const q of SITES) if (!q[7] && !under(q[3])) c = Math.min(c, ss(13, 74, Math.hypot(q[2] - x, q[3] - z))); for (const [a, b, q, k] of LAKES) c = Math.min(c, ss(q * 1.1, q * 1.1 + 50, Math.hypot((x - a) * k, z - b))); A[j * GN + i] = c * FAR.hill * Math.max(0, (vnoise(x * .0085 + 5, z * .0085 + 2) - .36) * 1.5 + (vnoise(x * .021, z * .021 + 9) - .5) * .5); } return A; })();
 const hills = (x, z) => { const u = Math.min(GN - 1.01, Math.max(0, x / 8 + 62)), v = Math.min(GN - 1.01, Math.max(0, z / 8 + 62)), i = u | 0, j = v | 0, o = j * GN + i; return lerp(lerp(big[o], big[o + 1], u - i), lerp(big[o + GN], big[o + GN + 1], u - i), v - j); };
 const landAt = (x, z) => { let q = 0; const n = vnoise(x * .028, z * .028) - .5, m = (vnoise(x * .11, z * .11) - .5) * 6; for (const [a, b, R, k] of SEA) q = Math.max(q, 1 - ss(R - 9, R + 7, Math.hypot((x - a) * k, z - b) + n * Math.min(28, R * .22) + m)); return q; };
 function farHeight(x, z, f) {
@@ -409,8 +409,9 @@ function populate() {
   for (const b of batch.values()) if (b.name === 'berry' || b.name === 'log' || b.name === 'mushroom') for (const e of b.L) if (!e.node && isFree(e.x, e.z, .5)) { const n = { id: ++uid, x: e.x, z: e.z, kind: b.name === 'log' ? 'log' : 'berry', name: b.name, hp: b.name === 'log' ? 3 : 1, max: b.name === 'log' ? 3 : 1, e, r: .6 }; e.node = n; nodes.set(n.id, n); if (e.c) e.c.node = n; }
   // стартовая поляна: сразу есть что собрать
   if (!FAR) for (const [n, x, z, k, hp] of [['log', -168.5, -151, 'log', 3], ['rock1', -174.5, -144, 'rock', 4], ['rock4', -170, -144.5, 'rock', 4], ['berry', -176.5, -149, 'berry', 1], ['stump', -167.5, -146, 0, 1]]) put(n, x, z, { a: x, mat: n === 'berry' ? 'leaf' : 'prop', kind: k, hp });
-  const late = SITES.filter(q => q[7]).map(q => { const b = new Building(q); buildings.push(b); root.add(b.obj); if (!under(b.z) && sloped(b)) addPad(b); return b; }); wipe(e => late.some(b => { b.toLocal(e.x, e.z, _l); return Math.abs(_l.x) < b.m.w / 2 + 1.4 && Math.abs(_l.z) < b.m.d / 2 + 1.8; }));
-  litter(ok, far, wreck); signs(); if (TRAM) tramway(ok);
+  /** Дома, вставшие после расстановки: волна 1 до мелочей, волна 2 после всего, чтобы номера старых находок не сдвинулись */
+  const wave = k => { const late = SITES.filter(q => q[7] === k).map(q => { const b = new Building(q); buildings.push(b); root.add(b.obj); if (!under(b.z) && sloped(b)) addPad(b); return b; }); wipe(e => late.some(b => { b.toLocal(e.x, e.z, _l); return Math.abs(_l.x) < b.m.w / 2 + 1.4 && Math.abs(_l.z) < b.m.d / 2 + 1.8 || k > 1 && e.b.mk && /leaf|low/.test(e.b.mk) && Math.abs(_l.x) < b.m.w / 2 + 1 && _l.z > 0 && _l.z < b.m.d / 2 + 11; })); };
+  wave(1); litter(ok, far, wreck); signs(); if (TRAM) tramway(ok); wave(2);
 }
 /** Убрать уже расставленное с занятого места; номера остальных находок не меняются */
 function wipe(hit) { for (const b of batch.values()) for (const e of b.L) if (hit(e)) { e.k = 0; if (e.c) e.c.off = true; if (e.node) nodes.delete(e.node.id); } }

@@ -6,6 +6,8 @@ import * as R from './game.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
 import * as Clans from './clans.js';
+import * as Estate from './estate.js';
+import * as Season from './season.js';
 import { part, mat } from './gfx.js';
 
 const { hypot, sin, cos, min, max, round, floor, random, abs, atan2, PI } = Math, pick = L => L[random() * L.length | 0], dist = (a, b) => hypot(a.x - b.x, a.z - b.z);
@@ -29,9 +31,9 @@ function sail() { const p = berth(1 + floor(random() * (LAKES.length - 1))); if 
 function rob() { sink(); d.robbed = day(); for (const k in R.S.rel) R.S.rel[k] = max(-100, R.S.rel[k] - 5); mood(-4); if (random() < .5) { R.give([['fuel', 6], ['tokens', 45], ['medkit', 1]]); say('Забрал кассу. Попугай запомнил твоё имя и теперь кричит его по всей реке', 'bad'); } else { X.hurt(24); say('Под прилавком был обрез. Зинаида хорошо стреляет с качки', 'bad'); } }
 
 // ---------- плотина ----------
-/** Каждая плотина держит двенадцать нагрузок без топлива */
-export const watts = () => R.num('dam') * 12;
-function gates(o) { const s = R.power(); ui.dialog('Плотина', `Колесо скрипит, турбина гудит. Держит нагрузок: ${watts()}, сейчас в посёлке ${s.load}. Топлива не просит.\n\nРыба выше по течению смотрит на бетон и не понимает.`, [['Наловить руками у шлюза', () => { if (o.p.fish === day()) return say('Сегодня рыба уже умнее', ''); o.p.fish = day(); R.give([['fish', 2 + floor(random() * 3)]]); }], [d.wrote ? 'Открыть шлюз для соседа' : 'Послушать воду', () => { if (d.wrote) { R.S.rel[d.wrote] = min(100, (R.S.rel[d.wrote] || 0) + 10); d.wrote = 0; say('Вода пошла вниз, рыба за ней, претензии тоже утихли', 'good'); } else { R.S.h.st = 100; say('Шумит. Впервые за день не думаешь ни о чём', 'good'); } }]]); }
+/** Ток без топлива: плотина, ветряки, солнечные панели */
+export const watts = () => R.S.put.reduce((a, p) => a + (D.WATT[p.id] && !p.off ? D.WATT[p.id] * Estate.mul(p) * (Season.winter() ? { wturb: 1.3, solar: .5 }[p.id] || 1 : 1) : 0), 0);
+function gates(o) { const s = R.power(); ui.dialog('Плотина', `Колесо скрипит, турбина гудит. Держит нагрузок: ${round(watts())}, сейчас в посёлке ${s.load}. Топлива не просит.\n\nРыба выше по течению смотрит на бетон и не понимает.`, [['Наловить руками у шлюза', () => { if (o.p.fish === day()) return say('Сегодня рыба уже умнее', ''); o.p.fish = day(); R.give([['fish', 2 + floor(random() * 3)]]); }], [d.wrote ? 'Открыть шлюз для соседа' : 'Послушать воду', () => { if (d.wrote) { R.S.rel[d.wrote] = min(100, (R.S.rel[d.wrote] || 0) + 10); d.wrote = 0; say('Вода пошла вниз, рыба за ней, претензии тоже утихли', 'good'); } else { R.S.h.st = 100; say('Шумит. Впервые за день не думаешь ни о чём', 'good'); } }]]); }
 function complain() { const id = pick(Object.keys(D.FACTIONS)); d.wrote = id; ui.dialog('Письмо с низовья', `${C.who(id).n} пишут: «Раньше у нас была река. Теперь у нас тропинка. Рыба ходит пешком. Просим объяснить». Приложена рыба. С ногами, нарисованными.`, [['Открывать шлюз по ночам', () => { R.S.rel[id] = min(100, (R.S.rel[id] || 0) + 8); d.wrote = 0; st().fuel = max(0, (st().fuel || 0) - 2); say('Сосед доволен. Генератор ночью доедает 2 топлива', 'good'); }], ['Отправить им тока (8 жет.)', () => { if (!R.haul({ tokens: 8 })) return say('Нечем платить монтёру', 'bad'); R.S.rel[id] = min(100, (R.S.rel[id] || 0) + 12); d.wrote = 0; say('Теперь у них свет и нет рыбы. Рассматривают отсутствие рыбы при лампе', 'good'); }], ['«Река тут начинается»', () => { R.S.rel[id] = max(-100, (R.S.rel[id] || 0) - 12); say('Обиделись. Рисуют злую рыбу', 'bad'); }]]); }
 
 // ---------- квартал клана ----------

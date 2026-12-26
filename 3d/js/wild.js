@@ -15,7 +15,7 @@ const { hypot, sin, cos, min, max, round, floor, random, abs } = Math, pick = L 
 let X, d = null, mail = null, trap = null, fair = null, still = null, tk = 0, loud = false; export const init = ctx => { X = ctx; };
 const say = (t, k) => ui.msg(t, k), day = () => R.S.day, now = () => R.S.day * 24 + R.S.t, mood = n => { R.S.morale = clamp(R.S.morale + n, 0, 100); }, lead = p => random() < p + R.S.sk.leader * .06, st = () => R.S.stock, spare = () => R.S.folk.filter(f => !f.post && f.job !== 'away' && f.job !== 'mate'), afoot = () => !X.hero.car && !X.hero.ride, rel = (k, n) => { R.S.rel[k] = clamp((R.S.rel[k] || 0) + n, -100, 100); };
 const face = (n, f, jacket = '#5a5a4a', hair = '#4a3a2a') => ({ n, m: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : 'hair_short', hairColor: hair, jacket, pants: '#3a3a40', skin: '#f0d2b8' } });
-export function enter() { d = R.S.d.wild = { leg: 0, arm: 0, cam: 0, pics: [], ruin: {}, quiet: [], fair: 9, last: '', ...R.S.d.wild }; mail = trap = still = null; fair = null; loud = false; }
+export function enter() { d = R.S.d.wild = { leg: 0, arm: 0, cam: 0, pics: [], ruin: {}, quiet: [], fair: 9, last: '', box: {}, ...R.S.d.wild }; mail = trap = still = null; fair = null; loud = false; }
 
 // ---------- раны ----------
 /** Сильный удар калечит: нога хромает, рука мажет. Лечит бинт, аптечка или два дня */
@@ -69,6 +69,19 @@ function snap(e) { d.pics.push(e.kind); const n = 10 + d.pics.length * 3, all = 
 let derel = [], derelN = 0; const ruins = f => { if (derelN !== W.nodes.size) { derelN = W.nodes.size; derel = [...W.nodes.values()].filter(n => /^derel/.test(n.name)); } let b = null, k = 4.6; for (const n of derel) if (!n.gone && R.S.gone[n.id] != null && !(d.ruin[n.id] > day())) { const q = dist(n, f); if (q < k) { k = q; b = n; } } return b; };
 function strip(n) { X.hero.noise = max(X.hero.noise, 14); X.busy(2.2, 'Build', n.x, n.z); X.after(2.1, () => { d.ruin[n.id] = day() + 8; const k = 1 + R.S.sk.craft * .15; R.give([['brick', round((3 + random() * 4) * k)], ['scrap', round((2 + random() * 3) * k)], ...(random() < .3 ? [['metal', 1]] : [])]); for (let i = 0; i < 12; i++) X.puff(n.x + (random() - .5) * 3, 1 + random(), n.z + (random() - .5) * 3, { life: 1.6, size: .6, grow: 1.6, vy: .6, a: .4, col: [.6, .56, .5] }); X.snd('crash', .5); if (random() < .16) { if (random() < .5 && R.hasBase()) ui.dialog('Под завалом', 'Стучат. Ритмично, «Спартак — чемпион». Под плитой человек, консервы и девять лет без новостей.', [['Вытащить', () => { R.join(R.newcomers(1)); mood(3); }], ['Рассказать новости через щель', () => { say('Попросил завалить обратно', ''); }]]); else { for (let i = 0; i < 3; i++) { const p = X.free(n.x, n.z, 5); if (p) X.spawn(p.x, p.z, 'zombie_m').seen = 9; } say('Под плитой кто-то был. И остался недоволен', 'bad'); } } }); }
 
+// ---------- багажники ----------
+/** Любую машину у дороги обыскивают раз в двенадцать дней. Почти в половине пусто, в некоторых ещё сидит хозяин */
+const CARS = /^(car_|wr_(burnt|crush|flip|bus))/, boxKey = e => `${W.REG}|${round(e.x)},${round(e.z)}`;
+function cars(f) { let b = null, k = 1.9; W.entries(f.x, f.z, 3.6, e => { if (e.k === 0 || !CARS.test(e.b.name) || d.box[boxKey(e)] > day()) return; const q = hypot(e.x - f.x, e.z - f.z) - (/bus|truck/.test(e.b.name) ? 1.8 : 1); if (q < k) { k = q; b = e; } }); return b && { e: b, q: k }; }
+export function trunk(e) {
+  const h = X.hero, K = Object.keys(d.box); if (K.length > 500) for (const q of K) if (d.box[q] <= day()) delete d.box[q]; d.box[boxKey(e)] = day() + 12; X.busy(.9, 'Gather', e.x, e.z);
+  X.after(.8, () => {
+    X.snd('clank', .5); R.xp(3); R.train('survival', 1); const v = random(); if (v < .08) { const p = X.free(e.x, e.z, 3), z = p && X.spawn(p.x, p.z, 'zombie_m'); if (z) { z.seen = 9; return say('В машине сидел хозяин. Он против обыска', 'bad'); } }
+    if (v < .13) { h.noise = max(h.noise, 34); X.snd('horn', .7); return say('Сигнализация! Аккумулятор пережил всех, и теперь об этом знают все', 'bad'); }
+    const L = v < .5 ? [] : R.roll(D.LOOT.trunk, 1.3 + R.S.sk.survival * .1); L.length ? R.give(L) : say(pick(D.TRUNK));
+  });
+}
+
 // ---------- тихая зачистка ----------
 /** Обыскан последний тайник дома: если за всё время не нашумел, хозяева отдадут главное */
 export function searched(b) { if (!d || !still || still.b !== b.id || still.loud || b.owner || d.quiet.includes(b.id) || !b.spots.length || !b.spots.every(s => R.S.b[b.id].k.includes(s.i))) return; d.quiet.push(b.id); if (d.quiet.length > 60) d.quiet.shift(); R.xp(45); R.train('survival', 8); R.give([pick([['medkit', 1], ['tokens', 22], ['parts', 3], ['ammo9', 16]])]); say('Тихая зачистка: ни одна половица не скрипнула. В тайнике было кое-что ещё', 'good'); }
@@ -79,6 +92,7 @@ export function tune() { const c = X.hero.car; if (!c?.up?.loud) return false; l
 
 export function near(c, f) {
   if (!d || !afoot()) return; const h = X.hero; if (mail && !mail.dead && X.foes.includes(mail) && dist(mail, f) < 2) c(-3, { t: 'Взять письмо', x: mail.x, z: mail.z, do: () => { mail.mail = 2; X.busy(.6, 'Gather', mail.x, mail.z); letter(); } });
+  const car = cars(f); if (car) c(max(.05, car.q) + .1, { t: 'Обыскать машину', x: car.e.x, z: car.e.z, do: () => trunk(car.e) });
   if (d.cam) for (const e of X.foes) { const q = dist(e, h); if (q < 9 && q > 2.5 && rare(e) && W.clear(h.x, h.z, e.x, e.z)) c(1.2, { t: 'Снять', x: e.x, z: e.z, do: () => snap(e) }); }
   if (trap && dist(trap, f) < 22 && dist(trap, f) > 2) c(1.4, { t: 'Обойти засаду', x: trap.x, z: trap.z, do: () => { R.xp(40); spring(true); say('Зашёл со спины. Они как раз спорили, кто сидит в кустах', 'good'); } });
   if (fair && dist(fair, f) < 4.4) c(-4, { t: 'Прилавок', x: fair.x, z: fair.z, do: () => ui.dialog('Ничейная ярмарка', 'Четыре клана торгуют с одного стола и делают вид, что не узнают друг друга. На столбе табличка: «СТРЕЛЯТЬ НЕЛЬЗЯ. КУСАТЬСЯ ТОЖЕ».', [...HAG.map(q => [q[0], q[1], '']), ['Отойти']]) });

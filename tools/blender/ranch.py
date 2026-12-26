@@ -7,6 +7,10 @@ from kit import *
 import kit
 from buildings import text, table, chair, crates, barrel_, shelf, leaf, bed, medbed
 R = random.Random(233); sin, cos, pi = math.sin, math.cos, math.pi; NP = 'paint'
+LIGHT = dict(planks=1.45, bark=1.9, brick=1.25, shingle=1.2)      # дерево и кирпич в наборе тёмные: светлее в игре читаются лучше
+def _add(s, P, N, UV, F, layer, col, o=B.add):
+    o(s, P, N, UV, F, layer, np.minimum(1, np.asarray(kit.C(col)) * LIGHT.get(layer, 1)))
+B.add = _add
 def post(b, x, z, h, r=.08, col='8a6a48', y=0): b.cyl((x, y, z), (x, h, z), r, r * .9, 9, 'bark', col)
 def beam(b, p, q, r=.06, col='8a6a48'): b.cyl(p, q, r, seg=8, layer='bark', col=col)
 def roof(b, w, d, y, rise, layer='shingle', col='7a4a3a', z=0, trim='8a6a48'):      # двускатная крыша, конёк вдоль X
@@ -68,7 +72,7 @@ def pigsty():
         L = math.hypot(x1 - x0, z1 - z0); n = max(1, round(L / 1.2)); [post(b, x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, .95, .055) for i in range(n + 1)]; a = -math.degrees(math.atan2(z1 - z0, x1 - x0))
         with b.at(x0, 0, z0, a): [b.box((0, y, -.02), (L, y + .12, .02), 'planks', ('a08058', '8e6f4c')[k % 2], .008, bottom=True) for k, y in enumerate((.2, .48, .74))]
     with b.at(.9, 0, Dd, -28): [b.box((.03, y, -.02), (.97, y + .1, .02), 'planks', 'b08c60', .008, bottom=True) for y in (.22, .7)]; [b.box((x, .15, .02), (x + .09, .88, .05), 'planks', 'a08058', .008, bottom=True) for x in (.08, .82)]
-    b.box((-2.3, 0, .1), (-1.9, .28, 1.4), 'planks', '7a5a3c', .02); b.box((-2.26, .24, .14), (-1.94, .26, 1.36), 'gravel', 'b89a5a', .01); pig(b, -.9, .7, 60); pig(b, .6, .5, -140, .95, 'd89a8a'); pig(b, 1.5, 1.3, 20, .5, 'e8b4a4'); pig(b, .2, 1.4, 100, .5); sack(b, 2.15, .03, -.2); text(b, 'НЕ ГЛАДИТЬ', -.3, .5, Dd + .03, .2, 'plain', 'f0ece0', .01); b.meta = dict(box=[5.2, 4.2]); b.done('pigsty')
+    b.box((-2.3, 0, .1), (-1.9, .28, 1.4), 'planks', '7a5a3c', .02); b.box((-2.26, .24, .14), (-1.94, .26, 1.36), 'gravel', 'b89a5a', .01); pig(b, -.9, .7, 60); pig(b, .6, .5, -140, .95, 'd89a8a'); pig(b, 1.5, 1.3, 20, .5, 'e8b4a4'); pig(b, .2, 1.4, 100, .5); sack(b, 2.15, .03, -.2); b.box((-1.15, .42, Dd + .06), (.55, .78, Dd + .09), 'planks', 'e8dcc0', .01, bottom=True); text(b, 'НЕ ГЛАДИТЬ', -.3, .52, Dd + .095, .2, 'plain', '5a2a20', .006); b.meta = dict(box=[5.2, 4.2]); b.done('pigsty')
 def herbbed():
     b = B()
     for i, (x, z, c, col) in enumerate(((-1.35, .9, 2, 'ffffff'), (0, .9, 0, 'd8f0c0'), (1.35, .9, 2, 'c8e0ff'), (-1.35, -.4, 0, 'ffe8c0'), (0, -.4, 2, 'e8ffd0'))):
@@ -86,7 +90,7 @@ def cartr():
         b.box((x - .12, .92, -.72), (x + .12, 1., -.42), 'rust', '4a4e52', .02, bottom=True); [b.cyl((x + q * .08, 1., -.57), (x + q * .08, 1.42, -.57), .02, seg=7, layer='rust', col='b8bcc0') for q in (-1, 1)]; b.box((x - .13, 1.4, -.65), (x + .13, 1.52, -.49), NP, c, .03, bottom=True); b.cyl((x, 1.12, -.57), (x, 1.4, -.57), .025, seg=8, layer='rust', col='d0d4d8'); b.tube([(x + .1, 1.46, -.5), (x + .3, 1.62, -.2), (x + .32, 1.7, -.05)], .018, 6, 'rust', '8a8e92'); b.cyl((x + .32, 1.7, -.05), (x + .33, 1.74, .02), .035, seg=8, layer=NP, col='1c1e20')
     [b.cyl((-.5 + (i % 8) * .07, .92, -.8 + (i // 8) * .07), (-.5 + (i % 8) * .07, 1.01, -.8 + (i // 8) * .07), .022, .016, 7, NP, 'd8a84a') for i in range(32)]; [b.cyl((.75 + (i % 5) * .08, .92, -.78 + (i // 5) * .08), (.75 + (i % 5) * .08, 1.02, -.78 + (i // 5) * .08), .03, seg=8, layer=NP, col=('c8432c', '3f7a4a')[i // 10]) for i in range(20)]
     with b.at(-1.1, .36, -.6): b.box((-.25, 0, -.18), (.25, .24, .18), NP, '5a6a4a', .015); 
-    [sack(b, x, 0, z, 0, '8a7a58', .24) for x, z in ((1.2, .5), (.75, .75))]; barrel_(b, -1.2, 0, .5, '7a2a22', .27, .8); b.box((-1.05, 1.95, 1.18), (1.05, 2.25, 1.22), 'planks', '3a3228', .01, bottom=True); text(b, 'НЕ КУРИТЬ. СОВСЕМ', 0, 2.03, 1.23, .17, 'plain', 'f0c050', .006); lampon(b, 0, 1.95, -.5); b.meta = dict(box=[3.5, 2.4], light=[0, 1.9, -.4]); b.done('cartr')
+    [sack(b, x, 0, z, 0, '8a7a58', .24) for x, z in ((1.2, .5), (.75, .75))]; barrel_(b, -1.2, 0, .5, '7a2a22', .27, .8); b.box((-1.05, 1.72, 1.18), (1.05, 2.02, 1.22), 'planks', '3a3228', .01, bottom=True); text(b, 'НЕ КУРИТЬ. СОВСЕМ', 0, 1.8, 1.23, .17, 'plain', 'f0c050', .006); lampon(b, 0, 1.95, -.5); b.meta = dict(box=[3.5, 2.4], light=[0, 1.9, -.4]); b.done('cartr')
 def joinery():
     b = B(); w, d = 4.2, 3.; [post(b, x, z, 2.5, .09) for x in (-2, 0, 2) for z in (-1.35, 1.35)]; roof(b, w + .7, d + .6, 2.5, .95, 'shingle', '6a5a48'); [beam(b, (x, 2.46, -1.35), (x, 2.46, 1.35)) for x in (-2, 0, 2)]; b.box((-2., 0, -1.42), (2., 2.4, -1.33), 'planks', '8a6a48', .015); b.box((-2.05, 0, -1.4), (-1.96, 2.4, .2), 'planks', '8a6a48', .015)
     b.box((-1.6, .78, -.55), (.5, .9, .15), 'planks', 'c09a68', .015, bottom=True); [b.box((x, 0, z), (x + .11, .78, z + .11), 'planks', '7a5a3c', .01) for x in (-1.55, .34) for z in (-.52, .02)]; b.box((-1.3, .9, -.4), (.2, .95, -.15), 'planks', 'e0bc80', .008, bottom=True)      # верстак и доска под рубанком
@@ -105,7 +109,7 @@ def kpp():
     b.box((-.55, 0, -.2), (-.2, 1., .2), 'concrete', 'b0aca0', .04); b.box((-.62, .55, .25), (-.12, .95, .55), 'rust', '4a4e52', .04, bottom=True)      # противовес
     for i in range(8): b.box((-.45 + i * .5, .98, -.05), (.05 + i * .5, 1.1, .05), NP, ('e8e4da', 'c8432c')[i % 2], .01, bottom=True)
     b.box((3.4, 0, -.12), (3.6, .98, .12), 'concrete', 'b0aca0', .03); [b.cyl((x, .55, .03), (x, .97, .03), .008, seg=4, col='8a8e92', caps=False) for x in np.arange(.2, 3.4, .35)]
-    for j in range(3): [sack(b, 3.1 - i * .46 + .22 * (j % 2), j * .3, 1.1, 90, ('a89a74', '9c8f6c')[(i + j) % 2], .26) for i in range(4 - j)]
+    for j in range(4): [b.box((1.4 + i * .56 + .28 * (j % 2), j * .19, .92), (1.94 + i * .56 + .28 * (j % 2), .21 + j * .19, 1.28), 'fabric', ('a89a74', '9c8f6c', 'b0a27c')[(i + j) % 3], .085, .3) for i in range(4 - j // 2)]
     b.cyl((-2.9, 0, .9), (-2.9, 4.2, .9), .04, seg=7, layer='rust', col='b8bcc0'); b.patch((-2.86, 3.3, .9), (1.1, 0, .06), (0, .75, 0), 'fabric', 'e07a2a', .4, both=True); b.meta = dict(box=[2.1, 1.9], light=[-1.6, 2.1, 0]); b.done('kpp')
 def chapel():
     b = B(); w, d, h = 2.4, 2.4, 2.5; b.box((-1.45, 0, -1.45), (1.45, .22, 1.9), 'concrete', 'a8a294', .04)
@@ -130,7 +134,7 @@ def library():
     with b.at(-1.05, .16, .35, 90): b.box((-.3, 0, -.3), (.3, .4, .3), 'fabric', '8a4a30', .06); b.box((-.3, .3, -.36), (.3, 1.05, -.2), 'fabric', '9a5638', .06, bottom=True); [b.box((q * .34 - .06, .1, -.3), (q * .34 + .06, .6, .3), 'fabric', '9a5638', .04, bottom=True) for q in (-1, 1)]
     b.cyl((-.35, .16, .3), (-.35, .62, .3), .03, seg=7, layer='planks', col='6a4428'); b.cyl((-.35, .62, .3), (-.35, .66, .3), .26, seg=16, layer='planks', col='a07448'); [b.box((-.5, .66 + k * .05, .2), (-.24, .705 + k * .05, .38), 'fabric', C_[k], .004, bottom=True) for k in range(4)]; lampon(b, .3, 1.8, .2)
     with b.at(1.5, .16, .2, -90): b.box((-.5, 0, -.25), (.5, .75, .2), 'planks', '9a7248', .015); b.box((-.2, .75, -.1), (.1, .8, .12), 'fabric', 'f0e8d0', .004, bottom=True)
-    b.box((-1.5, h + .1, d / 2 + .36), (1.5, h + .52, d / 2 + .42), 'planks', '3a5060', .015, bottom=True); text(b, 'ЧИТАЛЬНЯ', 0, h + .2, d / 2 + .43, .27, NP, 'f8e8b8', .015); b.box((2., 0, .9), (2.06, 1.2, .96), 'planks', '6a4a30', .008); b.box((1.75, .7, .96), (2.35, 1.2, 1.), 'planks', 'e8dcc0', .01, bottom=True); text(b, 'ТИШЕ', 2.05, .98, 1.01, .13, 'plain', '5a2a20', .004); text(b, 'ОНИ СЛЫШАТ', 2.05, .8, 1.01, .08, 'plain', '5a2a20', .004); b.meta = dict(box=[3.8, 2.9], light=[0, 1.9, .4]); b.done('library')
+    b.box((-1.5, h + .1, d / 2 + .36), (1.5, h + .52, d / 2 + .42), 'planks', '3a5060', .015, bottom=True); text(b, 'ЧИТАЛЬНЯ', 0, h + .2, d / 2 + .43, .27, NP, 'f8e8b8', .015); b.box((2., 0, .9), (2.06, 1.2, .96), 'planks', '6a4a30', .008); b.box((1.75, .7, .96), (2.35, 1.2, 1.), NP, 'f4ecd8', .01, bottom=True); text(b, 'ТИШЕ', 2.05, .98, 1.01, .13, 'plain', '5a2a20', .004); text(b, 'ОНИ СЛЫШАТ', 2.05, .8, 1.01, .08, 'plain', '5a2a20', .004); b.meta = dict(box=[3.8, 2.9], light=[0, 1.9, .4]); b.done('library')
 def medtent():
     b = B(); w, d = 4.4, 3.4; H, S = 2.5, 1.45; b.box((-w / 2, 0, -d / 2), (w / 2, .06, d / 2), 'planks', '9a8468', .01); [post(b, 0 if 0 else x, 0, H, .045, 'a08058') for x in (-w / 2 + .05, w / 2 - .05)]
     for sg in (1, -1):

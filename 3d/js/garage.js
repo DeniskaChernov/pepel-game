@@ -12,7 +12,7 @@ let X, on_ = null; export const init = ctx => { X = ctx; const el = $('gar'); le
 export const on = () => !!on_;
 
 // ---------- где стоит гараж и сколько в нём мест ----------
-export const list = () => X.W.buildings.filter(b => b.type === 'garage' && b.owner === 'me');
+export const list = () => X.W.buildings.filter(b => /^(garage|carserv)$/.test(b.type) && b.owner === 'me');
 const lots = () => X.placed.filter(o => o.p.id === 'parking');
 /** Мест для машин: два в гараже и по одному за уровень, два на каждой стоянке */
 export const places = () => list().reduce((n, b) => n + 1 + (R.S.b[b.id]?.l || 1), 0) + lots().length * 2;

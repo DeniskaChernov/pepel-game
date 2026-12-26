@@ -23,7 +23,7 @@ function ashore(q) { if (!W.inLake(q.x, q.z) || W.ice.on) return; for (let r = 1
 const half = id => { const k = KIT[id]; return !k ? 1 : k.w ? hypot(k.w, k.d) / 2 : k.box ? hypot(k.box[0], k.box[1]) / 2 * .85 : k.arch ? 3.8 : k.r || .5; };
 
 // ---------- что уже стоит ----------
-const tinted = {}; const matOf = p => { const lit = /^ward_|yolka|wonder|tunnel|treehouse|drums|theatre|tattoo|dndtable|generator|tower|stall|lamp|lantern|kiln|smelter|still|market|flame|statue|fountain|booth/.test(p.id); return p.tint ? tinted[p.tint + lit] ||= worldMat({ tint: p.tint, lit: lit ? 1 : 0 }) : mat(lit ? 'lit' : 'prop'); };
+const tinted = {}; const matOf = p => { const lit = /^ward_|yolka|wonder|tunnel|treehouse|drums|theatre|tattoo|dndtable|generator|tower|stall|lamp|lantern|kiln|smelter|still|market|flame|statue|fountain|booth|joinery|cartr|kpp|chapel|library|medtent|brewhse/.test(p.id); return p.tint ? tinted[p.tint + lit] ||= worldMat({ tint: p.tint, lit: lit ? 1 : 0 }) : mat(lit ? 'lit' : 'prop'); };
 /** Фонарь без тока гаснет */
 export const relight = (o, on) => o.mesh?.children.forEach(c => { if (c.isMesh) c.material = on ? matOf(o.p) : dark(o.p.tint); }); const dark = t => tinted['off' + (t || '')] ||= worldMat({ tint: t || '#ffffff', lit: 0 });
 /** Корпус постройки по её уровню; второй и третий уровни без своей модели получают навес, бочки и фонарь у стены */
@@ -57,8 +57,10 @@ export function enter() { S = R.S; for (const n of S.built) if (R.regOf(n[0]) ==
 function faceRoad(x, z) { let b = null, q = 26; for (const r of W.roads) for (const p of r.p) { const d = hypot(p[0] - x, p[1] - z); if (d < q) { q = d; b = p; } } return b ? round(atan2(b[0] - x, b[1] - z) / (PI / 12)) * PI / 12 : null; }
 export function place(id) {
   stop(); S = R.S; okM ||= worldMat({ see: false, tint: '#2fff24' }); badM ||= worldMat({ see: false, tint: '#ff3a24' }); okM.userData.u.uGhost.value = badM.userData.u.uGhost.value = 1; const h = X.hero, r0 = half(id) + 1.8; Object.assign(ghost, { id, held: 0, from: null, a: round((h.a + PI) / (PI / 12)) * PI / 12, ...front(r0) });
-  if (isLine(id)) ghost.a = round((h.a + PI) / (PI / 4)) * PI / 4; if (D.HOUSES[id]) ghost.a = faceRoad(ghost.x, ghost.z) ?? ghost.a; bar(); update(1);
+  if (isLine(id)) ghost.a = round((h.a + PI) / (PI / 4)) * PI / 4; if (D.HOUSES[id]) ghost.a = faceRoad(ghost.x, ghost.z) ?? ghost.a; if (vil.on && !isLine(id)) near0(id); bar(); update(1);
 }
+/** С видом на всю деревню призрак сразу встаёт на свободное место поближе к середине */
+function near0(id) { const c = { x: ghost.x, z: ghost.z }, a0 = ghost.a; for (let r = 0; r < 46; r += 3) for (let i = 0, n = r ? 6 + r / 3 : 1; i < n; i++) { const x = round(c.x + sin(i / n * 2 * PI + r) * r), z = round(c.z + cos(i / n * 2 * PI + r) * r), a = D.HOUSES[id] ? faceRoad(x, z) ?? a0 : a0; if (!why({ x, z, a })) { vil.x += (x - vil.x) * .7; vil.z += (z - vil.z) * .7; return Object.assign(ghost, { x, z, a, held: 1 }); } } }
 export function startEdit() { stop(); S = R.S; edit = { o: null }; ui.close(); bar(); }
 /** Сдвиг камеры от героя в режиме стройки: джойстик двигает её, а не героя */
 export const pan = { x: 0, z: 0 };
@@ -67,7 +69,7 @@ export const vil = { on: 0, x: 0, z: 0, sync() {} };
 export const mode = () => ghost.id ? 'place' : vil.on ? 'vil' : edit ? 'edit' : null;
 /** Куда ставить, пока палец не указал место: перед героем или в середину вида на деревню */
 const front = r => vil.on ? { x: vil.x, z: vil.z } : { x: X.hero.x + sin(X.hero.a) * r + pan.x, z: X.hero.z + cos(X.hero.a) * r + pan.z };
-export function stop() { Layout.ring(); const K = ghost.keep; ghost.keep = null; if (K) { K.n ? addHouse(K.n) : addPlaced(K.p); if (PAVED[K.p?.id]) W.pave(ways(), 1); X.sync(); X.grass(); } for (const g of ghost.list) g.m.removeFromParent(); ghost.list = []; ghost.id = ghost.bp = null; if (edit?.o) glow(edit.o, 0); edit = null; $('place').hidden = true; if (vil.on) vil.sync(); }
+export function stop() { Layout.ring(); const K = ghost.keep; ghost.keep = null; if (K) { K.n ? addHouse(K.n) : addPlaced(K.p); if (PAVED[K.p?.id]) W.pave(ways(), 1); X.sync(); X.grass(); } for (const g of ghost.list) g.m.removeFromParent(); ghost.list = []; ghost.id = ghost.bp = ghost.st = null; drag = 0; seat(); net(); if (edit?.o) glow(edit.o, 0); edit = null; $('place').hidden = true; if (vil.on) vil.sync(); }
 const glow = (o, on) => { const m = o.obj ? o.mat : null; if (m) m.userData.u.uTint.value.set(on ? '#9ff0e6' : o.tint || '#ffffff'); else o.mesh?.children.forEach(c => c.scale.setScalar(on ? 1.05 : 1)); };
 /** Дом встаёт вдоль улицы: перед крыльцом остаётся ровный отступ от дороги */
 function street(q, id) { let b = null, d = 24; for (const r of W.roads) for (const p of r.p) { const k = hypot(p[0] - q.x, p[1] - q.z); if (k < d) { d = k; b = [p, r.w / 2]; } } if (!b) return q; const want = b[1] + KIT[id].d / 2 + 2.6, c = cos(ghost.a), s = sin(ghost.a), off = (b[0][0] - q.x) * s + (b[0][1] - q.z) * c; return abs(off - want) < 4 ? { x: +(q.x + s * (off - want)).toFixed(2), z: +(q.z + c * (off - want)).toFixed(2) } : q; }
@@ -88,6 +90,12 @@ function why(q) {
 }
 // ---------- чертёж целиком ----------
 const plan = () => { const c = cos(ghost.a), s = sin(ghost.a); return ghost.bp.L.map(([id, x, z, a, tint]) => ({ id, x: ghost.x + x * c + z * s, z: ghost.z - x * s + z * c, a: a + ghost.a, tint })); };
+/** Поставить одну вещь: дом или постройку. K — переносимая, с её историей */
+function raise(id, q, K) {
+  const f = v => +v.toFixed(2);
+  if (D.HOUSES[id]) { const n = [K ? K.n[0] : 'my' + Date.now().toString(36) + S.built.length, id, f(q.x), f(q.z), round(q.a * 180 / PI / 15) * 15, 'me', ...(K ? K.n.slice(6) : [])]; S.built.push(n); if (!K) S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i), ...mark }; addHouse(n, 1); }
+  else { const p = { hp: D.BUILD[id].hp, ...mark, ...K?.p, id, x: f(q.x), z: f(q.z), a: f(q.a), ...(q.tint ? { tint: q.tint } : {}) }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, isLine(id) ? 2.1 : half(id) + .7); if (!K && (id === 'flowers' || /well|field|farm/.test(id))) p.w = 0; }
+}
 /** why() смотрит на ghost.id, поэтому на время проверки подменяем его */
 const whyBp = q => { const id = ghost.id; ghost.id = q.id; const e = why(q); ghost.id = id; return e; };
 const bpCost = L => { const c = {}; for (const q of L) for (const [k, n] of Object.entries(R.buildCost(q.id))) c[k] = (c[k] || 0) + n; return c; };
@@ -96,28 +104,77 @@ function updateBp() {
   const L = plan(); if (!ghost.held) Object.assign(ghost, front(9)); const key = [ghost.x, ghost.z, ghost.a].map(v => v.toFixed(2)).join(); if (key === ghost.key) return; ghost.key = key;
   if (!ghost.list.length) for (const q of L) { const m = new THREE.Group(); m.add(part(PAVED[q.id] ? 'road' : q.id, okM, { cast: false })); X.scene.add(m); ghost.list.push({ m }); }
   const P = plan(); let good = 0, err = ''; P.forEach((q, i) => { const g = ghost.list[i], e = whyBp(q); g.q = q; g.ok = !e; e ? err = e : good++; g.m.position.set(q.x, baseY(q.id, q.x, q.z), q.z); g.m.rotation.y = q.a; g.m.traverse(c => { if (c.isMesh) c.material = e ? badM : okM; }); });
-  ghost.good = good; ghost.err = err; const c = bpCost(P.filter((_, i) => ghost.list[i].ok)); $('p-info').innerHTML = `<b>${ui.esc(ghost.bp.n)}: ${good} из ${P.length}</b> ${good ? ui.cost(c) : `<s>${err}</s>`}`; const o = $('p-ok'); if (o) o.disabled = !good || !R.has(c);
+  ghost.good = good; ghost.err = err; const c = bpCost(P.filter((_, i) => ghost.list[i].ok)); info(`<b>${ui.esc(ghost.bp.n)}: ${good} из ${P.length}</b> ${good ? ui.cost(c) : `<s>${err}</s>`}`); able(good && R.has(c));
 }
 function okBp() {
-  ghost.key = ''; updateBp(); const L = ghost.list.filter(g => g.ok).map(g => g.q); if (!L.length) return ui.msg(ghost.err || 'Здесь нельзя', 'bad'); if (!R.pay(bpCost(L))) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop'); const f = v => +v.toFixed(2);
-  for (const q of L) { const p = { hp: D.BUILD[q.id].hp, ...mark, id: q.id, x: f(q.x), z: f(q.z), a: f(q.a), ...(q.tint ? { tint: q.tint } : {}) }; if (/^(well|farm|field)$/.test(q.id)) p.w = 0; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, isLine(q.id) ? 2.1 : half(q.id) + .7); }
+  ghost.key = ''; updateBp(); const L = ghost.list.filter(g => g.ok).map(g => g.q); if (!L.length) return ui.msg(ghost.err || 'Здесь нельзя', 'bad'); if (!R.pay(bpCost(L))) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop');
+  for (const q of L) raise(q.id, q);
   const n = L.length; stop(); if (L.some(q => PAVED[q.id])) W.pave(ways(), 1); X.grass(); R.xp(6 + 4 * n); R.train('craft', 1 + n); X.sync(); R.check(); felled = 0; ui.msg(`Поставлено по чертежу: ${n}`, 'good');
 }
+// ---------- улица ----------
+/** Улица одним движением: дорожка от точки до точки, дома по сторонам лицом к ней */
+export function avenue(id) {
+  place(id); if (!vil.on && !ghost.id) return; const c = vil.on ? { x: ghost.x, z: ghost.z } : front(12); let best = null, n = -1; for (let i = 0; i < 12; i++) { const u = cos(i * PI / 12) * 15, v = sin(i * PI / 12) * 15; ghost.st = { two: 1, from: { x: c.x - u, z: c.z - v }, to: { x: c.x + u, z: c.z + v } }; const g = streetPlan().reduce((s, q) => s + (!whyBp(q) ? PAVED[q.id] ? .1 : 1 : 0), 0); if (g > n + .05) { n = g; best = ghost.st; } } ghost.st = best; ghost.key = ''; bar(); update(1);
+}
+/** Сменить дома на той же улице */
+export function streetOf(id) { const st = ghost.st; for (const g of ghost.list) g.m.removeFromParent(); ghost.list = []; ghost.id = id; ghost.st = st; bar(); update(1); }
+export function sides() { if (!ghost.st) return; ghost.st.two ^= 1; bar(); update(1); }
+function streetPlan() {
+  const { from: A, to: B, two } = ghost.st, id = ghost.id, k = KIT[id], dir = round(atan2(B.z - A.z, B.x - A.x) / (PI / 12)) * PI / 12, u = cos(dir), v = sin(dir), n = max(1, min(30, round(dist(A, B) / LEN))), L = n * LEN, gap = 2.2, step = k.w + gap, m = Math.floor((L + gap) / step), pad = (L - m * step + gap) / 2, off = 1.6 + 2.2 + k.d / 2;
+  const out = Array.from({ length: n }, (_, i) => ({ id: 'path', x: A.x + u * LEN * (i + .5), z: A.z + v * LEN * (i + .5), a: -dir }));
+  for (let i = 0; i < m; i++) for (const s of two ? [1, -1] : [1]) { const t = pad + k.w / 2 + i * step; out.push({ id, x: A.x + u * t - v * s * off, z: A.z + v * t + u * s * off, a: atan2(v * s, -u * s) }); } return out;
+}
+function updateStreet() {
+  const L = streetPlan(), key = ghost.id + L.map(q => q.x.toFixed(1) + q.z.toFixed(1)).join(); ghost.t = (ghost.t || 0) - 1; if (key === ghost.key && ghost.t > 0) return; ghost.key = key; ghost.t = 40;
+  while (ghost.list.length > L.length) ghost.list.pop().m.removeFromParent(); const c = {}; let good = 0, all = 0, err = '', len = 0;
+  L.forEach((q, i) => {
+    let g = ghost.list[i]; if (g?.id !== q.id) { g?.m.removeFromParent(); const m = new THREE.Group(), n = PAVED[q.id] ? 'road' : q.id; for (const s of ['', '_roof']) if (KIT[n + s]) m.add(part(n + s, okM, { cast: false })); X.scene.add(m); g = ghost.list[i] = { m, id: q.id }; }
+    const way = PAVED[q.id], add = R.buildCost(q.id), next = { ...c }; for (const k in add) next[k] = (next[k] || 0) + add[k]; let e = whyBp(q); if (way && W.pace(q.x, q.z) > 1.21) e = 'Дорога уже есть'; if (!e && !R.has(next)) e = 'Не хватает материалов'; if (!e) { Object.assign(c, next); way ? len += LEN : good++; } else if (!way) err = e; if (!way) all++;
+    g.q = q; g.ok = !e; g.m.position.set(q.x, W.heightAt(q.x, q.z) + (way ? .03 : 0), q.z); g.m.rotation.y = q.a; g.m.scale.z = way ? .5 : 1; g.m.traverse(o => { if (o.isMesh) o.material = e && !(way && W.pace(q.x, q.z) > 1.21) ? badM : okM; });
+  });
+  ghost.good = good; ghost.err = err || 'Протяни улицу длиннее'; info(`<b>Улица: ${ui.name(ghost.id).toLowerCase()}, ${good} из ${all || 0}</b>${len ? ` дорожка ${len} м` : ''} ${good ? ui.cost(c) : `<s>${ghost.err}</s>`}${err && good ? `<em>${err}: ${all - good}</em>` : ''}`); able(good && R.has(c)); ghost.sum = c;
+}
+function okStreet() {
+  ghost.key = ''; ghost.t = 0; updateStreet(); const L = ghost.list.filter(g => g.ok).map(g => g.q), n = L.filter(q => !PAVED[q.id]).length; if (!n) return ui.msg(ghost.err, 'bad'); if (!R.pay(ghost.sum)) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop');
+  for (const q of L) raise(q.id, q); stop(); W.pave(ways(), 1); X.grass(); R.xp(8 * n); R.train('craft', 2 * n); X.sync(); R.check(); ui.msg(`Улица готова, новых домов: ${n}${felled ? `, срублено деревьев: ${felled}` : ''}`, 'good'); felled = 0;
+}
+
+// ---------- кнопки у призрака ----------
+let drag = 0, grid0 = null; const info = t => { const i = $('p-info'); if (i && i.dataset.h !== t) { i.dataset.h = t; i.innerHTML = t; } }, able = v => { for (const k of ['p-ok', 'p-more']) { const b = $(k); if (b) b.disabled = !v; } };
+/** Кнопки держатся вокруг постройки и не вылезают за экран; пока палец тянет, их нет */
+function seat() {
+  const e = $('pring'); if (!e) return; const on = !!ghost.id && !drag && !ui.isOpen(); if (e.hidden === on) e.hidden = !on; if (!on) return; const G = ghost.list.filter(g => !ghost.st || g.id !== 'path'), L = G.length ? G : ghost.list; if (!L.length) return; let x = 0, z = 0; for (const g of L) { x += g.m.position.x / L.length; z += g.m.position.z / L.length; }
+  const k = W.uiZoom.v, p = X.toScreen(x, W.heightAt(x, z) + 1, z), q = X.toScreen(x + half(ghost.id) * Math.SQRT1_2, W.heightAt(x, z) + 1, z - half(ghost.id) * Math.SQRT1_2), r = max(66, min(ghost.st || isLine(ghost.id) ? 70 : 120, hypot(q[0] - p[0], q[1] - p[1]) / k + 26)), w = innerWidth / k, h = innerHeight / k, tall = h > w, rx = min(r + 26, w / 2 - 56);
+  const top = tall ? 214 : vil.on ? 132 : 90, low = vil.on ? 106 : 130, ry = max(40, min(r * .8, (h - top - low - 22) / 2)), X0 = max(rx + 52, min(w - rx - 52, p[0] / k)), Y0 = max(top + ry, min(h - low - ry - 22, p[1] / k)); const s = `translate(${X0 | 0}px,${Y0 | 0}px)`; if (e.style.transform !== s) { e.style.transform = s; e.style.setProperty('--rx', (rx | 0) + 'px'); e.style.setProperty('--ry', (ry | 0) + 'px'); }
+}
+/** Клетки земли вокруг призрака: видно, куда он встанет */
+function net() {
+  const on = ghost.id && ghost.grid && !isLine(ghost.id) && !ghost.st && !ghost.bp && ghost.list.length; if (!on) { if (grid0) grid0.visible = false; return; } const N = 7, S2 = 2, cx = round(ghost.list[0].m.position.x / S2) * S2, cz = round(ghost.list[0].m.position.z / S2) * S2, key = cx + '|' + cz;
+  if (!grid0) { const g = new THREE.BufferGeometry(), n = (2 * N + 1) * 2 * N * 2 * 2; g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 4), 4)); grid0 = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, toneMapped: false })); grid0.frustumCulled = false; grid0.renderOrder = 8; X.scene.add(grid0); }
+  grid0.visible = true; if (grid0.k === key) return; grid0.k = key; const P = grid0.geometry.attributes.position, K = grid0.geometry.attributes.color; let i = 0; const put = (a, b) => { const x = cx + a * S2, z = cz + b * S2; P.setXYZ(i, x, W.heightAt(x, z) + .12, z); K.setXYZW(i++, 1, 1, 1, max(0, 1 - hypot(a, b) / N) * .5); };
+  for (let a = -N; a <= N; a++) for (let b = -N; b < N; b++) { put(a, b); put(a, b + 1); put(b, a); put(b + 1, a); } P.needsUpdate = K.needsUpdate = true;
+}
+/** Что даст постройка, одной строкой */
+const gives = id => { const H = D.HOUSES[id]; if (!H) return D.BUILD[id].t; const k = D.KINDS[R.kind(id)]; return k ? `${k.f}: ${round(k.v[0] * (D.BIG[id] || 1))} ${k.t}` : ''; };
 export function update(force) {
-  if (!ghost.id) return; if (ghost.bp) return updateBp(); if (!ghost.held && !ghost.from) Object.assign(ghost, front(half(ghost.id) + 1.8));
+  if (!ghost.id) return; seat(); if (ghost.st) return updateStreet(); if (ghost.bp) return updateBp(); if (!ghost.held && !ghost.from) Object.assign(ghost, front(half(ghost.id) + 1.8));
   const L = pieces(), id = ghost.id; while (ghost.list.length > L.length) ghost.list.pop().m.removeFromParent(); while (ghost.list.length < L.length) { const m = new THREE.Group(); const n = PAVED[id] ? 'road' : id; m.add(part(n, okM, { cast: false })); for (const s of ['_roof']) if (KIT[n + s]) m.add(part(n + s, okM, { cast: false })); if (KIT[n].spin) { const v = part(KIT[n].spin[0], okM, { cast: false }); v.position.set(...KIT[n].spin.slice(1)); m.add(v); } X.scene.add(m); ghost.list.push({ m }); }
   const key = L.map(q => q.x.toFixed(2) + q.z.toFixed(2) + q.a.toFixed(2)).join(); ghost.t = (ghost.t || 0) - 1; if (key === ghost.key && !force && ghost.t > 0) return; ghost.key = key; ghost.t = 15; let left = 24; const cost = R.buildCost(id); while (left && !R.has(times(cost, left))) left--;
   let good = 0, err = ''; L.forEach((q, i) => { const g = ghost.list[i], e = why(q) || (good >= left ? 'Не хватает материалов' : ''); g.q = q; g.ok = !e; if (e) err = e; else good++; g.m.position.set(q.x, baseY(id, q.x, q.z) + (PAVED[id] ? .02 : 0), q.z); g.m.rotation.y = q.a; g.m.scale.set(1, 1, id === 'path' ? .5 : 1); g.m.traverse(c => { if (c.isMesh) c.material = e ? badM : okM; }); });
-  ghost.good = good; ghost.err = err; const i = $('p-info'), n = max(1, good), t = `<b>${ui.name(id)}${L.length > 1 ? ` ×${good}` : ''}</b> ${err && !good ? `<s>${err}</s>` : ui.cost(times(cost, n))}`; const q = L[0], H = D.HOUSES[id], r = S.d.town && Layout.reach(id); Layout.ring(X.scene, q.x, q.z, r); const tt = t + (H && S.d.town ? Layout.chips(q.x, q.z, id, half(id) * .6) : r ? `<em>Обслужит зданий: ${Layout.serves(q.x, q.z, r)}</em>` : ''); if (i.dataset.h !== tt) { i.dataset.h = tt; i.innerHTML = tt; } $('p-ok').disabled = !good;
+  ghost.good = good; ghost.err = err; net(); const n = max(1, good), t = `<b>${ui.name(id)}${L.length > 1 ? ` ×${good}` : ''}</b> ${err && !good ? `<s>${err}</s>` : ui.cost(times(cost, n))}<small>${gives(id)}</small>`; const q = L[0], H = D.HOUSES[id], r = S.d.town && Layout.reach(id); Layout.ring(X.scene, q.x, q.z, r); const tt = t + (H && S.d.town ? Layout.chips(q.x, q.z, id, half(id) * .6) : r ? `<em>Обслужит зданий: ${Layout.serves(q.x, q.z, r)}</em>` : ''); info(tt); able(good);
 }
 const times = (c, n) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v * n]));
-export function ok() {
-  if (ghost.bp) return okBp(); if (!ghost.id) return; update(1); const id = ghost.id, L = ghost.list.filter(g => g.ok).map(g => g.q); if (!L.length) return ui.msg(ghost.err || 'Здесь нельзя', 'bad'); const K = ghost.keep; if (!K && !R.pay(times(R.buildCost(id), L.length))) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop'); const f = v => +v.toFixed(2);
+/** more — поставить и сразу взяться за такую же рядом */
+export function ok(more) {
+  if (ghost.st) return okStreet(); if (ghost.bp) return okBp(); if (!ghost.id) return; update(1); const id = ghost.id, L = ghost.list.filter(g => g.ok).map(g => g.q); if (!L.length) return ui.msg(ghost.err || 'Здесь нельзя', 'bad'); const K = ghost.keep; if (!K && !R.pay(times(R.buildCost(id), L.length))) return ui.msg('Не хватает материалов', 'bad'); X.hero.A.do('Build'); X.snd('chop');
   if (K) { ghost.keep = null; if (K.n) S.built.splice(S.built.indexOf(K.n), 1); else S.put.splice(S.put.indexOf(K.p), 1); L.length = 1; }
-  for (const q of L) { if (D.HOUSES[id]) { const n = [K ? K.n[0] : 'my' + Date.now().toString(36), id, f(q.x), f(q.z), round(q.a * 180 / PI / 15) * 15, 'me', ...(K ? K.n.slice(6) : [])]; S.built.push(n); if (!K) S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i), ...mark }; addHouse(n, 1); } else { const p = { hp: D.BUILD[id].hp, ...mark, ...K?.p, id, x: f(q.x), z: f(q.z), a: f(q.a) }; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, isLine(id) ? 2.1 : half(id) + .7); if (id === 'flowers' || /well|field|farm/.test(id)) p.w = 0; } for (let i = 0; i < (D.HOUSES[id] ? 26 : 5); i++) X.puff(q.x + (Math.random() - .5) * half(id) * 1.4, W.heightAt(q.x, q.z) + .3, q.z + (Math.random() - .5) * half(id) * 1.4, { life: 1, size: .4, grow: 1.1, vy: .9, spread: 1.4, a: .3, col: [.6, .54, .46] }); }
-  if (PAVED[id]) W.pave(L.map(q => ({ ...q, id }))); X.grass(); if (!K) { R.xp(6 + 4 * L.length); R.train('craft', 1 + L.length); } ui.msg(K ? 'Перенесено' : (L.length > 1 ? `Построено: ${L.length}` : 'Построено') + (felled ? `, срублено деревьев: ${felled}` : ''), 'good'); felled = 0; X.sync(); if (id === 'flag' && !S.d.town) { S.d.town = S.day; X.founded(L[0]); } R.check(); if (K || !R.has(R.buildCost(id)) || !(isLine(id) || D.BUILD[id]?.cheer || /barricade|spikes|sandbags|mine/.test(id))) return stop();
+  for (const q of L) { raise(id, q, K); for (let i = 0; i < (D.HOUSES[id] ? 26 : 5); i++) X.puff(q.x + (Math.random() - .5) * half(id) * 1.4, W.heightAt(q.x, q.z) + .3, q.z + (Math.random() - .5) * half(id) * 1.4, { life: 1, size: .4, grow: 1.1, vy: .9, spread: 1.4, a: .3, col: [.6, .54, .46] }); }
+  if (PAVED[id]) W.pave(L.map(q => ({ ...q, id }))); X.grass(); if (!K) { R.xp(6 + 4 * L.length); R.train('craft', 1 + L.length); } ui.msg(K ? 'Перенесено' : (L.length > 1 ? `Построено: ${L.length}` : 'Построено') + (felled ? `, срублено деревьев: ${felled}` : ''), 'good'); felled = 0; X.sync(); if (id === 'flag' && !S.d.town) { S.d.town = S.day; X.founded(L[0]); } R.check(); if (K || !R.has(R.buildCost(id)) || !(isLine(id) || more)) return stop();
+  if (more && !isLine(id)) beside(L[0]);
   if (isLine(id)) { const q = L[L.length - 1], e = { x: q.x + cos(q.a) * 1.5, z: q.z - sin(q.a) * 1.5 }; Object.assign(ghost, { from: e, x: e.x + cos(q.a) * 3, z: e.z - sin(q.a) * 3, held: 1 }); } update(1);
 }
+/** Следующая такая же встаёт рядом с прошлой: справа, слева, сзади или спереди, где свободно */
+function beside(q) { const k = KIT[ghost.id], w = (k.w || k.box?.[0] || (k.r || .5) * 2) + (k.w ? 2.4 : .9), d = (k.d || k.box?.[1] || (k.r || .5) * 2) + (k.w ? 3 : .9), c = cos(q.a), s = sin(q.a); for (const [i, j] of [[1, 0], [-1, 0], [2, 0], [-2, 0], [0, -1], [0, 1], [3, 0], [-3, 0]]) { const p = { x: q.x + i * w * c + j * d * s, z: q.z - i * w * s + j * d * c, a: q.a }; if (!why(p)) { Object.assign(ghost, p, { held: 1 }); return; } } }
 /** Дорожка от крыльца нового дома к улице перед ратушей: сперва переулок, потом сама улица */
 function lane(c, a, q, d) {
   const x = q.x + sin(q.a) * d - c.x, z = q.z + cos(q.a) * d - c.z, u = x * cos(a) - z * sin(a), v = x * sin(a) + z * cos(a), V = 10.5, L = [], line = (n, f) => { for (let i = 0; i <= n; i++) L.push(f(n ? i / n : 0)); }, S0 = 2.4;
@@ -142,7 +199,8 @@ export function ringPlan(g, q, id = 'wall') {
   const M = 720, c = q.c, R0 = [], out = [], bad = (x, z) => X.zoneAt(x, z) !== 'me' || W.buildingAt(x, z, 1.3), at = (r, i) => ({ x: c.x + sin(i * 2 * PI / M) * r, z: c.z + cos(i * 2 * PI / M) * r });
   for (let i = 0; i < M; i++) { const u = sin(i * 2 * PI / M), v = cos(i * 2 * PI / M); let r = 0; for (const o of g) { const x = o.x - c.x, z = o.z - c.z, b = x * u + z * v, e = b * b - x * x - z * z + (o.r - 1.6) ** 2; if (e > 0) r = max(r, b + Math.sqrt(e)); } let k = r; for (; k > r * .5; k -= .7) { const p = at(k, i); if (!bad(p.x, p.z)) break; } R0.push(k > r * .5 ? k : r); }
   const pts = R0.map((_, i) => { let r = 1e9; for (let k = -3; k <= 3; k++) r = min(r, R0[(i + k + M) % M]); return at(r, i); }), s = round(q.gap / (2 * PI) * M) % M, put = (A, B) => { const p = { x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, a: -atan2(B.z - A.z, B.x - A.x), id }; out.push(p); }; let cur = pts[s];
-  for (let i = 1; i <= M; i++) { const A = pts[(s + i - 1) % M], B = pts[(s + i) % M]; while (dist(cur, B) >= LEN) { let lo = 0, hi = 1; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; dist(cur, { x: A.x + (B.x - A.x) * t, z: A.z + (B.z - A.z) * t }) < LEN ? lo = t : hi = t; } const n = { x: A.x + (B.x - A.x) * hi, z: A.z + (B.z - A.z) * hi }; put(cur, n); cur = n; } } if (dist(cur, pts[s]) > .7) put(cur, pts[s]);
+  for (let i = 1; i <= M; i++) { const A = pts[(s + i - 1) % M], B = pts[(s + i) % M]; let t0 = 0; while (dist(cur, B) >= LEN) { let lo = t0, hi = 1; for (let k = 0; k < 12; k++) { const t = (lo + hi) / 2; dist(cur, { x: A.x + (B.x - A.x) * t, z: A.z + (B.z - A.z) * t }) < LEN ? lo = t : hi = t; } const n = { x: A.x + (B.x - A.x) * hi, z: A.z + (B.z - A.z) * hi }; put(cur, n); cur = n; t0 = hi; } }   // t0: на длинном скачке границы искать только вперёд, иначе цепь ходит туда-сюда вечно
+ if (dist(cur, pts[s]) > .7) put(cur, pts[s]);
   const walls = placed.filter(o => FENCE.test(o.p.id)).map(o => { const x = o.x - c.x, z = o.z - c.z, d = hypot(x, z); return { d, u: x / d, v: z / d }; }), big = placed.filter(o => !PAVED[o.p.id] && !FENCE.test(o.p.id) && o.half > 1.2), pave = placed.filter(o => PAVED[o.p.id]);
   for (const p of out) { const x = p.x - c.x, z = p.z - c.z, d = hypot(x, z); p.have = walls.some(w => w.d > d * .6 && abs(x * w.v - z * w.u) < 1.45 && x * w.u + z * w.v > 0) || big.some(o => dist(o, p) < o.half + 1) || !!W.inLake(p.x, p.z) || !!W.buildingAt(p.x, p.z, .4); p.road = W.ground(p.x, p.z).road > .45 || pave.some(o => dist(o, p) < 1.9); }
   let last = -9, n = out.length; const gate = i => { const p = out[i]; if (!p || p.have) return; p.id = gateOf(id); p.gate = 1; last = i; }; for (let i = 0; i < n; i++) if (out[i].road && !(i && out[i - 1].road)) { let j = i; while (j < n && out[j].road) j++; const m = (i + j - 1) >> 1; if (m - last > 4) gate(m); }
@@ -163,13 +221,14 @@ export function auto(id, at) {
   if (H) { const n = ['my' + Date.now().toString(36) + S.built.length, id, spot.x, spot.z, round(spot.a * 180 / PI / 15) * 15, 'me']; S.built.push(n); S.b[n[0]] = { o: 'me', l: 1, c: 100, k: KIT[id].loot.map((_, i) => i), ...mark }; addHouse(n, 1); if (hs) lane(c, a, spot, KIT[id].d / 2 + 1.2); } else { const p = { hp: D.BUILD[id].hp, id, ...mark, ...spot }; if (/well|farm|field/.test(id)) p.w = 0; S.put.push(p); addPlaced(p); clearNodes(p.x, p.z, h + .7); }
   crew = felled = 0; X.grass(); X.sync(); R.check(); return 1;
 }
-export const rotate = d => { ghost.a += (isLine(ghost.id) ? PI / 4 : PI / 12) * d; if (isLine(ghost.id) && ghost.from) { const L = max(3, dist(ghost, ghost.from)), a = round(-atan2(ghost.z - ghost.from.z, ghost.x - ghost.from.x) / (PI / 4)) * PI / 4 + PI / 4 * d; ghost.x = ghost.from.x + cos(a) * L; ghost.z = ghost.from.z - sin(a) * L; } update(1); };
+/** С сеткой поворот на 45°, без неё на 15° */
+export const rotate = d => { if (ghost.st) { const { from: a, to: b } = ghost.st, x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, t = PI / 6 * d, r = p => ({ x: x + (p.x - x) * cos(t) - (p.z - z) * sin(t), z: z + (p.x - x) * sin(t) + (p.z - z) * cos(t) }); ghost.st.from = r(a); ghost.st.to = r(b); return update(1); } const st = isLine(ghost.id) || ghost.grid ? PI / 4 : PI / 12; ghost.a = round((ghost.a + st * d) / (PI / 12)) * PI / 12; if (isLine(ghost.id) && ghost.from) { const L = max(3, dist(ghost, ghost.from)), a = round(-atan2(ghost.z - ghost.from.z, ghost.x - ghost.from.x) / (PI / 4)) * PI / 4 + PI / 4 * d; ghost.x = ghost.from.x + cos(a) * L; ghost.z = ghost.from.z - sin(a) * L; } update(1); };
 export function grid() { ghost.grid = ghost.grid ? 0 : 1; localStorage.setItem('pepel3d-grid', ghost.grid); bar(); update(1); }
 
 // ---------- палец по земле ----------
 /** Нажатие и протяжка. p — точка земли, phase: 0 начало, 1 движение, 2 конец */
 export function touch(p, phase) {
-  if (!p) return; const far = !vil.on && dist(p, X.hero) > 34 + hypot(pan.x, pan.z); if (edit) { if (phase === 0) pickAt(p); return; } if (!ghost.id || far) return; if (isLine(ghost.id)) { if (phase === 0) { ghost.from = snap(p, ghost.id); } } ghost.held = 1; ghost.x = p.x; ghost.z = p.z; if (D.HOUSES[ghost.id] && phase === 0) ghost.a = faceRoad(p.x, p.z) ?? ghost.a; update(1);
+  if (phase === 2) { drag = 0; return; } if (!p) return; if (phase === 1 && ghost.id) drag = 1; const far = !vil.on && dist(p, X.hero) > 34 + hypot(pan.x, pan.z); if (edit) { if (phase === 0) pickAt(p); return; } if (!ghost.id || far) return; if (ghost.st) { const t = ghost.st; if (phase === 0) { t.end = dist(p, t.to) < 5 ? 'to' : dist(p, t.from) < 5 ? 'from' : ''; if (!t.end) { t.from = snap(p, 'path'); t.to = { ...t.from }; t.end = 'to'; } } else t[t.end || 'to'] = { x: p.x, z: p.z }; return update(1); } if (isLine(ghost.id)) { if (phase === 0) { ghost.from = snap(p, ghost.id); } } ghost.held = 1; ghost.x = p.x; ghost.z = p.z; if (D.HOUSES[ghost.id] && phase === 0) ghost.a = faceRoad(p.x, p.z) ?? ghost.a; update(1);
 }
 /** Выбрать постройку для правки: её красят, переносят и сносят кнопки p-tint, p-move, p-del */
 export function choose(o) { S = R.S; if (edit?.o) glow(edit.o, 0); edit = o ? { o } : null; if (o) glow(o, 1); }
@@ -188,6 +247,7 @@ export function demolish(full) {
 }
 export function paint(n) { S = R.S; const o = edit?.o; if (!o) return; const s = o.obj ? S.b[o.id] : o.p, i = n ?? (COLORS.indexOf(s.tint || '#ffffff') + 1) % COLORS.length; s.tint = i ? COLORS[i] : undefined; if (o.obj) { o.tint = s.tint; o.refresh(); } else o.mesh.children[0].material = matOf(o.p); X.snd('item'); }
 function bar() {
-  if (vil.on && !ghost.id) { $('place').hidden = true; return vil.sync(); } const b = $('place'); b.hidden = false; const B = (a, t, c = '', off) => `<button data-a="${a}" ${a === 'p-ok' ? 'id="p-ok"' : ''} class="${c}" ${off ? 'disabled' : ''}>${t}</button>`; if (edit) { const o = edit.o; b.innerHTML = `<p id="p-info">${o ? `<b>${o.obj ? o.name : ui.name(o.p.id)}</b> ${canMove(o) ? 'вернётся: ' + (R.costText(back(o)) || 'ничего') : 'можно перекрасить'}` : 'Нажми на постройку, которую хочешь изменить'}</p>${o ? `${B('p-del', 'Снести', 'bad', !canMove(o))}${B('p-move', 'Перенести', '', !canMove(o))}${B('p-tint', 'Цвет', '', PAVED[o.p?.id])}` : ''}${o ? '' : B('p-wood', 'Расчистить поляну')}${B('p-no', 'Готово', 'pri')}`; return; }
-  b.innerHTML = `<p id="p-info"></p>${B('p-rot:-1', '↺')}${B('p-rot:1', '↻')}${B('p-grid', ghost.grid ? 'Сетка' : 'Свободно', ghost.grid ? 'on' : '')}${PAVED[ghost.id] ? B('roads', 'Соединить дома') : ''}${B('p-ok', 'Поставить', 'pri')}${B('p-no', 'Отмена')}`; $('p-rot-hint')?.remove();
+  if (!ghost.id) $('pring').hidden = true; if (vil.on && !ghost.id) { $('place').hidden = true; return vil.sync(); } const b = $('place'); b.hidden = false; b.classList.remove('top'); const B = (a, t, c = '', off) => `<button data-a="${a}" ${a === 'p-ok' ? 'id="p-ok"' : ''} class="${c}" ${off ? 'disabled' : ''}>${t}</button>`; if (edit) { const o = edit.o; b.innerHTML = `<p id="p-info">${o ? `<b>${o.obj ? o.name : ui.name(o.p.id)}</b> ${canMove(o) ? 'вернётся: ' + (R.costText(back(o)) || 'ничего') : 'можно перекрасить'}` : 'Нажми на постройку, которую хочешь изменить'}</p>${o ? `${B('p-del', 'Снести', 'bad', !canMove(o))}${B('p-move', 'Перенести', '', !canMove(o))}${B('p-tint', 'Цвет', '', PAVED[o.p?.id])}` : ''}${o ? '' : B('p-wood', 'Расчистить поляну')}${B('p-no', 'Готово', 'pri')}`; return; }
+  b.innerHTML = `<p id="p-info"></p>${ghost.st ? B('p-side', ghost.st.two ? 'Обе стороны' : 'Одна сторона', 'on') : ghost.bp ? '' : B('p-grid', 'Сетка', ghost.grid ? 'on' : '')}${PAVED[ghost.id] ? B('roads', 'Соединить дома') : ''}`; b.classList.toggle('top', !!vil.on);
+  const e = $('pring'), many = !ghost.st && !ghost.bp && !ghost.keep && !isLine(ghost.id); e.innerHTML = `${B('p-ok', ghost.st ? 'Построить улицу' : ghost.keep ? 'Сюда' : 'Готово', 'pri t')}${B('p-rot:1', 'Поворот', 'l')}${B('p-no', 'Отмена', 'r')}${many ? '<button data-a="p-more" id="p-more" class="b">Ещё такой</button>' : ''}`; seat();
 }

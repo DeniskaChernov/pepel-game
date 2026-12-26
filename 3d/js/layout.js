@@ -15,9 +15,9 @@ const { hypot, sin, cos, max, min, PI } = Math;
 /** r — радиус обслуживания, ids и kinds — что его даёт, fix — что поставить, step — с какой ступени посёлка спрашивают */
 export const RULE = {
   road: { n: 'Дорога', no: 'без дороги', r: 9, fix: 'path', t: 'Телега не проедет: проложи дорожку к дому' }, water: { n: 'Вода', no: 'без воды', r: 45, ids: ['well', 'fountain'], fix: 'well', t: 'Колодец ближе 45 м' }, light: { n: 'Свет', no: 'без света', r: Power.REACH, fix: 'generator', t: 'Генератор ближе 45 м и топливо на складе' }, guard: { n: 'Охрана', no: 'без охраны', r: 60, ids: ['tower', 'turret'], kinds: ['police', 'barracks'], fix: 'tower', t: 'Вышка ближе 60 м' },
-  green: { n: 'Зелень', no: 'без зелени', r: 30, ids: ['flowers', 'bench', 'statue', 'fountain'], fix: 'flowers', step: 2, t: 'Клумба или скамейка ближе 30 м' }, med: { n: 'Врач', no: 'без врача', r: 110, kinds: ['clinic'], fix: 'clinic', step: 2, t: 'Больница ближе 110 м' }, shop: { n: 'Торговля', no: 'без торговли', r: 80, ids: ['stall', 'market'], kinds: ['shop', 'bar'], fix: 'stall', step: 2, t: 'Прилавок ближе 80 м' }, fire: { n: 'Пожарные', no: 'без пожарного поста', r: 45, ids: ['firepost'], fix: 'firepost', step: 2, t: 'Пожарный пост ближе 45 м' }, quiet: { n: 'Тишина', no: 'шумно', r: 24, fix: '', t: 'Цех слишком близко: перенеси его за 24 м от жилья' }
+  green: { n: 'Зелень', no: 'без зелени', r: 30, ids: ['flowers', 'bench', 'statue', 'fountain'], fix: 'flowers', step: 2, t: 'Клумба или скамейка ближе 30 м' }, med: { n: 'Врач', no: 'без врача', r: 110, ids: ['medtent'], kinds: ['clinic'], fix: 'medtent', step: 2, t: 'Медпалатка или больница ближе 110 м' }, shop: { n: 'Торговля', no: 'без торговли', r: 80, ids: ['stall', 'market'], kinds: ['shop', 'bar'], fix: 'stall', step: 2, t: 'Прилавок ближе 80 м' }, fire: { n: 'Пожарные', no: 'без пожарного поста', r: 45, ids: ['firepost'], fix: 'firepost', step: 2, t: 'Пожарный пост ближе 45 м' }, quiet: { n: 'Тишина', no: 'шумно', r: 24, fix: '', t: 'Цех слишком близко: перенеси его за 24 м от жилья' }
 };
-const HOME = ['road', 'water', 'light', 'guard', 'green', 'med', 'shop', 'fire', 'quiet'], WORK = ['road', 'light', 'guard', 'fire'], LOUD = /factory|garage|sawmill|kiln|smelter|mill$/, mine = () => W.buildings.filter(b => b.owner === 'me');
+const HOME = ['road', 'water', 'light', 'guard', 'green', 'med', 'shop', 'fire', 'quiet'], WORK = ['road', 'light', 'guard', 'fire'], LOUD = /factory|garage|sawmill|kiln|smelter|mill$|joinery|cartr|pigsty/, mine = () => W.buildings.filter(b => b.owner === 'me');
 const near = (x, z, r, q) => placed.some(o => q.ids?.includes(o.p.id) && hypot(o.x - x, o.z - z) < r) || mine().some(b => q.kinds?.includes(R.kind(b.type)) && hypot(b.x - x, b.z - z) < r);
 /** Что есть у места: [[правило, есть ли]] */
 export function check(x, z, type, half = 5) {
@@ -33,7 +33,7 @@ export const where = id => { const q = lacks().find(([k]) => RULE[k].fix === id)
 export const chips = (x, z, type, half) => `<span class="chips">${check(x, z, type, half).map(([k, ok]) => `<i class="${ok ? 'ok' : ''}" title="${RULE[k].t}">${RULE[k].n}</i>`).join('')}</span>`;
 export const chipsOf = b => chips(b.x, b.z, b.type, b.R * .6);
 /** Радиус обслуживания постройки и сколько домов она закроет */
-export const reach = id => id === 'generator' ? RULE.light.r : Object.values(RULE).find(q => q.ids?.includes(id) || q.kinds?.includes(R.kind(id)))?.r || 0;
+export const reach = id => id === 'generator' || D.WATT[id] ? RULE.light.r : Object.values(RULE).find(q => q.ids?.includes(id) || q.kinds?.includes(R.kind(id)))?.r || 0;
 export const serves = (x, z, r) => mine().filter(b => hypot(b.x - x, b.z - z) < r).length;
 let line = null; export function ring(scene, x, z, r) {
   if (!r) { if (line) line.visible = false; return; } if (!line) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(97 * 3), 3)); line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#7fe0b0', transparent: true, opacity: .8, depthTest: false })); line.frustumCulled = false; line.renderOrder = 9; scene.add(line); }

@@ -114,8 +114,8 @@ def carserv():
     s.slot('bench', -6.6, -4.4, 0, 'tools'); s.slot('bench', -3.6, -4.4, 0, 'tools'); s.put(BL.shelf, -.8, -4.6, 0, 'tools', w=2.2, h=2.1); s.put(BL.shelf, 1.8, -4.6, 0, 'store', w=2.2, h=2.1); s.put(BL.shelf, 8.1, -2.4, 270, 'tools', w=2.6, h=2.1); [s.put(BL.tires, x, z) for x, z in ((4.4, -4.3), (5.3, -4.3), (6.2, -4.3), (-7.9, 2.9))]; BL.barrel_(b, 7.9, .06, -4.4, '3f6b8a'); s.solid(7.6, -4.7, 8.3, -4.1)
     lamps(s, ((-5.7, 1), (-1.1, 1), (3.5, 1), (7.2, 2.6), (3.5, -3)), 'f0f4ff'); s.clutter(10, 307); s.flat(4.3, 6, .5, seed=308); r.box((-8.6, 3.55, 4.98), (8.6, 4.75, 5.2), NP, '2b2f33', .04, 1.4, bottom=True); text(r, 'ШИНОМОНТАЖ', -2.6, 3.86, 5.24, .86, LAMP, 'ffd070', .08); text(r, '24 ЧАСА', 5.7, 3.92, 5.24, .6, LAMP, 'ff7a5a', .06)
     with b.at(10.1, 0, 3.4):      # человек из покрышек
-        T = lambda y, x, r0, w, a=0: [b.cyl((x - w * sin(a), y - w * cos(a), 0), (x + w * sin(a), y + w * cos(a), 0), r0, seg=16, layer='tar', col='4a4a4c') or b.cyl((x - w * sin(a) * 1.01, y - w * cos(a) * 1.01, 0), (x + w * sin(a) * 1.01, y + w * cos(a) * 1.01, 0), r0 * .55, seg=12, col='141414')]
-        [T(.14 + k * .27, 0, .42 - .012 * k, .125) for k in range(5)]; [T(1.52 + k * .2, 0, .27, .09) for k in range(2)]; b.box((-.13, 1.6, .24), (-.05, 1.7, .29), 'plain', 'f4f0e4', .01, bottom=True); b.box((.05, 1.6, .24), (.13, 1.7, .29), 'plain', 'f4f0e4', .01, bottom=True); b.box((-.12, 1.46, .24), (.12, 1.5, .28), 'plain', 'c8432c', .01, bottom=True)
+        T = lambda y, x, r0, w, a=0: [b.cyl((x - w * sin(a), y - w * cos(a), 0), (x + w * sin(a), y + w * cos(a), 0), r0, seg=16, layer='rust', col='5a5a5e') or b.cyl((x - w * sin(a) * 1.01, y - w * cos(a) * 1.01, 0), (x + w * sin(a) * 1.01, y + w * cos(a) * 1.01, 0), r0 * .55, seg=12, col='141414')]
+        [T(.14 + k * .27, 0, .42 - .012 * k, .125) for k in range(5)]; [T(1.52 + k * .2, 0, .27, .09) for k in range(2)]; [b.cyl((q * .1, 1.72, .22), (q * .1, 1.72, .3), .075, seg=12, layer=LAMP, col='fff8e8') or b.cyl((q * .1, 1.72, .3), (q * .1, 1.72, .31), .03, seg=8, col='101010') for q in (-1, 1)]; b.box((-.15, 1.47, .22), (.15, 1.54, .3), 'plain', 'e8432c', .02, bottom=True)
         for sg in (-1, 1): [T(1.2 + k * .1 * (1.6 if sg > 0 else -1.2), sg * (.52 + k * .19), .16, .08, pi / 2) for k in range(3)]
         b.box((-.55, .1, .5), (.55, .7, .54), 'planks', 'e8dcc0', .01, bottom=True); text(b, 'КОЛЁСА ЕСТЬ', 0, .46, .55, .14, 'plain', INK, .005); text(b, 'СОВЕСТИ НЕТ', 0, .22, .55, .14, 'plain', 'a02c24', .005)
     s.solid(9.6, 2.9, 10.6, 4.); [b.cyl((8.9 + i * .0, .13 + i * .25, -1), (8.9, .37 + i * .25, -1), .42, seg=16, layer='tar', col='4a4a4c') for i in range(5)]; s.solid(8.5, -1.4, 9.3, -.6)
@@ -168,14 +168,14 @@ def izba():
             if .75 < y < 2.05 and z > 0: E = [(-4.3, -2.95), (-1.8, -.6), (.6, 1.8), (2.95, 4.3)]
             elif 1. < y < 1.95 and z < 0: E = [(-4.3, -.5), (.5, 4.3)]
             else: E = [(-4.3, 4.3)]
-            [b.cyl((x0, y, z), (x1, y, z), .145, seg=9, layer='bark', col=('b8946a', 'a88660')[i % 2]) for x0, x1 in E]
-        for x in (-4, 4): [b.cyl((x, y + .1, z0), (x, y + .1, z1), .145, seg=9, layer='bark', col=('a88660', 'b8946a')[i % 2]) for z0, z1 in ([(-3.8, -.5), (.5, 3.8)] if x < 0 and .75 < y < 1.9 else [(-3.8, -2.25), (-1.15, 1.05), (1.95, 3.8)] if x > 0 and .75 < y < 1.9 else [(-3.8, -2.25), (-1.15, 3.8)] if x > 0 and y < 2 else [(-3.8, 3.8)])]
+            [b.cyl((x0, y, z), (x1, y, z), .145, seg=9, layer='planks', col=('e8c090', 'd8b080')[i % 2]) for x0, x1 in E]
+        for x in (-4, 4): [b.cyl((x, y + .1, z0), (x, y + .1, z1), .145, seg=9, layer='planks', col=('d8b080', 'e8c090')[i % 2]) for z0, z1 in ([(-3.8, -.5), (.5, 3.8)] if x < 0 and .75 < y < 1.9 else [(-3.8, -2.25), (-1.15, 1.05), (1.95, 3.8)] if x > 0 and .75 < y < 1.9 else [(-3.8, -2.25), (-1.15, 3.8)] if x > 0 and y < 2 else [(-3.8, 3.8)])]
     [carved(b, x - 4, .9, 2., .85, 3.62, '3a6a8a') for x in F]
     with b.at(4.13, 0, 0, 90): carved(b, -1.5, .9, 2., .85, 0, '3a6a8a')
     s.wall((-.6, -3.26), (-.6, -.2), [], inner=True, th=.14)
     with b.at(-2.6, .06, -2.2):      # русская печь
         b.box((-1.1, 0, -1.), (1.1, 1.35, 1.), 'plaster', 'f0ece0', .05, .8); b.box((-1.1, 1.35, -1.), (.1, 1.9, 1.), 'plaster', 'f0ece0', .05, .8, bottom=True); b.box((.3, 1.35, -.6), (.9, 2.62, .4), 'plaster', 'f0ece0', .04, .8, bottom=True); b.box((.35, .55, .98), (.95, 1.1, 1.03), 'plain', '14100d', .03, bottom=True); b.box((.42, .58, 1.), (.88, .68, 1.05), LAMP, 'ff8a3a', .01, bottom=True); b.box((-.95, 1.9, -.9), (0, 2., .9), 'fabric', '8a3a30', .04, bottom=True); [b.box((-1.02 + i * .3, .3, 1.), (-.84 + i * .3, .48, 1.03), 'tiles', '4a7aa0', .01, bottom=True) for i in range(4)]
-    s.solid(-3.75, -3.26, -1.45, -1.15); s.m['loot'].append([-2.2, -.7, 'food']); s.slot('bed', 3.1, -2.2, 0, 'home'); s.put(BL.wardrobe, .2, -3., 0, 'home'); s.put(BL.table, -1.6, 2., 0, w=1.5, d=.85); [s.put(BL.chair, x, z, a) for x, z, a in ((-1.6, 1.2, 0), (-2.8, 2., 90))]; s.put(BL.crates, 3.2, 2.8, 180, 'tools'); BL.rug(s, .8, .4, 2.6, 1.6, 'a03a30')
+    s.solid(-3.75, -3.26, -1.45, -1.15); s.m['loot'].append([-2.2, -.7, 'food']); s.slot('bed', 1.6, -2.2, 0, 'home'); s.put(BL.wardrobe, .2, -3., 0, 'home'); s.put(BL.table, -1.6, 2., 0, w=1.5, d=.85); [s.put(BL.chair, x, z, a) for x, z, a in ((-1.6, 1.2, 0), (-2.8, 2., 90))]; s.put(BL.crates, 3.2, 2.8, 180, 'tools'); BL.rug(s, .8, .4, 2.6, 1.6, 'a03a30')
     b.box((-3.72, 1.95, 2.6), (-3.2, 2., 3.2), 'planks', '7a5a3a', .01, bottom=True); b.box((-3.6, 2., 2.75), (-3.55, 2.4, 3.05), 'planks', 'c8a24a', .01, bottom=True); s.m['loot'].append([-2.9, 2.7, 'note'])      # красный угол
     with b.at(-1.9, .82, 2.): b.lathe([(0, 0), (.1, 0), (.07, .05), (.15, .2), (.16, .32), (.1, .4), (.05, .46), (0, .46)], NP, 'd8a84a', 12)      # самовар
     lamps(s, ((-1.4, 1.6), (2.2, -.8))); s.clutter(5, 313); s.gable(2.4, 'shingle', '7a3f34', .55, axis='z', chimney=None); r.box((-2.5, 3.9, -2.4), (-1.9, 5.5, -1.8), 'brick', 'd8c8bc', .02); r.box((-2.58, 5.5, -2.48), (-1.82, 5.62, -1.72), 'concrete', '8a867d', .02, bottom=True)
@@ -195,7 +195,7 @@ def mansard():
     y0, w, d, G = 2.9, 4.75, 4.25, '3f6a52'; A, Bq, Cq = (d + .45, y0 - .12), (d - .75, y0 + 2.45), (0, y0 + 3.55)      # мансардная крыша: крутой низ, пологий верх
     for sg in (1, -1):
         with r.at(0, 0, 0, 0 if sg > 0 else 180):
-            r.patch((-w - .35, A[1], A[0]), (2 * w + .7, 0, 0), (0, Bq[1] - A[1], Bq[0] - A[0]), 'shingle', G, .8); r.patch((-w - .35, Bq[1], Bq[0]), (2 * w + .7, 0, 0), (0, Cq[1] - Bq[1], -Bq[0]), 'shingle', G, .8); r.box((-w - .38, A[1] - .14, A[0] - .06), (w + .38, A[1] + .02, A[0] + .04), NP, 'f8f4ea', .02, bottom=True); r.box((-w - .37, Bq[1] - .07, Bq[0] - .06), (w + .37, Bq[1] + .06, Bq[0] + .07), NP, 'f8f4ea', .02, bottom=True); s.gutter(r, w + .35, A[1], A[0])
+            r.patch((-w - .35, A[1], A[0]), (2 * w + .7, 0, 0), (0, Bq[1] - A[1], Bq[0] - A[0]), 'shingle', G, .8); r.patch((-w - .35, Bq[1], Bq[0]), (2 * w + .7, 0, 0), (0, Cq[1] - Bq[1], -Bq[0]), 'shingle', G, .8); r.box((-w - .38, A[1] - .14, A[0] - .06), (w + .38, A[1] + .02, A[0] + .04), NP, 'f8f4ea', .02, bottom=True); r.box((-w - .37, Bq[1] - .07, Bq[0] - .06), (w + .37, Bq[1] + .06, Bq[0] + .07), NP, 'f8f4ea', .02, bottom=True)
             for x in (-2.3, 2.3):      # слуховые окна
                 z = d - .1; r.box((x - .8, y0 + .3, z - 1.2), (x + .8, y0 + 1.9, z + .12), 'siding', 'e0c078', .02, .9); r.patch((x - .55, y0 + .6, z + .135), (1.1, 0, 0), (0, 1.05, 0), WIN, (R.random(), .5, .7), 9); [r.box((x + q - .04, y0 + .52, z + .12), (x + q + .04, y0 + 1.73, z + .18), NP, 'f8f4ea', .01, bottom=True) for q in (-.57, 0, .57)]; [r.box((x - .62, y, z + .12), (x + .62, y + .08, z + .18), NP, 'f8f4ea', .01, bottom=True) for y in (y0 + .52, y0 + 1.65)]
                 for q in (-1, 1): r.patch((x, y0 + 2.35, z + .3) if q > 0 else (x - 1.05, y0 + 1.8, z + .3), (1.05, -.55 * q, 0), (0, 0, -1.5), 'shingle', G, 1, both=True)
@@ -224,7 +224,7 @@ def bank():
     text(r, 'БАНК «НАДЁЖНЫЙ»', 0, 4.17, 7.22, .5, NP, '7a5a24', .05); r.cyl((0, 5.35, 7.3), (0, 5.35, 7.38), .42, seg=20, layer=NP, col='c8a24a'); text(r, '%', 0, 5.12, 7.4, .5, 'plain', '3a2c14', .03); BL.finish(s, True, 4.35); return s
 
 def gunshop():
-    s = Bld('gunshop', 10, 8, 3.3, 'brick', 'a8806c', 'planks', 'b0946c', 'planks', '8a6a48', title='Оружейный магазин', kind='police'); s.fr = s.dc = '2f3a2c'; b, r = s.b, s.r
+    s = Bld('gunshop', 10, 8, 3.3, 'brick', 'a8806c', 'plaster', 'd2c6a8', 'planks', 'b8946a', title='Оружейный магазин', kind='police'); s.fr = s.dc = '2f3a2c'; b, r = s.b, s.r
     s.shell([(2.4, 2.8, .7, 2.5, 'bars'), (5, 1.2, 0, 2.3, 'door'), (7.7, 2.8, .7, 2.5, 'bars')], [(5.4, 1.2, 1.2, 2.3, 'bars')], [(2.6, 1.1, 0, 2.1, 'door')], [(4, 1.2, 1.2, 2.3, 'bars')])
     s.wall((-5, -1.8), (5, -1.8), [(7.6, 1, 0, 2.1, 'hole')], inner=True, th=.14); s.put(BL.counter, -1.6, .2, 0, 'cash', w=4., col='6a4a2c'); s.put(BL.shelf, -4.4, 2., 90, 'arms', w=2.2, full=.5, col='6a5a40'); s.put(BL.shelf, 4.4, 1.6, 270, 'tools', w=2.6, full=.6, col='6a5a40'); s.slot('arms', -3.4, -1.45, 0, 'arms')
     for k in range(4):      # ружья на стене

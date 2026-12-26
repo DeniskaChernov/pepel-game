@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { KIT } from './gfx.js';
 import * as W from './world.js';
 import * as C from './city.js';
+import * as D from './data.js';
 import * as R from './game.js';
 import * as ui from './ui.js';
 
 export const REACH = 45;
 const { hypot, sin, cos, max, floor } = Math, WIRED = /^(turret|lamp|tower|booth|market)$/; let X, net = null, state = null; export function init(ctx) { X = ctx; }
-const gens = () => X.placed.filter(o => o.p.id === 'generator' && !o.p.off || o.p.id === 'dam');
+const gens = () => X.placed.filter(o => (o.p.id === 'generator' || D.WATT[o.p.id]) && !o.p.off);
 /** Доходит ли ток до точки */
 export const at = (x, z) => { state ||= R.power(); return state.on && (state.grid || gens().some(g => hypot(g.x - x, g.z - z) < REACH)); };
 /** После любой перемены: свет в домах, фонари и провода */
