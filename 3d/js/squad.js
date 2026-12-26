@@ -14,8 +14,8 @@ const SAY = { up: ['Живой. Кажется', 'Спасибо. Штаны б�
 const GUN = { hunt: 'rifle', guard: 'shotgun', mech: 'shotgun' }; export const KNACK = { med: 'лечит отряд и тебя', mech: 'чинит машину на стоянке', hunt: 'видит дальше', guard: 'крепче остальных', wood: 'несёт на 15 кг больше', agro: 'иногда находит еду' };
 let X, S, aid = 0, find = 90, key = ''; export const init = ctx => { X = ctx; };
 export const list = () => (R.S?.folk || []).filter(f => f.job === 'mate'), order = () => R.S.d.sq?.o || 'follow';
-export const level = f => min(5, 1 + floor(sqrt((f.sx || 0) / 5))), maxHp = f => (130 + 22 * level(f)) * (f.pro === 'guard' ? 1.25 : 1) * (R.perk('squad') ? 1.4 : 1), man = f => X.men.find(m => m.folk === f && m.mate);
-export const power = m => { const w = D.WEAPONS[m.gun]; return (.65 + (w?.dmg || 40) / 115) * (.88 + .12 * level(m.folk)); }, bag = () => list().reduce((a, f) => a + (f.pro === 'wood' ? 23 : 8), 0);
+export const level = f => min(5, 1 + floor(sqrt((f.sx || 0) / 5))), maxHp = f => (130 + 22 * level(f)) * (f.pro === 'guard' ? 1.25 : 1) * (R.perk('squad') ? 1.4 : 1) * (R.S.sk.leader > 2 ? 1.15 : 1), man = f => X.men.find(m => m.folk === f && m.mate);
+export const power = m => { const w = D.WEAPONS[m.gun]; return (.65 + (w?.dmg || 40) / 115) * (.88 + .12 * level(m.folk)) * (R.S.sk.leader > 1 ? 1.1 : 1); }, bag = () => list().reduce((a, f) => a + (f.pro === 'wood' ? 23 : 8), 0);
 const say = (m, k) => X.float(m.x, X.floorY(m.x, m.z) + 2.2, m.z, pick(SAY[k]), '#f2e6c8', 2);
 
 /** Привести людей на карте в соответствие со списком отряда */

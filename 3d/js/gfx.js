@@ -43,6 +43,7 @@ function unzip(buf, vb) {
   for (let c = 0; c < 10; c++) { let a = 0; for (let i = 0, k = c * rows; i < rows; i++, k++) { const z = src[k] | src[n + k] << 8; a += z >> 1 ^ -(z & 1); out[i * 10 + c] = a; } }
   let a = 0; for (let i = 0, k = vb; i < m; i++, k++) { const z = src[k] | src[m + k] << 8; a += z >> 1 ^ -(z & 1); out[n + i] = a; } return out.buffer;
 }
+const redone = new Set();   // детали «redo_имя» встают на место старых, в каком бы порядке ни пришли наборы
 function unpack([meta, buf]) {
   buf = unzip(buf, meta.vbytes);
   for (const [name, m] of Object.entries(meta.parts)) {
@@ -57,7 +58,7 @@ function unpack([meta, buf]) {
     g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(ub, 4, 16, true)); g.setAttribute('aLayer', new THREE.BufferAttribute(layer, 1));
     const io = meta.vbytes + m.io; g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf.slice(io, io + m.i * 4)) : new Uint16Array(buf.slice(io, io + m.i * 2)), 1));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(...m.lo), new THREE.Vector3(...m.lo).add(new THREE.Vector3(...m.sz))); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    KIT[name] = { g, ...m };
+    const re = name.startsWith('redo_') && name.slice(5); if (re) redone.add(re); if (re || !redone.has(name)) KIT[re || name] = { g, ...m };
   }
 }
 

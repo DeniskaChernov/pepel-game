@@ -42,7 +42,7 @@ const UNI = { mil: ['#55694a', '#3c4a38', 'helm'], sci: ['#e4e6e2', '#5a6470', '
 /** Люди живого поселения: староста с товаром, стражники, жители */
 function folk(r, own, x, z, n, guard, main) {
   const P = [], pick = a => a[r() * a.length | 0], U = UNI[own] || UNI.agr, one = (dx, dz, o, uni) => { const f = r() < .45, name = pick(f ? WN : MN); P.push({ f: own, n: o.n ? `${o.n} ${name}` : name, x: x + dx, z: z + dz, a: r() * 6.28, model: f ? 'hero_f' : 'hero_m', look: { hair: f ? 'hair_long' : 'hair_short', hairColor: pick(HAIR), skin: pick(['#ffffff', '#f0d2b8', '#d2a583', '#a87a58']), jacket: uni ? U[0] : pick(JACK), pants: uni ? U[1] : pick(['#5a6478', '#5a5a60', '#6e5a44', '#3a3a40']) }, ...o, ...(o.n ? { n: `${o.n} ${name}` } : {}) }); if (uni && U[2]) P.at(-1).hat = U[2]; };
-  one(1.5, 7, { n: main ? 'Наместник' : pick(['Староста', 'Бригадир', 'Старшина']), shop: own, stay: 1 }, 1); for (let i = 0; i < guard; i++) one((i % 2 ? 1 : -1) * (24 + i * 5), 6.5, { n: 'Боец', gun: pick(['rifle', 'smg', 'shotgun', 'ak']), hp: 120, garr: 1 }, 1); for (let i = 0; i < n; i++) one((r() - .5) * 60, 6 + r() * 3 * (r() < .5 ? -5 : 1), {}); return P;
+  one(1.5, 7, { n: main ? 'Наместник' : pick(['Староста', 'Бригадир', 'Старшина']), shop: own, stay: 1 }, 1); for (let i = 0; i < guard; i++) one((i % 2 ? 1 : -1) * (24 + i * 5), 6.5, { n: 'Боец', gun: pick(['rifle', 'smg', 'pump', 'ak', 'bull', 'dmr']), hp: 120, garr: 1 }, 1); for (let i = 0; i < n; i++) one((r() - .5) * 60, 6 + r() * 3 * (r() < .5 ? -5 : 1), {}); return P;
 }
 
 // ---------- постройка участка ----------

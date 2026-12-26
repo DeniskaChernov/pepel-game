@@ -946,3 +946,74 @@ export const TRACK = [{ n: 'Тропа', v: 1 }, { n: 'Накатанная до
 export const ORELVL = [null, { cost: { planks: 30, stone: 20, metal: 6 }, t: 'Рельсы, вагонетка, копёр и сарай' }, { cost: { metal: 26, parts: 10, brick: 30 }, t: 'Стальной копёр, транспортёр и свет' }], OREGUARD = [{ wood: 24, scrap: 8 }, { planks: 24, metal: 6 }, { metal: 20, parts: 6 }];
 /** Подпись под дорожной засадой */
 export const HOLDUP = ['Дерево поперёк дороги. Дерево спилили вчера', 'Трое в масках просят на храм. Храма нет', 'На дороге лежит младенец. Младенец оказался тыквой', 'Кто-то свистнул. Осёл сел. Все поняли'];
+
+// ================= МАСТЕРСКАЯ: новое оружие, детали, магазины, доводка =================
+// cone — бьёт всех в секторе, disc — режет всех на линии, burn — поджигает, pull — тянет к себе, stun с odds — оглушает не каждый раз, cut — чаще отсекает
+const SHOP2 = {
+  knuck: { n: 'Кастет', dmg: 21, rate: .36, reach: 1.3, clip: 'Punch', wear: .3, noise: 4, p: 26, w: .3, stun: .9, odds: .22, fix: { scrap: 1 }, t: 'Аргумент, который всегда в кармане' },
+  cleaver: { n: 'Тесак', dmg: 43, rate: .6, reach: 1.5, clip: 'Swing', wear: .6, p: 48, w: 1, cut: 1.6, chop: 1.1, fix: { scrap: 2 }, t: 'С кухни мясокомбината. Опыт работы двадцать лет' },
+  wrench: { n: 'Разводной ключ', dmg: 36, rate: .68, reach: 1.6, clip: 'Swing', wear: .3, p: 44, w: 2, stun: 1.3, odds: .28, chop: 1.2, fix: { scrap: 1 }, t: 'Подходит к любой гайке и к любой голове' },
+  shovel: { n: 'Сапёрная лопата', dmg: 47, rate: .68, reach: 1.85, clip: 'Swing', wear: .5, p: 56, w: 1.7, chop: 1.8, cut: 1.2, fix: { scrap: 2 }, t: 'Копает, рубит и хоронит. Полный цикл услуг' },
+  flail: { n: 'Цеп', dmg: 54, rate: .98, reach: 2.6, clip: 'Swing', wear: .7, p: 84, w: 3, arc: 1.4, push: .8, fix: { wood: 1, scrap: 2 }, t: 'Достаёт всех вокруг. Иногда хозяина' },
+  baton: { n: 'Электродубинка', dmg: 26, rate: .55, reach: 1.6, clip: 'Swing', wear: .5, p: 120, w: 1.1, stun: 2.4, odds: .6, zap: 1, fix: { parts: 1 }, t: 'Осталась от охраны «Мегамолла». Охраны не осталось' },
+  fork: { n: 'Вилы', dmg: 45, rate: .85, reach: 2.85, clip: 'Stab', wear: .8, p: 40, w: 2, push: 1, fix: { wood: 1, scrap: 1 }, t: 'Народный инструмент для трудных разговоров' },
+  sabre: { n: 'Сабля', dmg: 50, rate: .42, reach: 1.9, clip: 'Swing', wear: .7, p: 210, w: 1.1, arc: 1, cut: 1.3, fix: { scrap: 3 }, t: 'Из музея. Экскурсовод просил не трогать, но уже не просит' },
+  uzi: { n: 'Мини-автомат', dmg: 21, rate: .095, reach: 11, gun: 'ammo9', clip: 'Shoot_pistol', mode: 'pistol', wear: .12, noise: 33, p: 190, w: 1.9, acc: .68, fix: { scrap: 2, parts: 1 }, t: 'Опустошает магазин быстрее, чем ты скажешь «ой»' },
+  pump: { n: 'Помповое ружьё', dmg: 112, rate: .82, reach: 11, gun: 'shells', clip: 'Shoot_long', mode: 'long', wear: .35, noise: 42, arc: 1, p: 260, w: 3.4, acc: .95, push: 1.1, fix: { scrap: 3, parts: 1 }, t: 'Звук перезарядки решает половину споров' },
+  bull: { n: 'Булл-пап', dmg: 41, rate: .15, reach: 22, gun: 'ammo7', clip: 'Shoot_long', mode: 'long', wear: .14, noise: 45, p: 470, w: 3.5, acc: .88, fix: { scrap: 4, parts: 2 }, t: 'Магазин за рукояткой, отдача в плечо, враг в могиле' },
+  junk: { n: 'Хламомёт', dmg: 74, rate: 1.05, reach: 8.5, gun: 'scrap', clip: 'Shoot_long', mode: 'long', wear: .5, noise: 36, p: 140, w: 4.6, acc: 1, cone: .36, push: .8, fix: { scrap: 3 }, t: 'Стреляет гайками, вилками и твоими сбережениями' },
+  flare: { n: 'Ракетница', dmg: 46, rate: 1.2, reach: 18, gun: 'shells', clip: 'Shoot_pistol', mode: 'pistol', wear: .4, noise: 26, p: 90, w: .9, acc: .9, burn: 5, fix: { scrap: 1, parts: 1 }, t: 'Зовёт на помощь и поджигает тех, кто пришёл первым' },
+  gl: { n: 'Барабанный гранатомёт', dmg: 180, rate: .95, reach: 20, gun: 'grenade', clip: 'Shoot_long', mode: 'long', wear: .8, noise: 58, p: 860, w: 6.2, acc: 1, boom: 3.8, slow: .85, fix: { scrap: 5, parts: 3 }, t: 'Шесть поводов отойти подальше' },
+  harp: { n: 'Гарпунное ружьё', dmg: 125, rate: 1.7, reach: 14, gun: 'bolts', clip: 'Shoot_long', mode: 'long', wear: .5, noise: 9, p: 240, w: 4, acc: .94, pull: 1, fix: { wood: 1, scrap: 2 }, t: 'Рыбы кончились, а привычка осталась' },
+  disc: { n: 'Дискомёт', dmg: 118, rate: 1.35, reach: 15, gun: 'metal', clip: 'Shoot_long', mode: 'long', wear: .7, noise: 24, p: 520, w: 5, acc: 1, disc: 1, fix: { scrap: 4, parts: 2 }, t: 'Циркулярка на свободном выпасе' },
+};
+for (const [k, w] of Object.entries(SHOP2)) { w.mode ??= 'melee'; w.noise ??= 7; w.arc ??= .7; WEAPONS[k] = w; ITEMS[k] = { n: w.n, w: w.w, p: w.p, wpn: 1, t: w.t }; }
+/** Магазин: сколько выстрелов и сколько секунд меняет. Патрон тратится из сумки в момент выстрела, магазин задаёт только ритм боя */
+export const MAG = { pistol: [12, 1.1], revolver: [6, 1.9], shotgun: [2, 1.3], rifle: [5, 1.8], smg: [30, 1.4], ak: [30, 1.6], sniper: [5, 2.2], dmr: [10, 1.7], lmg: [90, 3.2], uzi: [24, 1.2], pump: [6, 2.1], bull: [30, 1.5], gl: [6, 3], minigun: [220, 4], tesla: [6, 1.8], junk: [3, 1.6] };
+for (const [k, m] of Object.entries(MAG)) WEAPONS[k].mag = m;
+RECIPES.push({ id: 'knuck', cost: { scrap: 4 }, at: 'bench', lvl: 1 }, { id: 'cleaver', cost: { scrap: 6, wood: 1 }, at: 'bench', lvl: 1 }, { id: 'wrench', cost: { scrap: 8 }, at: 'bench', lvl: 1 }, { id: 'shovel', cost: { scrap: 7, wood: 2 }, at: 'bench', lvl: 1 }, { id: 'fork', cost: { wood: 3, scrap: 5 }, at: 'bench', lvl: 1 },
+  { id: 'flail', cost: { wood: 3, metal: 3 }, at: 'bench', lvl: 2 }, { id: 'junk', cost: { scrap: 14, parts: 3, wood: 3 }, at: 'bench', lvl: 2 }, { id: 'flare', cost: { scrap: 6, parts: 2 }, at: 'bench', lvl: 2 }, { id: 'harp', cost: { metal: 5, parts: 4, wood: 3 }, at: 'bench', lvl: 3 }, { id: 'baton', cost: { metal: 2, parts: 3, cell: 1 }, at: 'bench', lvl: 3 },
+  { id: 'sabre', cost: { metal: 8, cloth: 1 }, at: 'bench', lvl: 3, tech: 'smith' }, { id: 'uzi', cost: { scrap: 12, parts: 4 }, at: 'bench', lvl: 3, tech: 'smith' }, { id: 'pump', cost: { scrap: 14, parts: 4, wood: 3 }, at: 'bench', lvl: 3, tech: 'smith' }, { id: 'disc', cost: { metal: 12, parts: 7 }, at: 'bench', lvl: 4, tech: 'smith' }, { id: 'bull', cost: { metal: 10, parts: 9 }, at: 'bench', lvl: 4, tech: 'factory' }, { id: 'gl', cost: { metal: 18, parts: 10 }, at: 'bench', lvl: 5, tech: 'factory' });
+LOOT.home.push(['knuck', .02, 1, 1]); LOOT.food.push(['cleaver', .07, 1, 1]); LOOT.tools.push(['wrench', .1, 1, 1], ['shovel', .06, 1, 1], ['fork', .05, 1, 1]); LOOT.arms.push(['uzi', .06, 1, 1], ['pump', .08, 1, 1], ['flare', .08, 1, 1], ['bull', .03, 1, 1], ['gl', .015, 1, 1], ['baton', .06, 1, 1], ['sabre', .02, 1, 1]); LOOT.drop.push(['pump', .16, 1, 1], ['bull', .1, 1, 1], ['gl', .05, 1, 1]);
+
+/** Гнёзда для деталей и сами детали. fx: множители dmg, rate, reach, noise, load, cap, wear, kb и прибавки acc, crit, bleed, stun; tag — кому подходит */
+export const SLOT = { muz: 'Ствол', opt: 'Прицел', mag: 'Магазин', und: 'Цевьё', stk: 'Приклад', edge: 'Боёк', haft: 'Рукоять' };
+export const PARTS = {
+  sil: { s: 'muz', n: 'Глушитель', t: 'Выстрел слышно втрое ближе', fx: { noise: .3, dmg: .94 }, cost: { metal: 2, parts: 1, cloth: 1 }, lvl: 2 },
+  brake: { s: 'muz', n: 'Дульный тормоз', t: 'Ствол не уводит на очередях', fx: { acc: .08, kb: 1.4 }, cost: { metal: 3 }, lvl: 2 },
+  long: { s: 'muz', n: 'Длинный ствол', t: 'Дальше и сильнее, но тяжелее вести', fx: { reach: 1.2, dmg: 1.1, rate: 1.06 }, cost: { metal: 4, parts: 1 }, lvl: 3 },
+  dot: { s: 'opt', n: 'Коллиматор', t: 'Красная точка вместо молитвы', fx: { acc: .09, crit: .05 }, cost: { parts: 2, scrap: 2 }, lvl: 2 },
+  scope: { s: 'opt', n: 'Оптика', t: 'Дальность на треть больше', fx: { reach: 1.3, acc: .05, rate: 1.08 }, cost: { parts: 4, metal: 1 }, lvl: 3 },
+  ext: { s: 'mag', n: 'Большой магазин', t: 'Патронов в полтора раза больше', fx: { cap: 1.5, load: 1.15 }, cost: { metal: 3, parts: 1 }, lvl: 2 },
+  twin: { s: 'mag', n: 'Спарка на изоленте', t: 'Перевернул и стреляй дальше', fx: { load: .55 }, cost: { scrap: 3, cloth: 2 }, lvl: 1 },
+  shells: { s: 'mag', n: 'Патронташ на ложе', t: 'Дробь под рукой, перезарядка вдвое короче', fx: { load: .5 }, cost: { cloth: 3, scrap: 1 }, lvl: 1 },
+  fore: { s: 'und', n: 'Передняя рукоять', t: 'Оружие не гуляет в руках', fx: { acc: .05, rate: .93 }, cost: { wood: 1, scrap: 3 }, lvl: 1 },
+  lase: { s: 'und', n: 'Лазер', t: 'Точка на лбу. Для тебя и для него', fx: { crit: .12, acc: .03 }, cost: { parts: 3, cell: 1 }, lvl: 3 },
+  pad: { s: 'stk', n: 'Мягкий затыльник', t: 'Стреляешь на ходу и почти не замедляешься', fx: { walk: 1, acc: .03 }, cost: { cloth: 3, scrap: 1 }, lvl: 1 },
+  wire: { s: 'edge', n: 'Колючая проволока', t: 'Рваные раны кровоточат', fx: { bleed: 4, dmg: 1.05 }, cost: { scrap: 4 }, lvl: 1 },
+  saw: { s: 'edge', n: 'Зубья пилы', t: 'Чаще отнимает лишнее', fx: { dmg: 1.18, cut: 1.7, wear: 1.2 }, cost: { metal: 3 }, lvl: 2 },
+  zap: { s: 'edge', n: 'Электрошокер', t: 'Каждый третий удар бьёт током', fx: { stun: 1.6, odds: .33, zap: 1 }, cost: { parts: 3, cell: 2 }, lvl: 3 },
+  wrap: { s: 'haft', n: 'Обмотка', t: 'Не скользит в крови, бьёшь чаще', fx: { rate: .88 }, cost: { cloth: 3 }, lvl: 1 },
+  lead: { s: 'haft', n: 'Свинцовый груз', t: 'Бьёт тяжелее и сбивает с ног', fx: { dmg: 1.16, rate: 1.05, kb: 1.8 }, cost: { metal: 3 }, lvl: 2 },
+};
+/** Доводка у верстака: три ступени, каждая прибавляет урон и бережёт железо */
+export const TUNE = [{ scrap: 6, parts: 1 }, { metal: 5, parts: 3 }, { metal: 10, parts: 6 }];
+/** Куда деталь встаёт на модели: [y, z, размер, наклон вокруг x]. Прочерк у гнезда означает, что деталь туда не ставится */
+export const FIT = {
+  pistol: { muz: [.05, .155, .8], opt: [.078, .02, .8], mag: [-.1, -.045, .8, .2], und: [.018, .1, .6] }, revolver: { muz: [.047, .235, .8], opt: [.064, .045, .8] }, uzi: { muz: [.055, .2, .9], opt: [.084, .02, .9], mag: [-.195, -.05, .9], und: [.024, .14, .75] },
+  shotgun: { muz: [.05, .52, 1.1], opt: [.066, .1, 1], mag: [.04, -.02, 1], und: [.03, .27, 1], only: { mag: ['shells'], muz: ['long', 'brake'] } }, pump: { muz: [.06, .615, 1.1], opt: [.084, .06, 1], mag: [.04, -.02, 1], stk: [-.01, -.43, 1], only: { mag: ['shells'] } },
+  rifle: { muz: [.06, .62, .9], mag: [-.022, .047, .8], stk: [-.005, -.42, 1], only: { mag: ['ext'] } }, sniper: { muz: [.069, .87, 1], mag: [-.055, .035, .8], stk: [-.01, -.43, 1], only: { mag: ['ext'] } }, dmr: { muz: [.06, .86, 1], mag: [-.08, .105, .85], stk: [0, -.44, 1], und: [.03, .27, 1], only: { mag: ['ext'] } },
+  smg: { muz: [.056, .36, 1], opt: [.0945, .04, 1], mag: [-.16, .127, .9], und: [.026, .24, .9], stk: [.02, -.33, .8] }, ak: { muz: [.06, .61, 1], opt: [.097, -.03, 1], mag: [-.15, .15, 1, -.35], und: [.043, .31, 1], stk: [-.01, -.43, 1] }, bull: { muz: [.05, .47, 1], opt: [.1365, .02, 1], mag: [-.16, -.135, 1], und: [.012, .19, 1], stk: [.02, -.34, 1] },
+  lmg: { muz: [.068, .86, 1.1], opt: [.108, -.06, 1], und: [.035, .32, 1], stk: [0, -.41, 1] }, junk: { opt: [.106, -.06, 1], und: [.0, .3, 1.1] }, gl: { opt: [.1235, .09, 1], und: [.0, .3, 1], stk: [0, -.31, 1] }, harp: { opt: [.082, -.05, 1], stk: [0, -.27, 1] }, disc: { opt: [.054, -.09, 1], stk: [0, -.25, 1] }, crossbow: { opt: [.05, .0, 1], stk: [0, -.33, .9] },
+  club: { edge: [.56, 0, 1.45, 0, ['wire', 'zap']], haft: [.06, 0, 1] }, nailbat: { edge: [.5, 0, 1.1, 0, ['wire', 'zap']], haft: [.06, 0, 1] }, crowbar: { edge: [.45, 0, .7, 0, ['wire', 'zap']], haft: [.02, 0, .8] }, axe: { haft: [.05, 0, 1] }, fireaxe: { haft: [.02, 0, 1], edge: [.5, 0, .9, 0, ['wire', 'zap']] }, sledge: { haft: [0, 0, 1], edge: [.5, 0, 1, 0, ['wire', 'zap']] }, spear: { haft: [0, 0, 1], edge: [.95, 0, .8, 0, ['wire', 'zap']] },
+  machete: { edge: [.38, .05, 1, 0, ['saw']], haft: [-.02, .01, .8] }, cleaver: { edge: [.2, .078, .8, 0, ['saw']], haft: [-.04, 0, .8] }, katana: { edge: [.45, -.014, 1, 0, ['saw']], haft: [-.12, 0, .8] }, sabre: { edge: [.45, -.02, 1, 0, ['saw']], haft: [-.05, 0, .7] }, wrench: { edge: [.36, 0, .8, 0, ['wire', 'zap']], haft: [-.05, 0, .9] }, shovel: { edge: [.5, 0, .8, 0, ['wire', 'zap']], haft: [.04, 0, 1] }, fork: { edge: [.85, 0, .8, 0, ['wire', 'zap']], haft: [0, 0, 1] }, flail: { edge: [.25, 0, .8, 0, ['wire', 'zap']], haft: [-.02, 0, 1] }, scythe: { edge: [.8, 0, .9, 0, ['wire', 'zap']], haft: [0, 0, 1] },
+};
+/** Ступени навыков: имя и приём, который открывает ступень. Прибавка из SKILLS действует на каждой */
+export const STEPS = {
+  melee: [['Твёрдая рука', 'Удар больше не выбивает нож из твоих же пальцев'], ['Добивание', 'Лежачего и оглушённого бьёшь вдвое сильнее'], ['Без замаха', 'Бьёшь на 10% чаще'], ['Береги железо', 'Оружие ближнего боя тупится на треть медленнее'], ['Раж', 'После убийства вблизи три секунды бьёшь и бежишь быстрее на пятую часть']],
+  guns: [['Мушка и целик', 'Целишься в мертвеца, а попадаешь в мертвеца'], ['Наощупь', 'Перезаряжаешь на четверть быстрее'], ['Дальний глаз', 'Дальность всех стволов +10%'], ['На ходу', 'Стреляешь на бегу и не сбиваешь шаг'], ['Последний патрон', 'Последний выстрел в магазине бьёт в два с половиной раза сильнее']],
+  craft: [['Прямые руки', 'Открыты вещи для первой ступени и первая доводка оружия'], ['Навесное', 'Глушитель, обмотка и другие детали. Вторая доводка'], ['Из ничего', 'Ремонт дешевле, третья доводка оружия'], ['Тонкая работа', 'Самые сложные вещи и детали'], ['Мастер', 'Детали к оружию стоят вдвое дешевле']],
+  leader: [['Голос', 'Тебя слушают: торговцы уступают, люди ворчат тише'], ['За мной', 'Бойцы отряда бьют на 10% сильнее'], ['Своих не бросаем', 'Бойцы отряда крепче на 15%'], ['Хозяин', 'Дерева, камня и лома посёлок добывает на 10% больше'], ['Стена', 'Оборона посёлка +10%']],
+  survival: [['Глаз на добро', 'Находишь то, мимо чего вчера прошёл'], ['Тихий шаг', 'Мертвецы замечают тебя на 10% ближе'], ['Свежевание', 'С каждой туши на кусок мяса больше'], ['Обыск', 'Обшариваешь шкафы вдвое быстрее'], ['Лес кормит', 'Каждая пятая добыча двойная']],
+  vitality: [['Толстая шкура', 'Здоровья больше, есть хочется реже'], ['Второе дыхание', 'Силы возвращаются на 30% быстрее'], ['Рубцы', 'Урон по тебе меньше на 6%'], ['Как на собаке', 'Раны на сытый желудок затягиваются вдвое быстрее'], ['Вол', 'Перегруз почти не мешает идти']],
+};

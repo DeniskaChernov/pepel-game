@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FIT, PARTS } from './data.js';
 import { KIT, U, LITE, FAST, Std, part, mat, grab, depthOf } from './gfx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), { sin, cos, PI, max, min, abs } = Math;
@@ -16,7 +17,7 @@ const REST = { hip: [0, -.015, 0], hipR: [0, 0, 0], spine: [.04, 0, 0], head: [0
 const HOLD = {     // как руки держат предмет
   none: {}, melee: { handR: [-.12, -.72, .42], fR: [.05, -.35, 1], tR: [.05, 1, .3], curl: [.5, 1.25] },
   pistol: { handR: [-.02, -.62, .55], handL: [-.28, -.6, .55], fR: [.05, -.45, 1], tR: [.1, 1, .4], fL: [-.4, -.4, .8], tL: [-.2, 1, .3], curl: [.9, 1.1] },
-  long: { handR: [.12, -.62, .30], handL: [-.18, -.42, .58], poleR: [-1, -.4, -.3], poleL: [1, -.8, 0], fR: [.75, -.1, .7], tR: [.1, 1, .1], fL: [-.6, .5, .6], tL: [.1, .1, 1], curl: [1.0, 1.15] },
+  long: { handR: [.12, -.62, .30], handL: [-.12, -.66, .66], poleR: [-1, -.4, -.3], poleL: [1, -.8, 0], fR: [.75, -.1, .7], tR: [.1, 1, .1], fL: [-.6, .5, .6], tL: [.1, .1, 1], curl: [1.0, 1.15] },
   bow: { handR: [.12, -.62, .30], handL: [-.18, -.42, .58], poleR: [-1, -.4, -.3], poleL: [1, -.8, 0], fR: [.75, -.1, .7], tR: [.1, 1, .1], fL: [-.6, .5, .6], tL: [.1, .1, 1], curl: [1.0, 1.15] },
 };
 const base = (o, m) => ({ ...REST, ...(m ? HOLD[m] : {}), ...o });
@@ -33,6 +34,7 @@ const loop = (dur, f, n = 16) => ({ dur, f, n, loop: true }), once = (dur, keys,
 /** Сидит на краю кровати или стула: сиденье на высоте .5 м */
 const sitP = (lean, head) => base({ hip: [0, -.4, -.04], hipR: [-.1, 0, 0], spine: [.12 + lean, 0, 0], head, handR: [-.02, -.72, .42], handL: [.02, -.72, .42], fR: [.1, -.3, 1], tR: [.4, 1, 0], fL: [-.1, -.3, 1], tL: [-.4, 1, 0], footL: [.12, 0, .4, 0], footR: [-.12, 0, .36, 0], curl: [.4, .4] });
 const SW = { tR: [.1, .5, -1], fR: [.1, 1, .4] };
+const LONGP = base({ handR: [.2, -.1, .42], handL: [-.1, -.08, .86], poleR: [-1, -.5, -.2], poleL: [.5, -1, 0], fR: [.12, 0, 1], tR: [0, 1, 0], fL: [-.5, .6, .6], tL: [.1, .1, 1], spine: [.05, -.35, 0], head: [.05, .3, 0], curl: [1, 1.15] }), PISP = base({ handR: [.24, -.02, .9], handL: [-.32, -.05, .86], fR: [.06, 0, 1], tR: [0, 1, 0], fL: [-.3, .1, 1], tL: [.1, 1, 0], spine: [.05, 0, 0], curl: [1.1, 1.1] });
 const CLIPS = {
   Hit: once(.42, [[0, base({})], [.25, base({ spine: [-.3, .25, .1], head: [-.3, .2, 0], hip: [0, -.04, -.06], handR: [-.35, -.6, .35], handL: [.4, -.55, .4] })], [1, base({})]]),
   Death: once(1.15, [[0, base({})], [.22, base({ spine: [-.35, .2, .1], head: [-.4, .1, .1], hip: [0, -.12, -.08], handR: [-.5, -.5, .3], handL: [.5, -.5, .3] })], [.55, base({ hipR: [-.7, .1, 0], hip: [0, -.55, -.3], spine: [-.1, 0, 0], head: [.3, 0, 0], handR: [-.7, -.4, .2], handL: [.7, -.3, .1], footL: [.16, .02, .35, -.4], footR: [-.14, .02, .2, -.4] })], [.8, base({ hipR: [-1.5, .1, .05], hip: [0, -.84, -.42], spine: [.02, .1, 0], head: [.15, .3, 0], handR: [-.85, -.25, -.05], handL: [.8, -.45, -.02], footL: [.2, .06, .52, -1.4], footR: [-.16, .06, .45, -1.4] })], [1, base({ hipR: [-1.54, .1, .05], hip: [0, -.86, -.42], spine: [0, .1, 0], head: [.05, .4, 0], handR: [-.9, -.25, -.08], handL: [.85, -.45, -.06], footL: [.2, .05, .5, -1.5], footR: [-.16, .05, .44, -1.5] })]], 22, true),
@@ -47,6 +49,9 @@ const CLIPS = {
   Eat: once(1.5, [[0, base({})], [.2, base({ handR: [.28, -.02, .42], poleR: [-1, -.6, 0], fR: [.7, .6, -.2], tR: [.3, .5, 1], head: [.1, 0, 0], curl: [.4, .9] })], [.35, base({ handR: [.28, .04, .38], poleR: [-1, -.6, 0], fR: [.7, .6, -.2], tR: [.3, .5, 1], head: [-.12, 0, 0], curl: [.4, .9] })], [.5, base({ handR: [.28, -.05, .42], poleR: [-1, -.6, 0], fR: [.7, .6, -.2], tR: [.3, .5, 1], head: [.08, 0, 0], curl: [.4, .9] })], [.65, base({ handR: [.28, .04, .38], poleR: [-1, -.6, 0], fR: [.7, .6, -.2], tR: [.3, .5, 1], head: [-.12, 0, 0], curl: [.4, .9] })], [.8, base({ handR: [.28, -.05, .42], poleR: [-1, -.6, 0], fR: [.7, .6, -.2], tR: [.3, .5, 1], head: [.05, 0, 0], curl: [.4, .9] })], [1, base({})]], 26),
   Shoot_pistol: once(.34, [[0, base({ handR: [.24, -.02, .9], handL: [-.32, -.05, .86], fR: [.06, 0, 1], tR: [0, 1, 0], fL: [-.3, .1, 1], tL: [.1, 1, 0], spine: [.05, 0, 0], hip: [0, -.04, 0], curl: [1.1, 1.1] })], [.2, base({ handR: [.24, .1, .8], handL: [-.32, .07, .76], fR: [.06, .35, 1], tR: [0, 1, -.35], fL: [-.3, .3, 1], tL: [.1, 1, -.3], spine: [-.05, 0, 0], hip: [0, -.04, -.02], curl: [1.1, 1.1] })], [1, base({ handR: [.24, -.02, .9], handL: [-.32, -.05, .86], fR: [.06, 0, 1], tR: [0, 1, 0], fL: [-.3, .1, 1], tL: [.1, 1, 0], spine: [.05, 0, 0], hip: [0, -.04, 0], curl: [1.1, 1.1] })]], 10),
   Shoot_long: once(.42, [[0, base({ handR: [.2, -.1, .42], handL: [-.1, -.08, .86], poleR: [-1, -.5, -.2], poleL: [.5, -1, 0], fR: [.12, 0, 1], tR: [0, 1, 0], fL: [-.5, .6, .6], tL: [.1, .1, 1], spine: [.05, -.35, 0], head: [.05, .3, 0], hip: [0, -.05, 0], curl: [1, 1.15] })], [.18, base({ handR: [.2, -.06, .32], handL: [-.1, .02, .76], poleR: [-1, -.5, -.2], poleL: [.5, -1, 0], fR: [.12, .12, 1], tR: [0, 1, -.12], fL: [-.5, .6, .6], tL: [.1, .1, 1], spine: [-.08, -.4, 0], head: [.05, .3, 0], hip: [0, -.05, -.04], curl: [1, 1.15] })], [1, base({ handR: [.2, -.1, .42], handL: [-.1, -.08, .86], poleR: [-1, -.5, -.2], poleL: [.5, -1, 0], fR: [.12, 0, 1], tR: [0, 1, 0], fL: [-.5, .6, .6], tL: [.1, .1, 1], spine: [.05, -.35, 0], head: [.05, .3, 0], hip: [0, -.05, 0], curl: [1, 1.15] })]], 10),
+  /* смена магазина: левая рука вынимает пустой, лезет в подсумок, вставляет полный, правая передёргивает затвор */
+  Reload: once(1.5, [[0, LONGP], [.14, { ...LONGP, handL: [-.02, -.2, .6], head: [.32, .2, 0], spine: [.1, -.25, 0] }], [.3, { ...LONGP, handL: [-.02, -.42, .5], head: [.34, .2, 0], spine: [.1, -.22, 0] }], [.45, { ...LONGP, handL: [.1, -.86, .1], fL: [-.1, -1, .1], head: [.36, .1, .1], spine: [.12, -.12, .05] }], [.62, { ...LONGP, handL: [-.02, -.38, .54], head: [.34, .2, 0], spine: [.1, -.22, 0] }], [.72, { ...LONGP, handL: [-.02, -.16, .6], head: [.3, .2, 0], handR: [.2, -.04, .42] }], [.82, { ...LONGP, handR: [.24, .02, .3], head: [.2, .3, 0] }], [.9, { ...LONGP, handR: [.22, -.02, .5], head: [.1, .3, 0] }], [1, LONGP]], 30),
+  Reload_p: once(1.2, [[0, PISP], [.18, { ...PISP, handR: [.14, -.18, .6], fR: [-.1, .5, 1], handL: [-.24, -.3, .56], head: [.3, 0, 0] }], [.42, { ...PISP, handR: [.14, -.18, .6], fR: [-.1, .5, 1], handL: [.08, -.88, .08], fL: [-.1, -1, .1], head: [.34, -.1, .06] }], [.64, { ...PISP, handR: [.14, -.18, .6], fR: [-.1, .5, 1], handL: [-.24, -.32, .56], head: [.3, 0, 0] }], [.78, { ...PISP, handR: [.18, -.08, .7], handL: [-.26, -.02, .66], head: [.16, 0, 0] }], [.88, { ...PISP, handR: [.2, -.06, .78], handL: [-.24, .0, .52] }], [1, PISP]], 26),
   Sit: loop(3, t => base({ hip: [0, -.42, -.05], hipR: [-.15, 0, 0], spine: [.1, 0, 0], handR: [.05, -.35, .72], handL: [-.05, -.35, .72], fR: [.2, .2, 1], tR: [.3, 1, 0], fL: [-.2, .2, 1], tL: [-.3, 1, 0], curl: [1, 1], footL: [.12, .22, .52, -.3], footR: [-.12, .22, .52, -.3], head: [0, .05 * sin(t * 6.28), 0] }), 6),
   Work: loop(1.6, t => base({ spine: [.35 + .06 * sin(t * 12.56), .1 * sin(t * 6.28), 0], hip: [0, -.1, 0], head: [.1, 0, 0], handR: [.05, -.45 + .08 * sin(t * 12.56), .62 + .1 * cos(t * 12.56)], handL: [-.05, -.45 - .08 * sin(t * 12.56), .62], fR: [0, -.3, 1], fL: [0, -.3, 1] }), 14),
   Talk: once(2.2, [[0, base({})], [.18, base({ handR: [.02, -.42, .55], handL: [.06, -.8, .25], fR: [.4, .2, 1], tR: [.3, 1, 0], head: [.05, .12, .04], curl: [.4, .5] })], [.4, base({ handR: [-.2, -.35, .62], handL: [.12, -.5, .5], fR: [.1, .3, 1], tR: [.6, 1, 0], fL: [-.3, .2, 1], tL: [-.4, 1, 0], head: [-.06, -.1, 0], spine: [.06, .08, 0], curl: [.3, .3] })], [.65, base({ handR: [.05, -.45, .5], handL: [-.02, -.42, .55], fR: [.4, 0, 1], fL: [-.4, .1, 1], tR: [.3, 1, 0], tL: [-.3, 1, 0], head: [.08, .06, -.05], curl: [.5, .4] })], [1, base({})]], 26),
@@ -214,6 +219,8 @@ function suit(name, ids) {
 }
 /** Общие тела мертвецов: сколько ими пользуются. Свободные сверх двух дюжин отпускаем, иначе расцветки копятся весь вечер */
 const geoCache = new Map(), keep = (k, f) => { const c = geoCache.get(k) || { g: f(), n: 0 }; c.n++; geoCache.delete(k); geoCache.set(k, c); return c.g; }, release = k => { const c = geoCache.get(k); if (!c) return; c.n--; if (geoCache.size > 24) for (const [q, v] of geoCache) { if (v.n > 0) continue; v.g.dispose(); geoCache.delete(q); if (geoCache.size <= 24) break; } };
+/** Оружие с навешенными деталями: каждая садится в своё гнездо из FIT */
+export function armed(id, mods = [], mt = mat('held')) { const g = new THREE.Group(); g.add(part('w_' + id, mt)); for (const p of mods) { const q = FIT[id]?.[PARTS[p].s]; if (!q || !KIT['a_' + p]) continue; const m = part('a_' + p, mt); m.position.set(p === 'shells' ? .018 : 0, q[0], q[1]); m.scale.setScalar(q[2] || 1); m.rotation.x = q[3] || 0; g.add(m); } return g; }
 const GAIT = /^(Walk|Run|ZWalk|ZRun)/, _e = Q(), _i = Q(), _u = new THREE.Euler();
 export class Actor {
   /** model — имя модели, look — цвета частей и причёска */
@@ -239,7 +246,7 @@ export class Actor {
     this.add('spine_03', br, l.yaw * .22, 0); this.add('neck_01', -br * .6, l.yaw * .3, 0); this.add('head', l.nod - br * .5, l.yaw * .48, -l.roll * .5);
   }
   add(b, x, y, z) { const n = this.b[b]; if (!n) return; if (!this.was.some(w => w[0] === n)) this.was.push([n, n.quaternion.clone()]); const q0 = this.M.rig.q0[b]; _e.setFromEuler(_u.set(x, y, z, 'YXZ')); n.quaternion.multiply(_i.copy(q0).invert().multiply(_e).multiply(q0)); }
-  hold(id) { this.hand.clear(); if (id && KIT['w_' + id]) this.hand.add(part('w_' + id, mat('held'))); }
+  hold(id, mods) { this.hand.clear(); if (id && KIT['w_' + id]) this.hand.add(armed(id, mods)); }
   /** true — рюкзак, имя — другая ноша из набора: w_<имя> */
   backpack(on) { this.bk.clear(); const id = on === true ? 'w_backpack' : 'w_' + on; if (on && KIT[id]) this.bk.add(part(id, mat('held'))); }
   /** Примета: шлем, каска, баллоны — z_<имя> на голове или груди */

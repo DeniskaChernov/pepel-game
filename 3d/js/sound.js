@@ -1,4 +1,4 @@
-// Музыка и звуки мира: всё сочиняется на ходу. Настроение задаёт main.js: день, ночь, бой, дождь, лес, дом, свой эфир
+// Музыка и звуки мира. Настроение задаёт main.js: меню, дорога, город, ночь, посёлок, бой, главарь, прощание. Темы лежат в snd/ (их считает tools/sound.py); колыбельная, вальс и всё, что не загрузилось, сочиняется на ходу
 const { random, min, max, PI } = Math, hz = n => 440 * 2 ** ((n - 69) / 12), pick = a => a[random() * a.length | 0];
 let ac = null, out, mus, amb, wet, wind, rain, at = 0, bar = 0, tick = 0, cur = '', on = localStorage.getItem('pepel3d-mu') !== '0';
 export const music = () => on, toggle = () => { on = !on; localStorage.setItem('pepel3d-mu', on ? '1' : '0'); if (ac) mus.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .4); };
@@ -12,6 +12,22 @@ const SONG = {
   lull: { bar: 4.2, ch: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62], [57, 60, 64], [50, 53, 57], [52, 56, 59], [57, 60, 64]], mel: [], p: 0, cut: 900, v: .034, tune: [76, 0, 74, 72, 69, 0, 72, 0, 69, 0, 72, 77, 76, 0, 0, 0, 79, 0, 77, 76, 72, 0, 74, 0, 74, 0, 71, 74, 71, 0, 0, 0, 76, 0, 74, 72, 69, 0, 72, 0, 74, 0, 77, 74, 69, 0, 0, 0, 71, 0, 72, 74, 76, 0, 71, 0, 69, 0, 0, 0, 0, 0, 0, 0] },
   waltz: { bar: 1.9, ch: [[57, 60, 64], [52, 59, 62], [53, 57, 60], [55, 59, 62], [57, 60, 64], [50, 53, 57], [52, 56, 59], [57, 60, 64]], mel: [69, 71, 72, 74, 76, 77, 80, 81], p: .8, cut: 1600, v: .028, waltz: 1 },
 };
+// ---------- записанные темы ----------
+const TR = { title: ['title'], day: ['road', 'title'], city: ['city'], home: ['home', 'road'], night: ['night'], fight: ['fight'], boss: ['boss'], sad: ['sad'] }, VOL = { fight: .62, boss: .66, night: .7, city: .6 }, file = {}; let now1 = null, rest = 0, bad = 0, turn = 0, hotT = 0;   // hotT — бой ещё звучит пять секунд после последнего врага, иначе темы дёргаются
+
+/** Тему берём целиком в память (700 КБ) и играем обычным проигрывателем: разжатая в звук она заняла бы 20 МБ */
+const fetchTrack = n => file[n] ||= fetch(`snd/${n}.mp3${window.FV?.[`snd/${n}.mp3`] ? '?v=' + window.FV[`snd/${n}.mp3`] : ''}`).then(r => r.ok ? r.blob() : Promise.reject()).then(b => URL.createObjectURL(b)).catch(() => { file[n] = null; bad = ac.currentTime + 30; return null; });
+function drop(T, tau) { if (!T) return; T.g.gain.setTargetAtTime(0, ac.currentTime, tau); T.off = 1; setTimeout(() => { T.a.pause(); T.a.removeAttribute('src'); T.a.load(); T.n.disconnect(); T.g.disconnect(); }, tau * 5000 + 200); }
+async function cue(k) {
+  const T = { k }, L = TR[k]; now1 = T; const u = await fetchTrack(L[turn++ % L.length]); if (now1 !== T || !u) { if (now1 === T) now1 = null; return; } T.a = new Audio(u); T.n = ac.createMediaElementSource(T.a); T.g = ac.createGain(); T.g.gain.value = 0; T.n.connect(T.g).connect(mus);
+  try { await T.a.play(); } catch { bad = ac.currentTime + 1e6; T.n.disconnect(); if (now1 === T) now1 = null; return; } if (now1 !== T) { drop(T, .05); return; } T.g.gain.setTargetAtTime(VOL[k] || .8, ac.currentTime, k === 'fight' || k === 'boss' ? .15 : .9);
+}
+/** Держать нужную тему. Бой обрывает прежнюю сразу и сам не смолкает, спокойные темы отдыхают между повторами */
+function track(k, now) {
+  const hot = k === 'fight' || k === 'boss', T = now1; if (T && T.k !== k) { if (T.g) drop(T, hot ? .2 : 1.2); now1 = null; rest = 0; } if (now1?.a && (now1.a.ended || now1.a.duration - now1.a.currentTime < (hot ? 2.2 : .1))) { drop(now1, .5); now1 = null; rest = hot ? 0 : now + 10 + random() * 16; }
+  if (!now1 && now > rest) cue(k);
+}
+export const playing = () => now1?.a && !now1.a.paused ? now1.k + ' запись' : cur;
 function noise(sec) { const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), a = b.getChannelData(0); let q = 0; for (let i = 0; i < a.length; i++) { q = q * .96 + (random() * 2 - 1) * .2; a[i] = q; } for (let i = 0, n = ac.sampleRate * .3 | 0; i < n; i++) a[i] = a[i] * i / n + a[a.length - n + i] * (1 - i / n); return b; }
 function loop(buf, type, f, q) { const s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = buf; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.value = 0; s.connect(l).connect(g).connect(amb); s.start(); return { l, g }; }
 function build(ctx) {
@@ -41,6 +57,6 @@ function life(m) {
 export function step(ctx, mute, dt, m) {
   if (!ctx || ctx.state !== 'running') return; if (!ac) build(ctx); const now = ac.currentTime; tick -= dt; if (tick > 0) return; tick = .5; out.gain.setTargetAtTime(mute ? 0 : 1, now, .1); if (mute) { at = now + .3; return; }
   const q = m.inside ? .35 : 1; wind.g.gain.setTargetAtTime((m.ash ? .3 : .1 + .06 * Math.sin(now * .23)) * q, now, 1.2); wind.l.frequency.setTargetAtTime(280 + 160 * Math.sin(now * .31) + (m.ash ? 260 : 0), now, 1); rain.g.gain.setTargetAtTime(m.rain * .22 * q, now, 1); life(m);
-  const k = m.lull ? 'lull' : m.fight ? 'fight' : m.waltz ? 'waltz' : m.night > .55 ? 'night' : m.home ? 'home' : 'day'; if (k !== cur) { if (k === 'fight' || cur === 'fight' || k === 'lull') at = min(at, now + .25); if (k === 'lull') bar = 0; cur = k; } if (!on) { at = now + .3; return; } if (at < now) at = now + .1;
-  while (at < now + .7) { play(SONG[k], at); at += SONG[k].bar; bar++; if ((k === 'day' || k === 'night') && bar % 8 === 0) at += 14 + random() * 16; }
+  if (m.fight) hotT = now + 5; const k = m.lull ? 'lull' : m.title ? 'title' : m.boss ? 'boss' : m.fight || now < hotT && !m.sad ? 'fight' : m.sad ? 'sad' : m.waltz ? 'waltz' : m.home && m.night < .8 ? 'home' : m.night > .55 ? 'night' : m.city ? 'city' : 'day'; if (k !== cur) { if (k === 'fight' || cur === 'fight' || k === 'lull') at = min(at, now + .25); if (k === 'lull') bar = 0; cur = k; } if (!on) { at = now + .3; if (now1?.g) drop(now1, .3); now1 = null; return; } if (TR[k] && now > bad) { at = now + .3; return track(k, now); } if (now1) { if (now1.g) drop(now1, .8); now1 = null; } if (at < now) at = now + .1;
+  while (at < now + .7) { const Z = SONG[k] || SONG[{ title: 'home', boss: 'fight', sad: 'lull', city: 'night' }[k]]; play(Z, at); at += Z.bar; bar++; if ((k === 'day' || k === 'night') && bar % 8 === 0) at += 14 + random() * 16; }
 }

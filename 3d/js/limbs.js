@@ -10,7 +10,7 @@ const { sin, cos, min, max, random, hypot, abs } = Math, MAX = LITE ? 4 : 14, V 
 export function init(ctx) { X = ctx; }
 /** Где режем: кость куска, кость обрубка, дальний конец, толщина среза */
 const CUT = { head: ['head', 'neck_01', null, 1.05], arm_l: ['lowerarm_l', 'upperarm_l', 'hand_l', .8], arm_r: ['lowerarm_r', 'upperarm_r', 'hand_r', .8], leg_l: ['calf_l', 'thigh_l', 'foot_l', 1.1], leg_r: ['calf_r', 'thigh_r', 'foot_r', 1.1] };
-export const EDGE = /^(axe|machete|fireaxe|katana)$/, HEAVY = /^(sledge|nailbat|club|crowbar|pipe|bat)$/, pick = L => L[random() * L.length | 0];
+export const EDGE = /^(axe|machete|fireaxe|katana|cleaver|sabre|shovel|scythe)$/, HEAVY = /^(sledge|nailbat|club|crowbar|pipe|bat|wrench|flail)$/, pick = L => L[random() * L.length | 0];
 
 /** Треугольники, которые держит кость name и всё, что ниже неё. Центр куска переносится в ноль */
 function slice(A, name, posed) {
@@ -57,15 +57,15 @@ export function hack(L, x, z, a, reach, arc, edge) {
   Gore.hit(c.x, y + .3, c.z, 30, a, 1); Gore.pool(c.x, c.z, 2.6); X.burst(c.x, y + .3, c.z, LITE ? 8 : 18, [.3, .03, .03], 3.4, .13); X.snd('crash', .6); c.t = 0; return 1;
 }
 /** Удар пришёл: решаем, отлетит ли что-нибудь. Главари и сюжетные люди целы, дети тоже */
-export function hit(e, kind, dmg, from, crit, id) {
+export function hit(e, kind, dmg, from, crit, id, cutK = 1) {
   if (e.boss || e.beast || e.kid || e.folk || e.sg || e.mate || e.guest || /^k_/.test(e.A?.model || 'k_') || e.man && e.hp > 0) return; const dead = e.hp <= 0, big = dmg / (e.max || 90), any = () => pick(['arm_l', 'arm_r', 'leg_l', 'leg_r', 'head']), edge = kind === 'saw' || kind === 'melee' && EDGE.test(id), v = 2.5 + min(4, dmg / 40);
   if (dead) {
     const show = () => { if (e.off?.head && film <= 0 && !X.hero.car && hypot(e.x - X.hero.x, e.z - X.hero.z) < 4) { film = 9; X.slow(.28, .3); } };   /* замедление только изредка */
-    if (!e.crawl && !sacred(e) && random() < (kind === 'saw' ? .6 : edge ? .2 + (crit ? .15 : 0) : kind === 'fire' && dmg > 90 ? .5 : kind === 'car' && dmg > 120 ? .3 : 0) && half(e, from, kind === 'fire' ? 6 : v)) { if (film <= 0 && !X.hero.car && hypot(e.x - X.hero.x, e.z - X.hero.z) < 4) { film = 9; X.slow(.25, .35); } return; }
+    if (!e.crawl && !sacred(e) && random() < (kind === 'saw' ? .6 : edge ? (.2 + (crit ? .15 : 0)) * cutK : kind === 'fire' && dmg > 90 ? .5 : kind === 'car' && dmg > 120 ? .3 : 0) && half(e, from, kind === 'fire' ? 6 : v)) { if (film <= 0 && !X.hero.car && hypot(e.x - X.hero.x, e.z - X.hero.z) < 4) { film = 9; X.slow(.25, .35); } return; }
     if (e.crawl && kind === 'melee') return cut(e, 'head', from, v, !edge), show(); if (kind === 'fire') { if (dmg > 60) for (let i = 0, n = 1 + random() * 3 | 0; i < n; i++) cut(e, any(), from + random() - .5, 7); return; } if (kind === 'car') { if (random() < .45) cut(e, any(), from, 6); return; }
-    if (edge && random() < .5) return cut(e, pick(['head', 'head', 'arm_l', 'arm_r', 'leg_l']), from, v), show(); if (kind === 'melee' && HEAVY.test(id) && (crit || random() < .22) || kind === 'gun' && (/shotgun|sniper|rifle/.test(id) && random() < .3 || crit && random() < .5)) return cut(e, 'head', from, v, 1); return;
+    if (edge && random() < .5 * cutK) return cut(e, pick(['head', 'head', 'arm_l', 'arm_r', 'leg_l']), from, v), show(); if (kind === 'melee' && HEAVY.test(id) && (crit || random() < .22) || kind === 'gun' && (/shotgun|sniper|rifle|pump|junk/.test(id) && random() < .3 || crit && random() < .5)) return cut(e, 'head', from, v, 1); return;
   }
-  if (e.V?.act || e.hop || !(edge && random() < .1 + min(.22, big * .4) || kind === 'gun' && id === 'shotgun' && random() < .16)) return; const leg = random() < .4 && e.type !== 'zombie_b', s = pick(['l', 'r']); if (!cut(e, (leg ? 'leg_' : 'arm_') + s, from, v)) return;
+  if (e.V?.act || e.hop || !(edge && random() < (.1 + min(.22, big * .4)) * cutK || kind === 'gun' && /shotgun|pump/.test(id) && random() < .16)) return; const leg = random() < .4 && e.type !== 'zombie_b', s = pick(['l', 'r']); if (!cut(e, (leg ? 'leg_' : 'arm_') + s, from, v)) return;
   if (leg && !e.crawl) crawl(e); else if (!leg) e.k.dmg *= .65; X.float(e.x, X.floorY(e.x, e.z) + (e.crawl ? 1 : 2.3), e.z, pick(leg ? D.SEVER.leg : D.SEVER.arm), '#ff9a8a', 1.2);
 }
 export function crawl(e) { e.crawl = 1; e.lg = null; e.hy = 0; e.stag = 0; e.k.v = .3; e.k.run = .8; e.k.dmg *= .75; e.A.do('ZFall', { full: true, fade: .1 }); e.A.crawl = 1; if (!told) { told = 1; ui.msg('Без ноги он ползёт. Медленно, но с душой. Добей в голову', ''); } }
