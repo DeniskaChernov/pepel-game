@@ -10,7 +10,7 @@ h = re.sub(r'(<script type="importmap">).*?(</script>)', lambda m: m[1] + json.d
 PRE = ''.join(f'<link rel="modulepreload" href="{u}"{x}>' for u, x in [('https://cdn.jsdelivr.net/npm/three@0.188.0/build/' + n, ' crossorigin') for n in ('three.module.js', 'three.core.js')] + [(imp['imports']['./' + f][2:], '') for f in L if f.startswith('js/')])
 h = re.sub(r'(<script type="importmap">.*?</script>)(<link rel="modulepreload"[^>]*>)*', lambda m: m[1] + PRE, h, flags=re.S)
 h = re.sub(r'window\.FV=\{.*?\}', lambda m: 'window.FV=' + json.dumps({f: H(f) for f in L if f.startswith(('kit', 'hd/', 'models', 'tex', 'snd'))}, separators=(',', ':')), h)
-h = re.sub(r'window\.TOTAL=\d+', f"window.TOTAL={sum(map(os.path.getsize, ('kit/kit.bin.gz', 'models/hero_m.glb.gz')))}", h); open('index.html', 'w', encoding='utf-8', newline='\n').write(h)
+h = re.sub(r'window\.TOTAL=\d+', f"window.TOTAL={sum(map(os.path.getsize, ('kit/kit.bin.gz', 'kit47/kit.bin.gz', 'models/hero_m.glb.gz')))}", h); open('index.html', 'w', encoding='utf-8', newline='\n').write(h)
 # тёзка из нового набора молча подменяет чужую модель на всей карте
 seen = {}
 for f in sorted(glob.glob('kit*/kit.json')):
