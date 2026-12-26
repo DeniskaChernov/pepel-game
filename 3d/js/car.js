@@ -33,6 +33,11 @@ export function fine(q, on) {
     const G = q.fineG = new THREE.Group(); if (own) G.add(part(n, q.m, { cast: false })); q.body.add(G); if (KIT['hd_hood_' + q.s.t]) { q.lid = part('hd_hood_' + q.s.t, q.m, { cast: false }); q.hood.add(q.lid); } const ml = lvl(q.s, 'wheels'), mud = ml && (KIT['hd_wheel_mud' + ml] ? 'hd_wheel_mud' + ml : KIT.hd_wheel_mud && 'hd_wheel_mud'); for (const w of q.wheels) { w.fine = part(mud ? mud : w.big ? 'hd_wheel_big' : 'hd_wheel', mat('held'), { cast: false }); if (mud && w.big) w.fine.scale.setScalar(.46 / .31); w.w.add(w.fine); } }
   if (q.fineG) { q.fineG.visible = on; if (q.lid) q.lid.visible = on; for (const w of q.wheels) w.fine.visible = on; }
 }
+/** Подробный кузов, которого две минуты никто не видел, отдаёт свои четыре мегабайта. Понадобится — придёт из копии на телефоне. t — секунды игры */
+const seen = {}; export function lighten(t) {
+  for (const n in asked) { if (n === 'wheels') continue; if (rigs.some(q => q.s.t === n && q.hd)) { seen[n] = t; continue; } if (t - (seen[n] ??= t) < 120) continue;
+    for (const q of rigs) if (q.s.t === n && q.fineG) { q.fineG.removeFromParent(); q.lid?.removeFromParent(); q.fineG = q.lid = null; for (const w of q.wheels) { w.fine?.removeFromParent(); w.fine = null; } } delete KIT['hd_car_' + n]; delete KIT['hd_hood_' + n]; delete asked[n]; delete seen[n]; }
+}
 /** Модель с доработками: кузов, колёса, навес */
 export function model(s) {
   const n = 'car_' + s.t, k = KIT[n], m = worldMat({ car: 1, lit: 1, see: false, tint: s.col || '#ffffff' }), g = new THREE.Group(), q = { s, k, m, g, v: 0, st: 0, dir: s.a, wheels: [], body: new THREE.Group(), hood: new THREE.Group() }; g.add(q.body); q.low = part(n, m); q.body.add(q.low, q.hood); if (k.mt) q.hood.position.set(0, k.mt.hood[0], k.mt.hood[1]); const big = k.wr > .43 && KIT.wheel_big, fat = 1 + (has(s, 'lift') ? .05 + .02 * lvl(s, 'lift') : 0) + (has(s, 'wheels') ? .03 + .02 * lvl(s, 'wheels') : 0);

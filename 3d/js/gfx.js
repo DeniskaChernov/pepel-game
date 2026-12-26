@@ -18,7 +18,7 @@ function arrayTex(img, size, srgb) {
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const t = new THREE.DataArrayTexture(new Uint8Array(g.getImageData(0, 0, size, img.height).data.buffer), size, size, n);
   t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = ANISO;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; };   /* картинка уже в видеопамяти: 26 МБ копии телефону ни к чему */ return t;
 }
 export async function loadTextures() {
   const [c, n, l] = await Promise.all(['tex/world_col.webp', 'tex/world_nrm.webp', 'tex/leaves.webp'].map(image));
@@ -57,20 +57,29 @@ function declare(meta) {
     if (re) redone.add(re); if (re || !redone.has(name)) own[name] = KIT[re || name] = { g, ok: 0, ...m };
   } return own;
 }
+/** Деталь разворачивается, когда её впервые рисуют или меряют: из полутора тысяч за вечер видно сотню-другую, а памяти телефону жалко.
+    Пока никто не спросил вершины, у сетки вместо них ловушка; готовый набор лежит одним куском, сетки смотрят прямо в него */
 function fill(meta, buf, own) {
   buf = unzip(buf, meta.vbytes); for (const name in own) {
-    const q = own[name], g = q.g, m = meta.parts[name], S = 20; if (KIT[name.replace(/^redo_/, '')] !== q) continue;   // тёзка из позднего набора уже на этом месте
-    const v = new DataView(buf, m.vo, m.v * S), P = new Float32Array(m.v * 3), uv = new Float32Array(m.v * 2);
-    for (let i = 0; i < m.v; i++) {
-      for (let k = 0; k < 3; k++) P[i * 3 + k] = m.lo[k] + v.getUint16(i * S + k * 2, true) / 65535 * m.sz[k];
-      uv[i * 2] = v.getInt16(i * S + 12, true) / 32767 * m.us; uv[i * 2 + 1] = v.getInt16(i * S + 14, true) / 32767 * m.us;
-    }
-    const raw = buf.slice(m.vo, m.vo + m.v * S), ib = new THREE.InterleavedBuffer(new Int8Array(raw), S), ub = new THREE.InterleavedBuffer(new Uint8Array(raw), S);
-    const layer = new Uint8Array(m.v); for (let i = 0; i < m.v; i++) layer[i] = v.getUint16(i * S + 6, true);
-    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 8, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(ub, 4, 16, true)); g.setAttribute('aLayer', new THREE.BufferAttribute(layer, 1));
-    const io = meta.vbytes + m.io; g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf.slice(io, io + m.i * 4)) : new Uint16Array(buf.slice(io, io + m.i * 2)), 1)); q.ok = 1;
+    const q = own[name], g = q.g, m = meta.parts[name]; if (KIT[name.replace(/^redo_/, '')] !== q) continue;   // тёзка из позднего набора уже на этом месте
+    fold(g, { m, buf, vb: meta.vbytes }); q.ok = 1;
   }
+}
+let clock = 0; const OPEN = new Map();   /* развёрнутые детали и когда их видели в последний раз */
+function fold(g, q) {
+  const trap = k => Object.defineProperty(g, k, { configurable: true, enumerable: true, get() { open(); return g[k]; }, set(v) { open(); g[k] = v; } }), open = () => { for (const k of ['attributes', 'index']) Object.defineProperty(g, k, { configurable: true, enumerable: true, writable: true, value: k === 'index' ? null : {} }); unfold(g, q.m, q.buf, q.vb); q.t = clock; OPEN.set(g, q); }; trap('attributes'); trap('index');
+}
+/** Свернуть детали, которых полторы минуты нет ни в одной видимой сетке. Понадобятся — развернутся сами */
+export function tidy(scenes, t, ttl = 90) {   // t — секунды игры
+  clock = t; for (const s of scenes) s?.traverseVisible(o => { const q = o.geometry && OPEN.get(o.geometry); if (q && (!o.isInstancedMesh || o.count)) q.t = t; });
+  for (const [g, q] of OPEN) if (t - q.t > ttl) { OPEN.delete(g); rough.delete(g); g.dispose(); fold(g, q); }
+}
+function unfold(g, m, buf, vb) {
+  const S = 20, n = m.v, A = new Uint16Array(buf, m.vo, n * 10), B = new Int16Array(buf, m.vo, n * 10), P = new Float32Array(n * 3), uv = new Float32Array(n * 2), layer = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const o = i * 10; for (let k = 0; k < 3; k++) P[i * 3 + k] = m.lo[k] + A[o + k] / 65535 * m.sz[k]; layer[i] = A[o + 3]; uv[i * 2] = B[o + 6] / 32767 * m.us; uv[i * 2 + 1] = B[o + 7] / 32767 * m.us; }
+  const ib = new THREE.InterleavedBuffer(new Int8Array(buf, m.vo, n * S), S), ub = new THREE.InterleavedBuffer(new Uint8Array(buf, m.vo, n * S), S), io = vb + m.io;
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 8, true)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aCol', new THREE.InterleavedBufferAttribute(ub, 4, 16, true)); g.setAttribute('aLayer', new THREE.BufferAttribute(layer, 1)); g.setIndex(new THREE.BufferAttribute(m.i32 ? new Uint32Array(buf, io, m.i) : new Uint16Array(buf, io, m.i), 1));
 }
 
 // ---------- материал мира ----------

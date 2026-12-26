@@ -295,12 +295,14 @@ function carve(cx, cz, P, N, W, I) {
   }
 }
 function buildChunk(c) { c.g = new THREE.Group(); c.g.userData.still = 1; c.g.matrixAutoUpdate = false; root.add(c.g); if (Math.max(Math.abs(c.i * CH + CH / 2), Math.abs(c.j * CH + CH / 2)) < HALF + CH * 1.5) meshTerrain(c); for (const b of c.L) flush(b); }
+/** Кусок остался далеко позади: земля и списки вещей уходят из памяти. Вернёшься — соберутся заново по тем же записям */
+function dropChunk(c) { c.t?.geometry.dispose(); c.g.removeFromParent(); c.g = c.t = null; for (const b of c.L) b.M = b.P = b.at = b.O = b.C = null; }
 /** Показать куски вокруг (x, z); all — собрать всё сразу, иначе не больше двух за кадр */
 /** С какого расстояния виден фасад со всеми мелочами */
 const FACE = FAST ? 52 : 78;
 export function stream(x, z, r = 96, all) {
   let left = all ? 1e9 : 2; const R = r + CH / 2, i0 = Math.floor((x - r) / CH), i1 = Math.floor((x + r) / CH), j0 = Math.floor((z - r) / CH), j1 = Math.floor((z + r) / CH), want = []; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const d = Math.max(Math.abs(i * CH + CH / 2 - x), Math.abs(j * CH + CH / 2 - z)); if (d < R) want.push([d, chunkAt(i, j)]); }
-  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); } on.add(c); } for (const c of chunks.values()) if (c.g) c.g.visible = on.has(c); if (on.size !== shown.length || shown.some(c => !on.has(c))) { shown = [...on]; stale = 1; } let one = all ? 99 : 1; for (const b of buildings) { b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6; if (!KIT.x_ac?.ok || LITE && !b.fac) continue; const d = Math.hypot(b.x - x, b.z - z); if (!b.fac && d < FACE && one-- > 0) b.face(1); else if (b.fac && d > FACE + 14) b.face(0); }
+  want.sort((a, b) => a[0] - b[0]); const on = new Set(); for (const [, c] of want) { if (!c.g) { if (left-- <= 0) continue; buildChunk(c); } on.add(c); } for (const c of chunks.values()) if (c.g && !(c.g.visible = on.has(c)) && Math.max(Math.abs(c.i * CH + CH / 2 - x), Math.abs(c.j * CH + CH / 2 - z)) > R + 130) dropChunk(c); if (on.size !== shown.length || shown.some(c => !on.has(c))) { shown = [...on]; stale = 1; } let one = all ? 99 : 1; for (const b of buildings) { b.obj.visible = Math.abs(b.x - x) < R + 6 && Math.abs(b.z - z) < R + 6; if (!KIT.x_ac?.ok || LITE && !b.fac) continue; const d = Math.hypot(b.x - x, b.z - z); if (!b.fac && d < FACE && one-- > 0) b.face(1); else if (b.fac && d > FACE + 14) b.face(0); }
 }
 /** Дальний вид на деревню: мелочь под ногами не видна, тень бросает только крупное */
 export let wideOn = 0; /** Пришли поздние модели: россыпь пересобрать, обстановку домов переставить */
@@ -401,7 +403,7 @@ export function cull(cam, h, t) {
   const E = cam.projectionMatrix.elements, mv = Math.max(1.6, h * .06); _dir.setFromMatrixColumn(cam.matrixWorld, 2); if (!stale && cut.p.distanceToSquared(cam.position) < mv * mv && cut.d.dot(_dir) > .9996 && cut.x === E[0] && cut.y === E[5] && t - cut.t < 2) return;
   stale = 0; farOn = h > (farOn ? 26 : 30); cut.p.copy(cam.position); cut.d.copy(_dir); cut.x = E[0]; cut.y = E[5]; cut.t = t; _m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix); _f.setFromProjectionMatrix(_m); const F = _f.planes, S = U.uSunD.value, k = Math.min(2.4, 1 / Math.max(.05, S.y)), pad = mv * 1.35 + .4;
   const see = (x, y, z, r) => { for (let i = 0; i < 6; i++) { const p = F[i], n = p.normal; if (n.x * x + n.y * y + n.z * z + p.constant < -r) return false; } return true; };
-  for (const b of used) b.at.fill(-1); used.length = 0; for (const q of pools.values()) q.n = 0;
+  for (const b of used) b.at?.fill(-1); used.length = 0; for (const q of pools.values()) q.n = 0;
   for (const c of shown) { if (!see(c.i * CH + 24, cam.position.y * .1, c.j * CH + 24, 60)) continue; for (const b of c.L) {
     if (!b.M) continue; const q = b.pool ||= pool(b); if (wideOn && !q.wide) continue; const cast = q.cast && (!wideOn || q.h > 2.4), P = b.P, O = b.O; used.push(b);
     for (let o = 0; o < O.length; o++) { const i = O[o], s = P[i * 4 + 3]; if (!s) continue; const x = P[i * 4], y = P[i * 4 + 1] + q.h * s * .5, z = P[i * 4 + 2], r = q.r * s + pad; if (!see(x, y, z, r) && !(cast && see(x - S.x * k * q.h * s, y - q.h * s * .5, z - S.z * k * q.h * s, r))) continue;

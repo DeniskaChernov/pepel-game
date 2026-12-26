@@ -153,7 +153,7 @@ Object.assign(HOUSES, {
   brickhouse: { cost: { wood: 24, stone: 40, scrap: 10 }, tech: 'mason' }, flats: { cost: { wood: 40, stone: 90, scrap: 50, parts: 6 }, tech: 'mason' }, church: { cost: { wood: 30, stone: 40, scrap: 8 }, tech: 'mason' }, police: { cost: { wood: 20, stone: 50, scrap: 40, parts: 4 }, tech: 'smith' },
 });
 Object.assign(BUILD, {
-  apiary: { n: 'Пасека', cost: { wood: 12, cloth: 3 }, hp: 90, zone: 1, tech: 'bees', t: '3 банки мёда в день' }, greenhouse: { n: 'Теплица', cost: { wood: 10, scrap: 10, cloth: 4 }, hp: 90, zone: 1, tech: 'glass', t: '+7 еды в день без фермеров' }, mast: { n: 'Мачта связи', cost: { scrap: 24, parts: 6, stone: 6 }, hp: 260, zone: 1, tech: 'radio', t: 'Своя зона влияния радиусом 20 м' },
+  apiary: { n: 'Пасека', cost: { wood: 12, cloth: 3 }, hp: 90, zone: 1, tech: 'bees', t: '3 банки мёда в день. Без цветов рядом вдвое меньше: пчёлы тоже хотят на работу пешком' }, greenhouse: { n: 'Теплица', cost: { wood: 10, scrap: 10, cloth: 4 }, hp: 90, zone: 1, tech: 'glass', t: '+7 еды в день без фермеров' }, mast: { n: 'Мачта связи', cost: { scrap: 24, parts: 6, stone: 6 }, hp: 260, zone: 1, tech: 'radio', t: 'Своя зона влияния радиусом 20 м' },
 });
 Object.assign(KINDS, {
   hall: { f: 'Управление', v: [6, 12, 20], t: 'м к зоне влияния' }, barracks: { f: 'Казарма', v: [10, 18, 30], t: 'мест, больше оборона и опыт' }, factory: { f: 'Завод', v: [4, 8, 14], t: 'мощность в день' }, lab: { f: 'Лаборатория', v: [2, 4, 7], t: 'знаний в день' },

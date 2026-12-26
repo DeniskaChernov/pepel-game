@@ -10,6 +10,7 @@ import * as Season from './season.js';
 import * as Birds from './birds.js';
 import * as Care from './care.js';
 import * as Beast from './beast.js';
+import * as C from './city.js';
 
 const { sin, cos, PI, hypot, random, min, max, atan2, abs, floor } = Math, dist = (a, b) => hypot(a.x - b.x, a.z - b.z), pick = L => L[random() * L.length | 0], rnd = (a, b) => a + random() * (b - a), wrap = a => atan2(sin(a), cos(a));
 let X, slow = 0, T = 0, coat = null; export const init = ctx => { X = ctx; }; const day = () => X.night() < .35, ground = (x, z) => X.floorY(x, z), say = (t, k = '') => ui.msg(t, k);
@@ -80,17 +81,24 @@ function meadow(dt) {
 }
 const wings = (f, y, w) => { const Y = ground(f.x, f.z) + y, n = 'bug_fly' + f.c; push('bug_body', f.x, Y, f.z, f.a, 3.3); push(n, f.x, Y, f.z, f.a, 3.3, 0, w); push(n, f.x, Y, f.z, f.a, 3.3, 0, -w, -1); };
 
+/** Мёд зависит от цветов в пятнадцати метрах от пасек. Считается раз в игровой день */
+let sweet = { day: -1, k: 1 }; export function honey() {
+  if (sweet.day === R.S.day || !X) return sweet.k; const A = X.placed.filter(o => o.p.id === 'apiary'); if (!A.length) return 1; let n = 0; for (const o of A) { let c = 0; W.entries(o.x, o.z, 15, t => { if (BLOOM.test(t.b.name) && (t.k ?? 1) > 0) c++; }); n += min(1, .5 + c * .1); } return (sweet = { day: R.S.day, k: n / A.length }).k;
+}
+/** Утро: раки со склада уходят в бар */
+export function dawn() { const st = R.S.stock; if ((st.crab || 0) > 0 && R.mine().some(s => s[1] === 'bar')) { const n = min(3, st.crab); st.crab -= n; R.S.morale = min(100, R.S.morale + n); C.log(`В баре подали раков: ${n}. Пиво кончилось раньше раков, раки раньше разговоров`); } }
+
 // ---------- крысы, пауки, мошкара ----------
 function vermin(dt) {
-  const h = X.hero; for (const r of [...rats]) { const o = r.o, H = o.half + .3, scared = hypot(o.x - h.x, o.z - h.z) < 5.5 || Beast.list.some(b => b.k === 'cat' && dist(b, o) < 7); r.t -= dt; if (r.t < 0) { r.t = r.v ? rnd(.5, 2.4) : rnd(.6, 1.8); r.v = r.v ? 0 : 1; if (random() < .25) r.dir *= -1; if (random() < .12 && !scared) X.snd('squeak', .5, o); } if (scared) { r.v = 2.2; r.hide = (r.hide || 0) + dt; if (r.hide > 1.1) { rats.splice(rats.indexOf(r), 1); continue; } } else r.hide = 0;
+  const h = X.hero; for (const r of [...rats]) { const o = r.o, H = o.half + .3, scared = hypot(o.x - h.x, o.z - h.z) < 5.5 || Beast.list.some(b => b.k === 'cat' && dist(b, o) < 7) || X.placed.some(l => l.p.id === 'lantern' && l.pw !== false && dist(l, o) < 5); r.t -= dt; if (r.t < 0) { r.t = r.v ? rnd(.5, 2.4) : rnd(.6, 1.8); r.v = r.v ? 0 : 1; if (random() < .25) r.dir *= -1; if (random() < .12 && !scared) X.snd('squeak', .5, o); } if (scared) { r.v = 2.2; r.hide = (r.hide || 0) + dt; if (r.hide > 1.1) { rats.splice(rats.indexOf(r), 1); continue; } } else r.hide = 0;
     r.u = (r.u + r.dir * r.v * dt * 1.5 / H + 4) % 4; const i = floor(r.u), k = (r.u - i) * 2 - 1, [lx, lz, da] = [[k * H, -H, PI / 2], [H, k * H, 0], [-k * H, H, -PI / 2], [-H, -k * H, PI]][i], c = cos(o.p.a || 0), n = sin(o.p.a || 0), x = o.x + lx * c + lz * n, z = o.z - lx * n + lz * c; push('fi_rat', x, ground(x, z) + (r.v ? abs(sin(T * 22 + r.k * 9)) * .02 : 0), z, da + (o.p.a || 0) + (r.dir < 0 ? PI : 0), 1.5 * r.k * (r.hide > .7 ? 1 - (r.hide - .7) * 2 : 1)); }
   const b = X.inside(); if (b && !b.owner && b !== webs?.b) { webs = { b, L: [] }; if (!R.S.d.fauna.web?.includes(b.id)) for (const [i, j] of [[-1, -1], [1, -1], [-1, 1]]) { const w = b.toWorld(i * (b.m.w / 2 - .32), j * (b.m.d / 2 - .32), {}), m = b.toWorld(0, 0, {}); webs.L.push({ ...w, y: b.y + b.m.h * .93, a: atan2(m.x - w.x, m.z - w.z) - PI / 2, t: -1 }); } }
   if (webs) { if (!b) webs = null; else for (const w of webs.L) { if (w.t < 0) { push('bug_web', w.x, w.y, w.z, w.a, 1.25, 0, 0, 1, -1); push('bug_spider', w.x + cos(w.a) * .34, w.y - .5 + sin(T * .8 + w.x) * .18, w.z - sin(w.a) * .34, w.a, 1.5, PI / 2); if (hypot(w.x - h.x, w.z - h.z) < 1.35) { w.t = 0; const L = R.S.d.fauna.web ||= []; if (!L.includes(b.id)) L.push(b.id); if (L.length > 80) L.shift(); X.snd('item', .3); for (let i = 0; i < 8; i++) X.puff(w.x, w.y - .4, w.z, { life: .8, size: .06, vy: -.4, spread: .8, a: .7, col: [.85, .85, .82] }); X.float(h.x, ground(h.x, h.z) + 2.2, h.z, pick(D.WEB), '#e8e4d8', 1.8); } } else if ((w.t += dt) < 1.6) { const k = w.t * 1.7; push('bug_spider', w.x - sin(w.a) * k * .4, max(b.y + .04, w.y - .5 - w.t * 2.6), w.z - cos(w.a) * k * .4, w.a + sin(T * 20) * .2, 1.5); } } }
 }
 let puffs = 0; function motes(dt) {
-  if ((puffs -= dt) > 0) return; puffs = FAST ? .16 : .09; const h = X.hero, se = Season.now(); if (h.car || X.wet() > .4) return; if (se !== 2) for (const c of X.corpses) if (dist(c, h) < 13) { const a = random() * 6.28, up = h.acting > 0 ? 1.6 : 1; dot(c.x + sin(a) * .5 * up, ground(c.x, c.z) + .25 + random() * .6 * up, c.z + cos(a) * .5 * up, [.05, .05, .04], .05, .35, { vx: rnd(-1.5, 1.5), vz: rnd(-1.5, 1.5), vy: rnd(-.4, .6) }); }
+  if ((puffs -= dt) > 0) return; puffs = FAST ? .16 : .09; const h = X.hero, se = Season.now(); if (h.car || X.wet() > .4) return; if (se !== 2) for (const c of X.corpses) if (dist(c, h) < 13) { const a = random() * 6.28, up = h.cd > .1 && dist(c, h) < 3 ? 2.4 : 1;   /* взмах разгоняет рой */ dot(c.x + sin(a) * .5 * up, ground(c.x, c.z) + .25 + random() * .6 * up, c.z + cos(a) * .5 * up, [.05, .05, .04], .05, .35, { vx: rnd(-1.5, 1.5), vz: rnd(-1.5, 1.5), vy: rnd(-.4, .6) }); }
   if (X.night() > .55 && (se === 0 || se === 3) && !X.inside() && (lake || blooms.length > 3) && !fire(h, 9)) { const a = random() * 6.28, r = rnd(3, 14), x = h.x + sin(a) * r, z = h.z + cos(a) * r; if (!W.buildingAt(x, z, .5)) dot(x, ground(x, z) + rnd(.3, 1.6), z, [.75, 1, .3], .1, rnd(.5, 1.3), { vx: rnd(-.4, .4), vz: rnd(-.4, .4), vy: .1 }); }
-  for (const l of lamps) for (let i = 0; i < 2; i++) { const t = T * (2.2 + i * .7) + l.x + i * 3, x = l.x + sin(t) * (.35 + .25 * sin(t * 1.7)), z = l.z + cos(t * 1.1) * .45; dot(x, l.y - .35 + sin(t * 2.3) * .3, z, [.95, .9, .75], .09, .14); }
+  for (const l of lamps) for (let i = 0; i < 2; i++) { const t = T * (2.2 + i * .7) + l.x + i * 3, x = l.x + sin(t) * (.35 + .25 * sin(t * 1.7)), z = l.z + cos(t * 1.1) * .45; dot(x, l.y - .35 + sin(t * 2.3) * .3, z, [.95, .9, .75], .09, .14); if (random() < .004) X.snd('knock', .06, l); }
   if (day() && se !== 2) for (const o of X.placed) if (o.p.id === 'apiary' && dist(o, h) < 22) { const t = T * 1.4 + random() * .2, b = blooms.length && random() < .5 ? pick(blooms) : null, k = random(), x = b ? o.x + (b.x - o.x) * k : o.x + sin(t * 3) * .7, z = b ? o.z + (b.z - o.z) * k : o.z + cos(t * 2.3) * .7; dot(x, ground(x, z) + (b ? .5 + sin(k * PI) * .9 : .9 + sin(t * 4) * .3), z, [1, .75, .15], .06, .3, { vx: rnd(-1, 1), vz: rnd(-1, 1) }); if (random() < .012) X.snd('bees', .4, o); }
 }
 export function cand(c, f) {
@@ -103,5 +111,5 @@ export function step(dt) {
 }
 /** Зовётся после всех, кто мог положить свою рыбу в россыпь */
 export function flush() { for (const n in P) { const m = P[n]; m.count = m.n; m.visible = m.n > 0; if (m.n) m.instanceMatrix.needsUpdate = true; } }
-export function enter() { for (const L of [fish, frogs, flits, hops, rats]) L.length = 0; crab = toss = webs = null; slow = 0; }
+export function enter() { sweet.day = -1; for (const L of [fish, frogs, flits, hops, rats]) L.length = 0; crab = toss = webs = null; slow = 0; }
 export const state = () => ({ fish, frogs, flits, hops, rats, crab, webs, P, blooms, hills });
