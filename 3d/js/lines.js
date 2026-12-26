@@ -10,6 +10,7 @@ import * as Auto from './auto.js';
 import * as Car from './car.js';
 import * as Garage from './garage.js';
 import * as Tribes from './tribes.js';
+import * as States from './states.js';
 import { Actor } from './anim.js';
 import { KIT, part, mat, worldMat } from './gfx.js';
 
@@ -27,7 +28,7 @@ const has = c => Object.entries(c).every(([k, n]) => R.count(k) + (st()[k] || 0)
 const T = L => D.HAUL[L.v]; export const cap = L => round(T(L).cap * (1 + L.c * .3)), speed = L => T(L).v * (1 + L.s * .2) * D.TRACK[L.r].v, shield = L => min(.95, L.p * .18 + L.g * .16 + L.r * .05 + (T(L).car ? .12 : 0));
 /** Мест рядом с возчиком: на двухместной машине троих не увезёшь */
 export const seats = L => (L.car ? min(D.CARS[L.car.t].seats || 5, 5) + (T(L).trail ? 2 : 0) : T(L).crew) - 1;
-export const rate = (k, M = d.m[k]) => D.ORES[k].k * M.l * M.n, fort = M => M.tw * 3 + M.g * 2.2 + M.l * .5, store = M => 40 + M.l * 60;
+export const rate = (k, M = d.m[k]) => D.ORES[k].k * M.l * M.n * (States.miners() ? 1.5 : 1), fort = M => M.tw * 3 + M.g * 2.2 + M.l * .5, store = M => 40 + M.l * 60;
 const crew = (id, role) => R.S.folk.filter(f => f.ln === id && f.lr === role), idle = () => R.S.folk.filter(f => !f.post && !f.el && !f.amb && !/away|mate/.test(f.job)).sort((a, b) => (b.job === 'free') - (a.job === 'free') || (b.job === 'haul') - (a.job === 'haul'));
 function hire(id, role) { const f = idle()[0]; if (!f) return say('Свободных людей нет', 'bad'); f.was = f.job; f.job = 'away'; f.ln = id; f.lr = role; return f; }
 function fire(id, role, n = 1) { for (const f of crew(id, role).slice(-n)) { f.job = f.was && f.was !== 'away' ? f.was : 'free'; delete f.ln; delete f.lr; delete f.was; } }
@@ -97,7 +98,7 @@ const gang = (x, z, n, to) => { const was = new Set(X.men); X.band(x, z, n, to);
 /** Засада: рядом с героем она настоящая, далеко решает охрана */
 function holdup(q, w) {
   const L = q.L, p = along(w, L.at), n = 2 + (R.S.day > 8) + (R.S.day > 18); if (dist(p, X.hero) < 170 && !X.hero.ride) { L.hold = 75; raids.set(q.id, gang(p.x + 6, p.z + 4, n, p)); ui.banner(['Засада', name(q), pick(D.HOLDUP), '#e0503c']); X.snd('siren', .3); return; }
-  lost(q, random() < shield(L));
+  lost(q, random() < shield(L) + States.escort() * .15);
 }
 function lost(q, won) { const L = q.L; L.hold = 0; raids.delete(q.id); if (won) { C.log(`${name(q)}: отбились от засады`); return say(`${name(q)}: караван отбился`, 'good'); } const n = L.load; L.load = 0; say(`${name(q)}: караван ограбили${n ? `, пропало ${round(n)}` : ''}`, 'bad'); C.log(`${name(q)}: груз отобрали бандиты`); if (L.g && random() < .35) { const f = pick(crew(q.id, 'g')); if (f) { f.hurt = R.S.day + 2; say(`${f.n}: ранение в дороге`, 'bad'); } } }
 export const name = q => q.O ? q.O.n : q.k === 'road' ? 'Дорога к трассе' : `Путь: ${C.who(q.k).n}`;
@@ -108,7 +109,7 @@ function arrive(q, w) {
 function run(q, sec, dt) {
   const L = q.L, w = ways.get(q.id); if (!w) return; if (L.b < 1) { L.b = min(1, L.b + sec / (50 + w.len * .35) * (1 + min(2, L.w || 0) * .5)); if (L.b >= 1) { say(`${name(q)}: дорога готова`, 'good'); L.at = 0; L.dir = 1; } return; } if (!L.w) return;
   if (L.hold) { if (dt) { const F = (raids.get(q.id) || []).filter(m => X.men.includes(m) && m.hp > 0); raids.set(q.id, F); if (!F.length && L.hold < 73) { L.hold = 0; R.xp(60); say(`${name(q)}: засада перебита, караван идёт дальше`, 'good'); return; } } if ((L.hold -= sec) <= 0) lost(q, random() < shield(L) * .7); return; }
-  for (let k = 0; sec > 0 && k < 400; k++) { if (L.wait > 0) { const t = min(sec, L.wait); L.wait -= t; sec -= t; continue; } const left = L.dir > 0 ? w.len - L.at : L.at, t = min(sec, left / speed(L)); L.at = clamp(L.at + L.dir * speed(L) * t, 0, w.len); sec -= t; if (L.load && !L.safe && L.at < w.len * .55 && L.dir < 0) { L.safe = 1; if (random() < .16 * (1 - shield(L))) return holdup(q, w); } if (t === left / speed(L) || L.at <= 0 || L.at >= w.len) { L.safe = 0; arrive(q, w); } }
+  for (let k = 0; sec > 0 && k < 400; k++) { if (L.wait > 0) { const t = min(sec, L.wait); L.wait -= t; sec -= t; continue; } const left = L.dir > 0 ? w.len - L.at : L.at, t = min(sec, left / speed(L)); L.at = clamp(L.at + L.dir * speed(L) * t, 0, w.len); sec -= t; if (L.load && !L.safe && L.at < w.len * .55 && L.dir < 0) { L.safe = 1; if (random() < .16 * (1 - shield(L)) * (States.escort() ? .6 : 1)) return holdup(q, w); } if (t === left / speed(L) || L.at <= 0 || L.at >= w.len) { L.safe = 0; arrive(q, w); } }
 }
 export function step(dt) {
   if (!d || W.FAR) return; const h = X.hero, t = now(), hrs = clamp(t - last, 0, 48), sec = hrs * D.DAY / 24; last = t; if ((slow -= dt) < 0) { slow = .6; count(); const L = here() ? all() : []; for (const q of L) if (!ways.has(q.id) || ways.get(q.id)?.key === undefined) { way(q.id) || ways.set(q.id, { P: [], len: 0, key: `${round(home()?.x)}:${round(home()?.z)}` }); break; }   /* по одному поиску за раз: он дорогой */
@@ -121,7 +122,7 @@ function siege(k, q, n) { const M = d.m[k]; if (M?.o === 'me' || n > 46 || W.und
 export function take(k) { const M = mineOf(k); if (!R.S.d.town) return say('Сначала оснуй посёлок: руду надо куда-то везти', 'bad'); if (M.o === 'me') return; if (!R.haul({ wood: 10, scrap: 5 })) return say('Нужно: дерево 10, лом 5', 'bad'); Object.assign(M, { o: 'me', free: 0 }); for (const r of ['n', 'n', 'd']) if (idle().length > 2) hire('m:' + k, r); count(); R.H.sync(); build(k); X.snd('good'); R.xp(120); C.log(`${D.ORES[k].n}: теперь наш`); ui.banner([D.ORES[k].n, 'Рудник твой', 'Дорогу к складу уже топчут', '#84a857']); }
 /** Рудник могут отбить: вышка и охрана решают, хватит ли сил */
 function assault(k) { const M = d.m[k], pow = 2 + R.S.day * .22 + random() * 4; if (fort(M) >= pow) { C.log(`${D.ORES[k].n}: отбили налёт`); R.xp(20); return say(`${D.ORES[k].n}: охрана отбила налёт`, 'good'); } M.o = ''; M.q = 0; M.free = 0; for (const r of ['n', 'w', 'd', 'g']) fire('m:' + k, r, 9); if (M.line.car) back(M.line); count(); R.H.sync(); wreck(k); say(`${D.ORES[k].n}: рудник отбили бандиты. Люди вернулись домой`, 'bad'); C.log(`${D.ORES[k].n}: потерян`); }
-export function dawn() { if (!here()) return; for (const k of R.S.routes) if (!d.t[k]) d.t[k] = line(); for (const k in d.m) if (d.m[k].o === 'me' && R.S.day > 5 && random() < .1) return assault(k); }
+export function dawn() { if (!here()) return; for (const k of R.S.routes) if (!d.t[k]) d.t[k] = line(); for (const k in d.m) if (d.m[k].o === 'me' && R.S.day > 5 && random() < (States.escort() ? .05 : .1)) return assault(k); }
 /** Прибавка к торговле от обоза: чем лучше возят, тем больше товара доходит. Пока дорогу строят, торговли нет */
 export const gain = k => { const L = d?.t[k]; return !L || !goal('t:' + k) || !here() ? 1 : L.b < 1 || !L.w ? .6 : 1 + L.v * .12 + L.c * .05 + L.r * .04 + (d.road?.b >= 1 ? .1 + d.road.r * .05 : 0); };
 
