@@ -483,12 +483,14 @@ let LQ = 1; function litter(ok, near, wreck) {
 
 // ---------- трава вокруг камеры ----------
 const BARE = FAR?.sand ? .4 : FAR?.rock ? .1 : 0;
+/** Метры, по которым ездят караваны: трава там не растёт */
+export const ruts = new Set(), rut = (x, z) => Math.round(x) * 8192 + Math.round(z);
 class Grass {
   constructor(scene, n) { this.n = n; this.m = new THREE.InstancedMesh(KIT.grass.g, mat('grass#c'), n); this.m.receiveShadow = true; this.m.frustumCulled = false; this.m.setColorAt(0, _c.set('#fff')); scene.add(this.m); this.cx = 1e9; this.cells = new Map(); }
   /** Клетка 8 на 8 м считается один раз: на ходу добавляется только новая полоска */
   cell(ci, cj) {
     const S = this.n > 2000 ? .7 : 1.05, M = [], C = [], N = Math.round(8 / S);
-    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const i = ci * N + a, j = cj * N + b, h = hash(i, j); if (h > .8) continue; const x = ci * 8 + (a + hash(j, i)) * 8 / N, z = cj * 8 + (b + hash(i + 9, j)) * 8 / N; if (under(z) || !isFree(x, z, .2) || BARE && mood(x, z) < BARE + h * .4) continue; const d = vnoise(x * .16, z * .16), wd = wild(x, z); if (d < .27 + wd * .2 || buildingAt(x, z, .4)) continue; const y = heightAt(x, z); if (y < WATER_Y + .1) continue; const s = (.55 + d * .95 + h * .35) * (h < .05 ? 1.7 : 1); _q.setFromAxisAngle(UP, h * 9); _m.compose(_p.set(x, y - .03, z), _q, _s.set(s * .85, s * (.6 + h * .6), s * .85)); M.push(..._m.elements); const v = (.62 + .34 * vnoise(x * .05, z * .05)) * (1 - wd * .35); C.push(v * (.92 + h * .3), v, v * .85); }
+    for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) { const i = ci * N + a, j = cj * N + b, h = hash(i, j); if (h > .8) continue; const x = ci * 8 + (a + hash(j, i)) * 8 / N, z = cj * 8 + (b + hash(i + 9, j)) * 8 / N; if (under(z) || ruts.has(rut(x, z)) || !isFree(x, z, .2) || BARE && mood(x, z) < BARE + h * .4) continue; const d = vnoise(x * .16, z * .16), wd = wild(x, z); if (d < .27 + wd * .2 || buildingAt(x, z, .4)) continue; const y = heightAt(x, z); if (y < WATER_Y + .1) continue; const s = (.55 + d * .95 + h * .35) * (h < .05 ? 1.7 : 1); _q.setFromAxisAngle(UP, h * 9); _m.compose(_p.set(x, y - .03, z), _q, _s.set(s * .85, s * (.6 + h * .6), s * .85)); M.push(..._m.elements); const v = (.62 + .34 * vnoise(x * .05, z * .05)) * (1 - wd * .35); C.push(v * (.92 + h * .3), v, v * .85); }
     return [new Float32Array(M), new Float32Array(C)];
   }
   update(c, span) {
