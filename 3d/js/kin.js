@@ -18,7 +18,7 @@ function seed() {
   if (!d.kids.length && !d.seed && R.S.folk.length > 3) { d.seed = 1; birth(null, null, 5, 'mech', 'Гришка', 0); birth(null, null, 4, 'med', 'Варежка', 1); }
 }
 function birth(ma, pa, g = 0, pro, n, girl = random() < .5) { const used = new Set(d.kids.map(k => k.n)), hair = (ma || pa)?.look?.hairColor || pick(D.LOOK.hair); const k = { n: n || pick((girl ? GIRL : BOY).filter(q => !used.has(q))) || 'Малой', girl: girl ? 1 : 0, ma: ma?.n || '', pa: pa?.n || '', g, pro: pro || (random() < .5 ? ma : pa)?.pro || 'agro', hair, jacket: pick(['#4a7a9a', '#b0503c', '#6a8a4a', '#8a6aa8', '#c08a3a']) }; d.kids.push(k); return k; }
-export const count = () => d?.kids.length || 0, state = () => d;
+export const adopt = (n, girl, g) => d && birth(null, null, g, undefined, n, girl); export const count = () => d?.kids.length || 0, state = () => d;
 const single = f => !d.wed.some(w => w.includes(f.n)) && !d.love.some(l => l[0] === f.n || l[1] === f.n) && !/away|mate/.test(f.job);
 
 // ---------- утро: любовь, свадьбы, дети ----------

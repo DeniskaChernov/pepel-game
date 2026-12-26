@@ -18,7 +18,7 @@ const L = (hair, hairColor, jacket, pants, face, o) => ({ hair, hairColor, jacke
 export const WIFE = () => she() ? { n: 'Андрей', m: 'hero_m', look: L('hair_short', '#5a4028', '#4a6480', '#4a4a50', 12, { beard: false }) } : { n: 'Катя', m: 'hero_f', look: L('hair_long', '#8a5a30', '#8c4a58', '#3c4658', 9) };
 export const SONYA = { n: 'Соня', m: 'k_girl', look: { hairColor: '#b98a50', jacket: '#e8b83a', pants: '#5a6a84', skin: '#ffffff' } }, ALYA = { n: 'Аля', m: 'k_teen', look: { hairColor: '#4a3020', jacket: '#d8a62c', pants: '#4a5058', skin: '#ffffff' } };
 export const MOM = { n: 'Мама', m: 'hero_f', look: L('hair_bob', '#c8c4bc', '#7a6a8a', '#4a4448', 31) }, DAD = { n: 'Батя', m: 'hero_m', look: L('hair_short', '#b8b4ac', '#5a6a50', '#4a4238', 44, { beard: true }) }, PAL = Friend.WHO;
-export const cast = (o, x, z, a, mv, e) => ({ m: o.m, look: o.look, hat: o.hat, x, z, a, mv, ...e }), me = (x, z, a, mv, e) => ({ m: R.S.model, look: R.S.look, x, z, a, mv, ...e }), LITTLE = .8;
+export const cast = (o, x, z, a, mv, e) => ({ m: o.m, look: o.look, hat: o.hat, gear: o.gear, x, z, a, mv, ...e }), me = (x, z, a, mv, e) => ({ m: R.S.model, look: R.S.look, x, z, a, mv, ...e }), LITTLE = .8;
 const baby = (x, z, a, mv, e) => cast(SONYA, x, z, a, mv, { k: LITTLE, ...e }), wife = (...q) => cast(WIFE(), ...q);
 
 /** Альбом: ключ, подпись на обороте, когда страница отлипает (задание), кадры. Последний кадр замирает снимком */

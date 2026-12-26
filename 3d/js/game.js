@@ -176,7 +176,7 @@ export const costText = c => Object.entries(c).map(([k, n]) => `${D.ITEMS[k].n.t
 
 // ---------- задания ----------
 const DONE = { gather: () => (S.got.wood || 0) >= 6 && (S.got.stone || 0) >= 3, axe: () => S.got.axe, eat: () => S.ate, claim: () => mine().length, hall: () => C.hall(), tech: () => S.d.tech.length, fire: () => num('fire'), repair: () => S.fixed || mine().some(s => S.b[s[0]].c >= 80), car: () => S.cars[0].hp >= 40 && S.cars[0].fuel > 0, pop: () => S.folk.length >= D.CREW, found: () => S.d.town && !S.d.sg?.first, power: () => town().power, route: () => S.routes.length, free: () => false, signal: () => S.d.con.length, supply: () => Object.entries(D.SHIP.need).every(([k, n]) => total(k) >= n), convoy: () => S.d.ship, myc: () => S.d.burnt > 0, cure: () => S.d.end };
-const SAGA = ['pocket', 'parents', 'efim', 'mole', 'night', 'flat', 'meat', 'door', 'trade', 'farewell'];   /* эти задания закрывает saga.js */
+const SAGA = ['pocket', 'parents', 'efim', 'lesson', 'mole', 'night', 'flat', 'meat', 'deaf', 'driver', 'door', 'nurse', 'trade', 'farewell'];   /* эти задания закрывает saga.js */
 export const doneQuest = id => SAGA.includes(id) ? !!S.d.sg?.did.includes(id) : D.NOTES[id] ? S.notes.includes(id) : DONE[id]();
 const skip = () => { while (S.d.qdone.includes(D.QUESTS[S.q]?.id)) S.q++; };
 export function check() { let q; skip(); while ((q = D.QUESTS[S.q]) && doneQuest(q.id)) { S.q++; skip(); S.d.qid = D.QUESTS[S.q]?.id; say(`Выполнено: ${q.n}`, 'good'); xp(30 + S.q * 10); add('tokens', 3 + S.q); H.quest(q.id, S.d.qid); } S.d.qid = D.QUESTS[S.q]?.id; }

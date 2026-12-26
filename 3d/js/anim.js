@@ -155,8 +155,9 @@ class Rig {
   }
 }
 
-const MODELS = {}, loader = new GLTFLoader();
-export async function loadModel(name) {
+const MODELS = {}, busyM = {}, loader = new GLTFLoader();
+export const loadModel = name => MODELS[name] ? Promise.resolve() : busyM[name] ||= fetchModel(name).finally(() => { delete busyM[name]; });
+async function fetchModel(name) {
   const g = await loader.parseAsync(await grab(`models/${name}.glb.gz`), ''); g.scene.updateMatrixWorld(true); const M = MODELS[name] = { parts: {}, clips: {} };
   g.scene.traverse(o => { if (o.isSkinnedMesh) { M.parts[o.material.name] = o; M.skel ||= o.skeleton; M.map ||= o.material.map; M.nrm ||= o.material.normalMap; } });
   M.rootBone = M.skel.bones.find(b => !b.parent?.isBone); const bones = []; M.rootBone.traverse(b => b.isBone && bones.push(b)); M.rig = new Rig(bones); M.arma = M.rootBone.parent; const p = M.rig.p0; M.h = p.head.y * 1.09;
@@ -173,8 +174,12 @@ uniform vec3 uSky, uSunC; varying vec4 vBl; float bh(vec3 p) { p = fract(p * .31
  float bn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(bh(i), bh(i + vec3(1, 0, 0)), f.x), mix(bh(i + vec3(0, 1, 0)), bh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(bh(i + vec3(0, 0, 1)), bh(i + vec3(1, 0, 1)), f.x), mix(bh(i + vec3(0, 1, 1)), bh(i + vec3(1)), f.x), f.y), f.z); }`).replace(FAST ? '#include <alphatest_fragment>' : '#include <roughnessmap_fragment>', `${FAST ? '#include <alphatest_fragment>' : '#include <roughnessmap_fragment>'}
  if (vBl.w > .01) { float n = bn(vBl.xyz * vec3(9., 5.5, 9.)) * .62 + bn(vBl.xyz * 27.) * .38, front = .1 * smoothstep(-.1, .14, vBl.z) + .1 * smoothstep(.7, 1.3, vBl.y), k = smoothstep(0., .07, n + front - (1.0 - vBl.w * .5)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.105, .007, .006), vec3(.04, .003, .004), n), k * .88); ${FAST ? '' : 'roughnessFactor = mix(roughnessFactor, .45, k);'} }`).replace('#include <opaque_fragment>', `{ float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6), up = clamp(inverseTransformDirection(normal, viewMatrix).y * .6 + .5, 0., 1.); outgoingLight += (uSky * .55 + uSunC * .05) * fr * up * (.35 * smoothstep(.004, .03, dot(diffuseColor.rgb, vec3(.34))) + diffuseColor.rgb * 1.6); }\n#include <opaque_fragment>`); }; return m; };
 function skinMat(name, M) { return matCache[name] ||= rim(new Std({ map: M.map, normalMap: LITE ? null : M.nrm, vertexColors: true, roughness: .82, metalness: 0, side: THREE.DoubleSide, ...(M.parts.hair_own || M.parts.hair_long ? { alphaTest: .42 } : {}) })); }
+/** Слабому телефону хватает трёх тел мертвецов из семи, каждый день других */
+const horde = L => LITE ? [0, 1, 2].map(i => L[(Math.floor(Date.now() / 864e5) + i * 2) % L.length]) : L;
+/** Голова уже занята шлемом, мешком или шляпой самой модели */
+const CAPPED = /^(m_boss|m_vest|z_biker|z_bag|z_santa)$/, HEAD = /crown|cone|bucket|^pot|axehd|muzzle|minel|platok|ushanka|phones|patch|goggles/;
 /** Другие люди и мертвецы: догружаются после старта. vary — кто из них этот человек; у кого лицо выбрано вручную, тот не меняется */
-const MORE = { hero_m: ['m_coat', 'm_work', 'm_shirt', 'm_suit', 'm_afro', ...LITE ? [] : ['m_old', 'm_medic']], hero_f: ['f_dress', 'f_skirt', 'f_suit', ...LITE ? [] : ['f_jeans', 'f_sport']], zombie_m: ['z_office', 'z_work', ...LITE ? [] : ['z_groom']], zombie_f: ['z_dress', 'z_nana', ...LITE ? [] : ['z_jeans']] }; let more = 0;
+const MORE = { hero_m: ['m_coat', 'm_work', 'm_shirt', 'm_suit', 'm_afro', 'm_beard', ...LITE ? [] : ['m_old', 'm_medic', 'm_polo', 'm_vest', 'm_boss']], hero_f: ['f_dress', 'f_skirt', 'f_suit', 'f_tier', ...LITE ? [] : ['f_jeans', 'f_sport', 'f_lady', 'f_harem', 'f_short']], zombie_m: horde(['z_office', 'z_work', 'z_groom', 'z_biker', 'z_bag', 'z_santa', 'z_bare']), zombie_f: horde(['z_dress', 'z_nana', 'z_jeans', 'z_sport', 'z_kimono', 'z_lady', 'z_big']) }; let more = 0;
 export async function loadMore() { for (const n of ['k_girl', 'k_teen', 'k_boy', ...Object.values(MORE).flat()]) { await loadModel(n); await new Promise(f => setTimeout(f, 120)); } more = 1; }
 export const vary = (model, l = {}, k) => { const L = more && MORE[model]; if (!L || l.face !== undefined) return model; k ??= hash([l.hairColor, l.skin, l.jacket, l.pants, 'v'].join()) >> 4 & 255; return [model, ...L][k % (L.length + 1)]; };
 
@@ -194,15 +199,15 @@ function shape(M, g, face) {
 }
 function body(name, look) { look = person(name, look);
   const M = MODELS[name], G = []; for (const [n, o] of Object.entries(M.parts)) {
-    const c0 = (n === 'beard' ? undefined : look[n]) ?? (n === 'hair_own' ? look.hairColor : n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : n === 'beard' ? !!look.beard && look.hairColor : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); if (look.face && /skin|eyes|hair|beard/.test(n)) shape(M, g, look.face); G.push(g);
+    if (look.veil && n.startsWith('hair')) continue;   /* под платком волос не видно */ const c0 = (n === 'beard' ? undefined : look[n]) ?? (n === 'hair_own' || n === 'hair2' ? look.hairColor : n.startsWith('hair') ? (look.hair === n ? look.hairColor : false) : n === 'beard' ? !!look.beard && look.hairColor : '#ffffff'); if (c0 === false) continue; const s = o.geometry, g = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(a, s.attributes[a]); g.setIndex(s.index); const c = new THREE.Color(c0), k = c0.boost || 1, A = new Float32Array(s.attributes.position.count * 3); for (let i = 0; i < A.length; i += 3) { A[i] = c.r * k; A[i + 1] = c.g * k; A[i + 2] = c.b * k; } g.setAttribute('color', new THREE.BufferAttribute(A, 3)); if (look.face && /skin|eyes|hair|beard/.test(n)) shape(M, g, look.face); G.push(g);
   }
   return mergeGeometries(G);
 }
 /** Снаряжение o_<имя> из kit17: все вещи человека сливаются в одну сетку на его скелете — один вызов отрисовки. Детали заданы от кости мужской модели */
-const PAIR = { knee: ['knee_l', 'knee_r'] }, suits = {}, slim = { spine_03: .9, pelvis: 1.03, neck_01: .97 };
+const PAIR = { knee: ['knee_l', 'knee_r'], apron: ['apron_u', 'apron_d'], apronb: ['apronb_u', 'apronb_d'], satchel: ['satchel_u', 'satchel_d'] }, suits = {}, slim = { spine_03: .9, pelvis: 1.03, neck_01: .97 };
 function suit(name, ids) {
-  const M = MODELS[name], G = [], fem = /_f$|^f_|dress|nana/.test(name); for (const id of ids.flatMap(i => PAIR[i] || [i])) {
-    const k = KIT['o_' + id]; if (!k || M.parts.mask && /mask|scarf|bandana/.test(id)) continue; const s = k.g, n = s.attributes.position.count, g = new THREE.BufferGeometry(), o = M.rig.p0[k.bone], K = M.rig.k, w = K * (fem ? slim[k.bone] || 1 : 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 4), I = new Uint16Array(n * 4), W = new Float32Array(n * 4), b = M.skel.bones.findIndex(q => q.name === k.bone), p = s.attributes.position, q = s.attributes.normal, c = s.attributes.aCol;
+  const M = MODELS[name], G = [], fem = /_f$|^f_|dress|nana|jeans|sport|kimono|lady|big/.test(name); for (const id of ids.flatMap(i => PAIR[i] || [i])) {
+    const k = KIT['o_' + id]; if (!k || M.parts.mask && /mask|scarf|bandana/.test(id) || CAPPED.test(name) && HEAD.test(id)) continue; const s = k.g, n = s.attributes.position.count, g = new THREE.BufferGeometry(), o = M.rig.p0[k.bone], K = M.rig.k, w = K * (fem ? slim[k.bone] || 1 : 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 4), I = new Uint16Array(n * 4), W = new Float32Array(n * 4), b = M.skel.bones.findIndex(q => q.name === k.bone), p = s.attributes.position, q = s.attributes.normal, c = s.attributes.aCol;
     for (let i = 0; i < n; i++) { P[i * 3] = o.x + p.getX(i) * w; P[i * 3 + 1] = o.y + p.getY(i) * K; P[i * 3 + 2] = o.z + p.getZ(i) * w; N[i * 3] = q.getX(i); N[i * 3 + 1] = q.getY(i); N[i * 3 + 2] = q.getZ(i); C[i * 4] = c.getX(i); C[i * 4 + 1] = c.getY(i); C[i * 4 + 2] = c.getZ(i); C[i * 4 + 3] = c.getW(i); I[i * 4] = b; W[i * 4] = 1; }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', s.attributes.uv); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4)); g.setAttribute('aLayer', s.attributes.aLayer); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setIndex(s.index); G.push(g);
   } return G.length ? mergeGeometries(G) : null;
@@ -213,7 +218,7 @@ const GAIT = /^(Walk|Run|ZWalk|ZRun)/, _e = Q(), _i = Q(), _u = new THREE.Euler(
 export class Actor {
   /** model — имя модели, look — цвета частей и причёска */
   constructor(model, look = {}, key) {
-    const young = !MODELS[model] && /^k_/.test(model); if (young) { model = 'hero_f'; look = { hair: 'hair_long', ...look }; }   /* детские модели догружаются позже: пока их нет, роль играет уменьшенная взрослая */
+    const young = !MODELS[model] && /^k_/.test(model); if (young) { model = 'hero_f'; look = { hair: 'hair_long', ...look }; }   /* детские модели догружаются позже: пока их нет, роль играет уменьшенная взрослая */ else if (!MODELS[model]) model = /^f_/.test(model) ? 'hero_f' : 'hero_m';   /* остальных до загрузки заменяет обычный человек */
     this.M = MODELS[model]; this.model = model; const M = this.M; this.obj = new THREE.Group(); const arma = this.arma = M.arma.clone(false); arma.add(M.rootBone.clone(true)); M.arma.updateWorldMatrix(true, false); M.arma.matrixWorld.decompose(arma.position, arma.quaternion, arma.scale); if (young) arma.scale.multiplyScalar(.72); this.obj.add(arma);
     this.b = {}; arma.traverse(b => { if (b.isBone) this.b[b.name] = b; }); this.skel = new THREE.Skeleton(M.skel.bones.map(b => this.b[b.name]), M.skel.boneInverses); this.shared = key && model + key; const g = key ? keep(this.shared, () => body(model, look)) : body(model, look);
     this.mesh = new THREE.SkinnedMesh(g, skinMat(model, M)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.customDepthMaterial = depthOf('skin'); this.mesh.frustumCulled = false; this.mesh.onBeforeRender = () => { this.mesh.bindMatrix.elements[3] = this.blood; }; this.mesh.onAfterRender = () => { this.mesh.bindMatrix.elements[3] = 0; }; this.blood = /^zombie/.test(model) ? .2 + Math.random() * .45 : 0; this.obj.add(this.mesh); this.mesh.bind(this.skel, new THREE.Matrix4()); this.mix = new THREE.AnimationMixer(arma); this.act = {}; this.cur = { lo: null, up: null }; this.lock = 0;
@@ -238,7 +243,7 @@ export class Actor {
   /** true — рюкзак, имя — другая ноша из набора: w_<имя> */
   backpack(on) { this.bk.clear(); const id = on === true ? 'w_backpack' : 'w_' + on; if (on && KIT[id]) this.bk.add(part(id, mat('held'))); }
   /** Примета: шлем, каска, баллоны — z_<имя> на голове или груди */
-  wear(id, side) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = side ? 'foot_' + side : /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
+  wear(id, side) { if (!KIT['z_' + id]) return new THREE.Object3D(); const bone = side ? 'foot_' + side : /vest|tank/.test(id) ? 'spine_03' : 'head', m = part('z_' + id, mat('held')); if (bone === 'head' && CAPPED.test(this.model) && id !== 'glasses') return m; m.matrixAutoUpdate = false; m.matrix.copy(this.M.wear[bone]); this.b[bone].add(m); return m; }
   /** ids — имена вещей набора kit17; пустой список снимает всё */
   outfit(ids) { const k = this.model + ids.join(); if (k === this.fit) return; this.fit = k; this.gear?.removeFromParent(); this.gear = null; if (!(k in suits)) suits[k] = suit(this.model, ids); const g = suits[k]; if (!g) return; const m = this.gear = new THREE.SkinnedMesh(g, mat('held#s')); m.customDepthMaterial = depthOf('suit'); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.obj.add(m); m.bind(this.skel, new THREE.Matrix4()); }
   /** Своё тело освобождаем, общее (с ключом) остаётся в geoCache: без этого каждый ушедший оставлял в видеокарте полмегабайта */

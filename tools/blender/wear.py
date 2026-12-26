@@ -113,8 +113,9 @@ def tie(b): b.box((-.02, 1.475, .125), (.02, 1.505, .15), 'fabric', '7a2420', .0
 def badge(b): strap(b, [(-.07, 1.5, .1), (-.04, 1.38, .178), (0, 1.28, .19), (.04, 1.38, .178), (.07, 1.5, .1)], (0, 1.38, .0), .007, .004, 'fabric', '2a5a9a'); b.box((-.032, 1.18, .186), (.032, 1.275, .194), 'plain', 'e4e4de', .003, bottom=True); b.box((-.025, 1.235, .193), (.005, 1.265, .196), 'plain', '6a5a4a', .001, bottom=True)
 def cuffs(b): b.cyl((.488, 1.128, .182), (.5, 1.118, .2), .043, seg=12, layer='rust', col='a0a4a4'); [b.cyl((.512, 1.085 - i * .028, .2), (.512, 1.066 - i * .028, .2), .011 - .003 * (i % 2), seg=7, layer='rust', col='8a8e90') for i in range(9)]
 
-part('belt', 'pelvis', belt); part('flask', 'pelvis', flask); part('tools', 'pelvis', tools_); part('bedroll', 'pelvis', bedroll); part('holster', 'thigh_l', holster)
-part('knee_l', 'calf_l', knee(1)); part('knee_r', 'calf_r', knee(-1), -1); part('scarf', 'neck_01', scarf('8a3a30', '6a2a24')); part('scarf2', 'neck_01', scarf('5a6a4a', '46543a')); part('bandol', 'spine_03', bandol); part('rig', 'spine_03', rig)
-part('pad', 'upperarm_l', pad); part('wrap', 'lowerarm_l', wrap('d8d0bc', False)); part('bloody', 'lowerarm_l', wrap('c8bca4', True)); part('gasmask', 'head', gasmask); part('goggles', 'head', goggles); part('bandana', 'head', bandana('9a2f28')); part('bandana2', 'head', bandana('2c3034'))
-part('stuck', 'spine_03', stuck); part('arrows', 'spine_03', arrows); part('ribs', 'spine_03', ribs); part('tie', 'spine_03', tie); part('badge', 'spine_03', badge); part('cuffs', 'hand_l', cuffs)
-import sys as _s; a = _s.argv[_s.argv.index('--') + 1:]; bake_and_save(a[0], 'fast' in a)
+if __name__ == '__main__':
+    part('belt', 'pelvis', belt); part('flask', 'pelvis', flask); part('tools', 'pelvis', tools_); part('bedroll', 'pelvis', bedroll); part('holster', 'thigh_l', holster)
+    part('knee_l', 'calf_l', knee(1)); part('knee_r', 'calf_r', knee(-1), -1); part('scarf', 'neck_01', scarf('8a3a30', '6a2a24')); part('scarf2', 'neck_01', scarf('5a6a4a', '46543a')); part('bandol', 'spine_03', bandol); part('rig', 'spine_03', rig)
+    part('pad', 'upperarm_l', pad); part('wrap', 'lowerarm_l', wrap('d8d0bc', False)); part('bloody', 'lowerarm_l', wrap('c8bca4', True)); part('gasmask', 'head', gasmask); part('goggles', 'head', goggles); part('bandana', 'head', bandana('9a2f28')); part('bandana2', 'head', bandana('2c3034'))
+    part('stuck', 'spine_03', stuck); part('arrows', 'spine_03', arrows); part('ribs', 'spine_03', ribs); part('tie', 'spine_03', tie); part('badge', 'spine_03', badge); part('cuffs', 'hand_l', cuffs)
+    import sys as _s; a = _s.argv[_s.argv.index('--') + 1:]; bake_and_save(a[0], 'fast' in a)

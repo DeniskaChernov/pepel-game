@@ -369,7 +369,7 @@ def build(name, S):
         bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
         def dens(o):
             o.data.calc_loop_triangles(); l = o.data.uv_layers['UVMap']; u = np.empty(len(o.data.loops) * 2); l.data.foreach_get('uv', u); u = u.reshape(-1, 2); t = np.array([list(t.loops) for t in o.data.loop_triangles]); p = u[t]; A = np.abs(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])).sum() / 2; return math.sqrt(A / sum(t.area for t in o.data.loop_triangles)), u, l
-        d1 = dens(lo['jacket'])[0]
+        d1 = dens(lo.get('jacket') or lo.get('suit') or lo['pants'])[0]
         for i, k in enumerate(HO): d2, u, l = dens(lo[k]); u = u * min(.55 / np.ptp(u, 0).max(), d1 / d2 * 1.1); l.data.foreach_set('uv', (u - u.min(0) + [3 + 2 * i, 0]).ravel()); lo[k].select_set(True)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin=.003, rotate=True, scale=True, **({'merge_overlap': True} if HO else {})); bpy.ops.object.mode_set(mode='OBJECT')
     # ---------- запекание ----------
@@ -474,6 +474,25 @@ CAST.update({
     'z_work': man(.65, .6, .7, [('male_worksuit01', 'jacket', G_), ('shoes03', 'boots', None), ('short03', 'hair', .4)], split='male_worksuit01', zombie=1, skin='8a8d74', dirt=.8, atlas=512, tris=.7),
     'z_dress': woman(.5, .4, .3, [('toigo_camisole_dress_with_full_skirt', 'jacket', G_), ('toigo_flats', 'boots', None), ('long01', 'hair', .4)], zombie=1, skin='9a9785', dirt=.8, atlas=512, tris=.7),
     'z_nana': woman(.95, .3, .6, [('toigo_long_full_skirt', 'pants', P_), ('toigo_fisherman_sweater', 'jacket', G_), ('toigo_ballet_flats', 'boots', None), ('rehmanpolanski_hair_bun_brown', 'hair', .6)], cover=1.7, coverleg=1.3, zombie=1, skin='9c9a88', dirt=.8, atlas=512, tris=.7),
+})
+# Второй набор тел (партия 5): жители в другой одежде и мертвецы, которых узнаёшь издалека
+CAST.update({
+    'm_polo': man(.38, .72, .42, [('namuhekam_male_polo_shirt', 'jacket', G_), ('cortu_cargo_pants', 'pants', P_), ('shoes04', 'boots', None), ('short01', 'hair', .5)], stubble=.5),
+    'm_beard': man(.66, .75, .68, [('male_casualsuit04', 'jacket', G_), ('shoes03', 'boots', None), ('short02', 'hair', .5), ('rehmanpolanski_beard_viking', 'hair', .5)], split='male_casualsuit04'),
+    'm_vest': man(.5, .5, .4, [('male_casualsuit01', 'jacket', G_), ('shoes01', 'boots', None), ('jujube_newsboy_cap', 'mask', None)], split='male_casualsuit01', stubble=.8, scalp=.3),
+    'm_boss': man(.7, .55, .86, [('toigo_male_double-breasted_suit', 'jacket', G_), ('toigo_ankle_boots_male', 'boots', None), ('fedora01', 'mask', None)], split='toigo_male_double-breasted_suit', stubble=.6, dirt=.15, scalp=.3),
+    'f_lady': woman(.62, .4, .5, [('female_elegantsuit01', 'jacket', G_), ('toigo_flats', 'boots', None), ('toigo_curled_under_bob', 'hair', .5)], split='female_elegantsuit01', dirt=.12),
+    'f_tier': woman(.42, .5, .55, [('toigo_dress_with_tiered_skirt', 'jacket', G_), ('toigo_ankle_boots_female', 'boots', None), ('elvs_double_mh_braid', 'hair', .5)]),
+    'f_harem': woman(.48, .55, .45, [('toigo_turtleneck_halter_top', 'jacket', G_), ('toigo_harem_pants', 'pants', P_), ('toigo_mj_cloth_shoes', 'boots', None), ('toigo_inverted_bob', 'hair', .5)], **ASN),
+    'f_short': woman(.4, .7, .42, [('joepal_crude_t-shirt_female', 'jacket', G_), ('cortu_jeans_shorts', 'pants', P_), ('shoes05', 'boots', None), ('elvs_french_braid_variation', 'hair', .5)], **AFR),
+    'z_biker': man(.5, .7, .55, [('male_casualsuit04', 'jacket', G_), ('shoes03', 'boots', None), ('culturalibre_motorcycle_helmet', 'mask', None)], split='male_casualsuit04', zombie=1, skin='8a8f7c', dirt=.8, atlas=512, tris=.7),
+    'z_bag': man(.5, .35, .3, [('male_casualsuit01', 'jacket', G_), ('shoes01', 'boots', None), ('jujube_bag_on_head', 'mask', None)], split='male_casualsuit01', zombie=1, skin='8f927b', dirt=.8, atlas=512, tris=.7),
+    'z_santa': man(.8, .5, .97, [('male_casualsuit02', 'suit', 1.), ('shoes02', 'boots', None), ('joepal_xmas_cap', 'mask', None), ('rehmanpolanski_beard_viking', 'hair', .95)], zombie=1, skin='8f8d7b', dirt=.7, atlas=512, tris=.75),
+    'z_sport': woman(.4, .5, .35, [('female_sportsuit01', 'jacket', G_), ('shoes04', 'boots', None), ('ponytail01', 'hair', .4)], split='female_sportsuit01', zombie=1, skin='9a9785', dirt=.75, atlas=512, tris=.7),
+    'z_kimono': woman(.55, .4, .35, [('mindfront_kimono', 'suit', None), ('toigo_flats', 'boots', None), ('rehmanpolanski_hair_bun_brown', 'hair', .3)], zombie=1, skin='a5a294', dirt=.7, atlas=512, tris=.75),
+    'z_lady': woman(.6, .35, .35, [('female_elegantsuit01', 'jacket', G_), ('toigo_flats', 'boots', None), ('toigo_blunt_bob_with_bangs', 'hair', .4)], split='female_elegantsuit01', zombie=1, skin='97957f', dirt=.8, atlas=512, tris=.7),
+    'z_bare': man(.45, .92, .5, [('cortu_jeans_shorts', 'pants', P_), ('learning_mma_fighting_gloves', 'mask', None), ('shoes04', 'boots', None), ('wdg_scruffy_beard', 'hair', .4)], zombie=1, skin='8b8d76', dirt=.95, atlas=512, tris=.8, scalp=.4),
+    'z_big': woman(.6, .5, 1., [('toigo_dress_with_tiered_skirt', 'jacket', G_), ('toigo_flats', 'boots', None), ('toigo_curled_under_bob_with_bangs', 'hair', .4)], zombie=1, skin='9a957f', dirt=.85, atlas=512, tris=.75),
 })
 # Дети: рост и пропорции от возраста MakeHuman (.19 — около десяти лет, .3 — подросток), одежда та же, что у взрослых, по росту
 def child(g, age, wear, **kw): return {**dict(macro=dict(gender=g, age=age, muscle=.5, weight=.5, height=.5, proportions=.6), skin='d6a486', dirt=.12, wear=wear, atlas=768, tris=.9, loose=.9), **kw}
