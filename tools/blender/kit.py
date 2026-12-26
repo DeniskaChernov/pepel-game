@@ -136,7 +136,7 @@ def blob(r, seed, flat=.7, rough=.35, sub=2, sx=1., sz=1.):
     me = bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('b', me); bpy.context.collection.objects.link(o); return o
 
 # ---------- запись ----------
-GONE = set('z_cap z_beanie z_hard z_straw z_medic z_beret z_helm car_armor car_sedan car_wagon car_police car_muscle car_uaz car_niva car_pickup car_tow car_van car_ambul car_ice car_truck car_bus wheel wheel_big well storage stall turret turret_top sawmill field market mill mill_v weaver statue'.split())      # их собирают coach.py и craft.py
+GONE = set('quarry busstop tramstop parking garages z_cap z_beanie z_hard z_straw z_medic z_beret z_helm car_armor car_sedan car_wagon car_police car_muscle car_uaz car_niva car_pickup car_tow car_van car_ambul car_ice car_truck car_bus wheel wheel_big well storage stall turret turret_top sawmill field market mill mill_v weaver statue'.split())      # их собирают coach.py и craft.py
 def bake_and_save(path, fast=False, own=False):
     if not own: OUT[:] = [q for q in OUT if q[0] not in GONE]
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 20; sc.render.bake.target = 'VERTEX_COLORS'

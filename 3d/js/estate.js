@@ -1,5 +1,5 @@
 // Хозяйство посёлка: лес, камень и руда из настоящих деревьев и скал вокруг, сад, огород, усадьбы при домах, улицы, оружие вышек и уровни построек.
-// Числа и тексты в data.js (LOCAL, CROPS, EST, PROJ, TOWERW, PUP). Кнопки только в village.js.
+// Числа и тексты в data.js (CROPS, EST, PROJ, TOWERW, PUP). Кнопки только в village.js.
 import * as THREE from 'three';
 import { KIT, part, mat, LITE } from './gfx.js';
 import * as D from './data.js';
@@ -8,6 +8,7 @@ import * as C from './city.js';
 import * as W from './world.js';
 import * as ui from './ui.js';
 import * as Season from './season.js';
+import * as Toil from './toil.js';
 
 const { hypot, sin, cos, atan2, min, max, random, floor, round, PI, abs } = Math, wrap = a => atan2(sin(a), cos(a)), pick = L => L[random() * L.length | 0];
 let X; export function init(ctx) { X = ctx; }
@@ -29,15 +30,12 @@ export const twins = o => R.S.put.filter(p => p.id === o.p.id && lv(p) === lv(o.
 export function liftAll(o) { const L = twins(o); let n = 0; for (const p of L) { if (!canLift(p.id) || lv(p) > 2 || !R.pay(liftCost(p))) break; p.l = lv(p) + 1; p.hp = hpOf(p); const m = X.placed.find(q => q.p === p); if (m) X.remodel(m); n++; } if (!n) return ui.msg('Не хватает материалов', 'bad'); X.sync(); R.xp(6 * n); R.train('craft', 3); X.snd('good'); ui.msg(`Улучшено: ${n}${n < L.length ? ` из ${L.length}, дальше не хватило материалов` : ''}`, 'good'); return n; }
 export function lift(o) { const p = o.p; if (!canLift(p.id) || lv(p) > 2 || !R.pay(liftCost(p))) return ui.msg('Не хватает материалов', 'bad'); p.l = lv(p) + 1; p.hp = hpOf(p); X.remodel(o); X.sync(); R.xp(12 * p.l); R.train('craft', 3); X.snd('good'); ui.msg(`${nameOf(p)}: уровень ${p.l}`, 'good'); return true; }
 
-// ---------- добыча из того, что растёт и лежит рядом ----------
-/** Деревья или камни вокруг. На чужом участке берём то, что насчитали в прошлый раз */
-const around = p => { const q = D.LOCAL[p.id], L = []; for (const n of W.nodes.values()) if (n.kind === q.kind && !n.gone && R.S.gone[n.id] == null && hypot(n.x - p.x, n.z - p.z) < q.r) L.push(n); return L; };
-let memo = new Map(), stamp = -1;
-export function local(p) { const q = D.LOCAL[p.id]; if (!q) return { k: 1 }; const t = floor(R.S.day * 12 + R.S.t / 2); if (t !== stamp) { stamp = t; memo = new Map(); } if (R.here(p)) { if (!memo.has(p)) { memo.set(p, 1); p.near = around(p).length; } } const n = p.near ?? q.need; return { n, need: q.need, k: max(q.min, min(1, n / q.need)), why: q.n }; }
+// ---------- выработка ----------
 /** Сад взрослеет девять дней: саженцы, цвет, яблоки */
 export const grown = p => min(1, (R.S.day + R.S.t / 24 - (p.at ??= R.S.day)) / 9), stage = p => grown(p) < .34 ? 1 : grown(p) < .95 ? 2 : 3;
 export function make(p) {
-  const m = D.BUILD[p.id].make; if (!m) return null; const k = mul(p) * local(p).k; if (p.id === 'orchard') { const g = grown(p); return { ...m, k: k * (g < .34 ? 0 : g < .95 ? .35 : 1) * (Season.winter() ? .15 : 1), idle: g < .34 ? 'Саженцы растут' : '' }; }
+  const m = D.BUILD[p.id].make; if (!m) return null; const k = mul(p) * Toil.rate(p); if (p.id === 'orchard') { const g = grown(p); return { ...m, k: k * (g < .34 ? 0 : g < .95 ? .35 : 1) * (Season.winter() ? .15 : 1), idle: g < .34 ? 'Саженцы растут' : '' }; }
+  if (p.id === 'sawmill' && Toil.ripe(p)) return (R.S.stock.wood || 0) >= 1 ? { ...m, inn: { wood: 5 }, k } : { ...m, inn: {}, out: { planks: 4 }, k };
   if (p.id === 'smelter' && (R.S.stock.ore || 0) >= 1) return { ...m, inn: { ore: 8, wood: 4 }, out: { metal: 8 }, k }; return { ...m, k };
 }
 /** Что посажено на огородах: чем больше грядок под культурой, тем больше её за день */
@@ -86,10 +84,8 @@ export function step(dt) {
 }
 
 // ---------- утро ----------
-/** Лесорубы валят по дереву на бригаду, каменоломня выбирает по камню: лес редеет на глазах и потом отрастает */
 export function dawn() {
   const S = R.S, d = st(); if (!S.d.town) return; for (const o of X.placed) if (o.p.id === 'orchard' && o.skin !== skin(o.p)) X.remodel(o);
-  for (const p of S.put) { const q = D.LOCAL[p.id]; if (!q || !R.here(p) || p.off) continue; const L = around(p); if (L.length > q.keep) { const n = L.sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z))[0]; S.gone[n.id] = S.day; W.hideNode(n); X.felled(n); } }
   if (R.num('pit') && ++d.pit > 5 && random() < .3 && !ui.isOpen()) { d.pit = 0; X.after(4, () => ui.isOpen() ? 0 : EV[pick(Object.keys(EV).filter(k => k !== d.last))]()); }
 }
 const mouth = () => X.placed.find(o => o.p.id === 'pit'), res = (n, t) => ui.dialog(n, t, [['Живём дальше']]);
@@ -102,5 +98,5 @@ export const EV = {
   meat() { st().last = 'meat'; ui.dialog('Мясной горизонт', 'На сорока метрах порода стала мягкой. Из стены торчит рукав, потом ладонь, потом целая стена ладоней. Сюда в первую зиму свозили всех, кого не успевали жечь. Часть пальцев шевелится.', [['Залить топливом и поджечь (5)', () => { if (!R.pay({ fuel: 5 })) return void (crawlers(6), ui.msg('Топлива нет. Стена полезла наружу', 'bad')); R.S.d.sick = max(0, R.S.d.sick - 1); R.S.morale = max(0, R.S.morale - 4); R.xp(60); res('Горело двое суток', 'Дым был сладкий, и все в посёлке старались об этом не говорить. Рудник снова работает. Мяса три дня никто не ел.'); }], ['Рубить их прямо в стене', () => { crawlers(8); ui.msg('Стена решила, что лучшая защита — это обед', 'bad'); }]]); },
 };
 function bury() { const S = R.S, f = S.folk.find(f => f.job === 'craft' && !f.story) || S.folk.find(f => !f.story && f.job !== 'mate'); S.morale = max(0, S.morale - 9); if (f) { S.folk.splice(S.folk.indexOf(f), 1); C.log(`Обвал в руднике: ${f.n}`); res('Не откопали', `${f.n} остаётся внизу. Каску повесили у входа. По ночам она слегка качается, хотя ветра под навесом нет.`); X.sync(); } }
-/** Самопроверка чисел: у каждого вида из LOCAL и PUP есть постройка, у оружия — известный боеприпас */
-export const check = () => [...Object.keys(D.LOCAL), ...Object.keys(D.PUP)].every(k => D.BUILD[k]) && Object.values(D.TOWERW).every(w => (!w.ammo || D.ITEMS[w.ammo]) && Object.keys(w.cost).every(k => D.ITEMS[k])) && Object.values(D.CROPS).every(q => Object.keys(q.out).every(k => D.ITEMS[k])) && D.EST.every(q => Object.keys({ ...q.day, ...q.cost }).every(k => D.ITEMS[k]));
+/** Самопроверка чисел: у каждого вида из PUP есть постройка, у оружия — известный боеприпас */
+export const check = () => Toil.check() && Object.keys(D.PUP).every(k => D.BUILD[k]) && Object.values(D.TOWERW).every(w => (!w.ammo || D.ITEMS[w.ammo]) && Object.keys(w.cost).every(k => D.ITEMS[k])) && Object.values(D.CROPS).every(q => Object.keys(q.out).every(k => D.ITEMS[k])) && D.EST.every(q => Object.keys({ ...q.day, ...q.cost }).every(k => D.ITEMS[k]));

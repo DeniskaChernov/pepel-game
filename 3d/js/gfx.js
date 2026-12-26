@@ -1,5 +1,6 @@
 // Графика: набор моделей (kit), материал с лентой текстур, прозрачность заслонов, свет, время суток.
 import * as THREE from 'three';
+import * as Rooms from './rooms.js';
 import { SIZE, mood, REG } from './plan.js';
 
 export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug', 'shingle', 'tar', 'concrete', 'tiles', 'rust', 'bark', 'asphalt', 'slabs', 'grass', 'forest', 'gravel', 'fabric', 'paint', 'birch'];
@@ -36,7 +37,7 @@ let got = 0; export async function grab(url, n = 0) {
   } catch (e) { got -= here; if (n > 1) throw new Error('не скачался файл ' + url); await new Promise(f => setTimeout(f, 800 * (n + 1))); return grab(url, n + 1); }
 }
 const json = (u, n = 0) => fetch(ver(u)).then(r => r.json()).catch(e => { if (n > 1) throw e; return new Promise(f => setTimeout(f, 800 * (n + 1))).then(() => json(u, n + 1)); });
-export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([json(d + '/kit.json'), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
+export const loadKit = async (dirs = ['kit', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', ...(REG ? ['kit8', 'kit7'] : [])]) => { for (const p of dirs.map(d => Promise.all([json(d + '/kit.json'), grab(d + '/kit.bin.gz')]))) { unpack(await p); await new Promise(f => setTimeout(f)); } };
 /** Обратно к tools/pack.py: байтовые слои и разности → вершины по 20 байт и индексы */
 function unzip(buf, vb) {
   const src = new Uint8Array(buf), out = new Uint16Array(buf.byteLength / 2), n = vb / 2, rows = n / 10, m = out.length - n;
@@ -124,8 +125,8 @@ export const GRADE = (p, u = '') => `#include <opaque_fragment>
 const AA = { on: false }; { const g = document.createElement('canvas').getContext('webgl2', { antialias: true }); if (g) { AA.on = g.getParameter(g.SAMPLES) > 1; g.getExtension('WEBGL_lose_context')?.loseContext(); } }
 export function worldMat(o = {}) {
   const m = new Std({ roughness: 1, metalness: 0, side: o.leaf ? THREE.DoubleSide : THREE.FrontSide, ...o.std });
-  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 }, uTop: { value: 1e3 } };
-  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1 } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}), ...(LITE ? { LITE: 1 } : {}) };
+  m.userData.u = { uTint: { value: new THREE.Color(o.tint ?? '#ffffff') }, uLit: { value: o.lit ?? 0 }, uCut: { value: 0 }, uDamage: { value: 0 }, uClean: { value: 0 }, uGhost: { value: 0 }, uTop: { value: 1e3 }, ...(o.cut && !LITE ? Rooms.uniforms() : {}) };
+  m.defines = { ...(o.leaf ? { LEAFY: 1 } : {}), ...(o.see !== false ? { SEE_THROUGH: 1 } : {}), ...(o.cut ? { CUT_WALLS: 1, ...(LITE ? {} : { ROOMS: 1 }) } : {}), ...(o.wind ? { WINDY: 1 } : {}), ...(o.car ? { CARPAINT: 1 } : {}), ...(o.studio ? { STUDIO: 1 } : {}), ...(LITE ? { LITE: 1 } : {}) };
   if (AA.on && !o.studio && !m.transparent && (o.leaf || o.car || o.see !== false)) { m.alphaToCoverage = true; m.defines.A2C = 1; }   // плавные края листвы и таяние вместо сетки; без MSAA остаётся шум
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
@@ -156,7 +157,10 @@ export function worldMat(o = {}) {
       varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; ${FAST ? 'varying float vOd;' : ''} float mir = 0.;
       float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       ${NOISE}
-      ${ENV}`)
+      ${ENV}
+      #ifdef ROOMS
+      ${Rooms.GLSL_U}
+      #endif`)
       .replace('#include <map_fragment>', `${HOLE}
       float lay = floor(vLay + .5); vec3 vc = vCol.rgb * vCol.rgb; float ao = vCol.a; bool glow = false; vec3 emi = vec3(0.); float rgh = .92, met = 0.; vec3 tN = vec3(0., 0., 1.);
       if (lay < 99.) {
@@ -168,13 +172,16 @@ export function worldMat(o = {}) {
         #else
           diffuseColor.rgb *= uTint * vIC; if (lay == 18.) rgh = .6; if (lay == 9.) rgh = .5; if (lay == 5. || lay == 10.) { rgh = .62; met = .25; mir = .07; }
         #endif
-        if (uDamage > .01) { float d = vn(vWorld.xz * .9 + vWorld.y * 1.1) * .6 + vn(vWorld.xz * 3.1 - vWorld.y * 2.7) * .4; diffuseColor.rgb *= mix(1., mix(.22, 1., smoothstep(uDamage * .75 - .12, uDamage * .75 + .1, d)), .85); }
+        if (uDamage > .01) { float d = vn(vWorld.xz * .9 + vWorld.y * 1.1) * .45 + vn(vWorld.xz * 3.1 - vWorld.y * 2.7) * .3 + vn(vWorld.xz * 11. + vWorld.y * 9.) * .25; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.46, .42, .38), (1. - smoothstep(uDamage * .75 - .22, uDamage * .75 + .16, d)) * .85);   /* грязь и копоть с мягким краем, а не пятна камуфляжа */ }
         #if !defined(LEAFY) && !defined(STUDIO)
         if (lay != 14. && lay != 15. && lay != 17. && lay != 11. && lay != 19.) {   // износ: потёки по стенам, мох и лужицы сверху, выбеленные места
           vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix); float wl = 1. - smoothstep(.2, .5, abs(wn.y)), tp = smoothstep(.6, .9, wn.y), hz = dot(vWorld.xz, vec2(-wn.z, wn.x)), old = 1. - .8 * uClean;
           float st = vn(vec2(hz * 5.5, vWorld.y * .32 + vWorld.x * .02))${LITE ? '' : ' * .65 + vn(vec2(hz * 15., vWorld.y * .8)) * .35'}; diffuseColor.rgb *= mix(1., mix(.62, 1.13, smoothstep(.22, .72, st)), wl * .62 * old);
           float ms = smoothstep(.58, .76, vn(vWorld.xz * .55 + 3.) * .62 + vn(vWorld.xz * 2.7) * .26 + vn(vWorld.zx * 8.1) * .12 + (dot(tc, vec3(.33)) - .3) * .35) * tp * old; if (lay == 6. || lay == 7. || lay == 8. || lay == 3. || lay == 9.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .034) * (.7 + .7 * vn(vWorld.xz * 9.)), ms * .72 * (1. - uSeason.y)); diffuseColor.rgb *= mix(1., .86 + .28 * vn(vWorld.xz * 1.1 + vWorld.y), tp * old);
         }
+        #endif
+        #ifdef ROOMS
+        ${Rooms.GLSL}
         #endif
         #ifndef LEAFY
           float up = max(normalize(vNormal).y, 0.); rgh = mix(rgh, rgh * .45, uWet); mir += uWet * up * .16;
@@ -192,7 +199,7 @@ export function worldMat(o = {}) {
       }
       else if (lay < 104.5) { diffuseColor.rgb = vc * .4; rgh = .08; met = .35; mir = .95; }
       else if (lay < 106.5) {                                    // хром и крашеная сталь: пыль, у битых машин ржавчина
-        float sat = step(105.5, lay), d = vn(vWorld.xz * 5. + vWorld.y * 7.) * .6 + vn(vWorld.xy * 17.) * .4, ru = smoothstep(.62 - uDamage * .5, .8 - uDamage * .45, d) * step(.15, uDamage); diffuseColor.rgb = mix(vc * mix(.42, .8, sat) * (.82 + .3 * d), vec3(.16, .065, .025) * (.6 + d), ru); rgh = mix(mix(.14, .5, sat), .9, ru); met = mix(mix(.85, .4, sat), 0., ru); mir = mix(.8, .14, sat) * (1. - ru); }
+        float sat = step(105.5, lay), d = vn(vWorld.xz * 5. + vWorld.y * 7.) * .6 + vn(vWorld.xy * 17.) * .4, ru = smoothstep(.72 - uDamage * .42, .98 - uDamage * .42, d * .7 + vn(vWorld.xy * 41. + vWorld.z * 37.) * .3) * step(.15, uDamage); diffuseColor.rgb = mix(vc * mix(.42, .8, sat) * (.82 + .3 * d), mix(vec3(.2, .095, .04), vec3(.075, .035, .02), vn(vWorld.xz * 23. + vWorld.y * 19.)) * (.6 + d), ru); rgh = mix(mix(.14, .5, sat), .9, ru); met = mix(mix(.85, .4, sat), 0., ru); mir = mix(.8, .14, sat) * (1. - ru); }
       else {                                                     // листва
         float c = lay - 110.; vec2 q = (vec2(mod(c, 2.), floor(c / 2.)) + vec2(vUv2.x, 1. - vUv2.y)) * .5; vec4 t = texture2D(uLeaf, q, c > 2.5 ? -1.5 : 0.); 
         #ifdef A2C

@@ -5,6 +5,7 @@ import * as W from './world.js';
 import * as ui from './ui.js';
 import * as Cine from './cine.js';
 import * as Memory from './memory.js';
+import * as Home from './home.js';
 import * as Friend from './friend.js';
 import * as Family from './family.js';
 import * as Squad from './squad.js';
@@ -322,7 +323,7 @@ function battleStep(dt) { const f = fight; f.t += dt; const left = f.L.filter(e 
 export const canJoin = () => !!g && !W.FAR && !g.ef && !R.S.d.town && R.S.rel.zar >= 0;
 export function founded() { if (g && !W.FAR) g.first = 1; }
 function firstNight() {
-  if (!g.first || !R.S.d.town) return; const s = R.mine()[0], b = s && X.building(s[0]); if (!b) return void (g.first = 0);
+  if (!g.first || !R.S.d.town) return; const s = R.mine().find(s => s[0] === R.S.d.home) || R.mine()[0], b = s && X.building(s[0]); if (!b) return void (g.first = 0);
   if (g.first === 1 && X.night() > .5 && dist(b, X.hero) < 70 && !X.raiding() && !Cine.on()) { g.first = 2; X.raid(b, 7 + min(6, R.S.day)); ui.banner(['Первая ночь', 'Они пришли посмотреть', 'Доживи до утра, и посёлок станет настоящим', '#e0503c']); }
   else if (g.first === 2 && !X.raiding() && calm()) { g.first = 0; mood(10); R.xp(120); R.S.stock.wood = (R.S.stock.wood || 0) + 15; ui.dialog('Утро', 'Все живы. Кто-то смеётся, кто-то плачет, кто-то варит кофе из желудей и клянётся, что это кофе.\n\nВот теперь это посёлок.', [['Доброе утро']]); R.check(); R.save(); }
 }
@@ -345,7 +346,7 @@ export function goal(id) {
 }
 /** Погибшие и ушедшие на своих постах больше не стоят */
 export function keep(p) {
-  if (W.FAR || !R.S) return p; const s = R.S.d.sg || {}; if (p.sg === 'vel') return s.did?.includes('mole') ? null : p; if (/^Староста Ефим/.test(p.n)) return !s.ef ? p : s.mr ? { ...p, n: 'Тихон, новый староста' } : null;
+  if (W.FAR || !R.S) return p; if (p.shop === 'pal') return { ...p, ...Home.porch() }; const s = R.S.d.sg || {}; if (p.sg === 'vel') return s.did?.includes('mole') ? null : p; if (/^Староста Ефим/.test(p.n)) return !s.ef ? p : s.mr ? { ...p, n: 'Тихон, новый староста' } : null;
   if (p.f === 'zar' && p.n === 'Марина') return s.mr ? null : s.ef ? { ...p, shop: 'zar', stay: 1 } : p; return p.f === 'zar' && p.n === 'Кузьма' && s.kz ? null : p;
 }
 export const state = () => ({ g, fight, q }), POST = { model: VEL.m, look: VEL.look, hat: VEL.hat, x: -72, z: 131, f: 'zar', n: VEL.n, sg: 'vel', stay: 1, a: 1.2 }, act = { battle, done, FILM, pocket, parents, flat, farewell, truth, efim, mole, accuse, night, door, trade, wave, meat, brawl, ring, look3, suspect, paths: () => paths(EF) };

@@ -5,6 +5,7 @@ import { STATES } from './lands.js';
 import * as Ward from './ward.js';
 import * as Clans from './clans.js'; import * as Care from './care.js';
 import * as States from './states.js';
+import * as Toil from './toil.js';
 import * as Estate from './estate.js';
 
 const { min, max, floor, round, ceil, random } = Math, pick = a => a[floor(random() * a.length)], ri = (a, b) => a + floor(random() * (b - a + 1)), say = (t, k) => R.H.msg(t, k);
@@ -127,7 +128,7 @@ export const porters = () => { const S = R.S, n = S.put.filter(p => !p.off && D.
 export function haul(p, road, help = porters()) { const q = depot(p), m = q ? q.d : 45, lost = min(1, max(0, m - 12) / 68) * .5 * (road ? .5 : 1) * (1 - help * .85); return { m: round(m), none: !q, k: (1 - lost) * (road ? 1.1 : 1) * (1 + help * .1) * (1 + Estate.proj('street') * .06) }; }
 export function shops(pow = 1) {
   const S = R.S; let left = S.folk.reduce((a, f) => a + (f.job === 'craft' ? f.pro === 'mech' ? 1.5 : 1 : 0), 0); const roads = S.put.filter(p => /^(road|path)$/.test(p.id)), out = [], help = porters();
-  S.put.forEach((p, i) => { const m = Estate.make(p); if (!m) return; const lack = Object.keys(m.inn).find(k => (S.stock[k] || 0) < 1), road = roads.some(r => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 36); const way = haul(p, road, help); let k = 0, why = ''; if (p.off) why = 'Остановлено'; else if (m.idle) why = m.idle; else if (lack) why = `Нет сырья: ${D.ITEMS[lack].n.toLowerCase()}`; else if (left <= 0) why = 'Нет мастеровых'; else { k = min(1, left / m.w); left -= m.w * k; } out.push({ i, id: p.id, inn: m.inn, out: m.out, off: p.off, road, way, k: k * pow * way.k * m.k * (1 + Estate.proj('craft') * .06), near: Estate.local(p), why }); }); return out;
+  S.put.forEach((p, i) => { const m = Estate.make(p); if (!m) return; const lack = Object.keys(m.inn).find(k => (S.stock[k] || 0) < 1), road = roads.some(r => (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 36); const way = haul(p, road, help); let k = 0, why = ''; if (p.off) why = 'Остановлено'; else if (m.idle) why = m.idle; else if (lack) why = `Нет сырья: ${D.ITEMS[lack].n.toLowerCase()}`; else if (left <= 0) why = 'Нет мастеровых'; else { k = min(1, left / m.w); left -= m.w * k; } out.push({ i, id: p.id, inn: m.inn, out: m.out, off: p.off, road, way, k: k * pow * way.k * m.k * (1 + Estate.proj('craft') * .06), near: Toil.note(p), why }); }); return out;
 }
 export const payroll = () => R.S.folk.reduce((a, f) => a + (f.post ? D.OFFICES[f.post].pay : 0), 0) + R.S.folk.length * D.WAGE[R.S.d.wage][1] * (1 + (R.S.d.infl || 0)) + (Clans.gov('realm') ? 12 : 0);
 /** Межевание: граница у ратуши и флагов шире. Шаг открывает ступень поселения */
@@ -145,7 +146,7 @@ export function works(pow = 1) {
 }
 
 // ---------- время ----------
-export function hour() { const d = R.S.d; d.know += know() / 24; for (const t of [...d.trips]) if (now() >= t.until) back(t); }
+export function hour() { const d = R.S.d; Toil.hour(); d.know += know() / 24; for (const t of [...d.trips]) if (now() >= t.until) back(t); }
 /** Ученики: своя школа раз в восемь дней выпускает жителя выбранной профессии, если есть свободная койка */
 export const hasSchool = () => R.mine().some(s => R.kind(s[1]) === 'school');
 function school() {

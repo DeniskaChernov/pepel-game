@@ -1,5 +1,7 @@
 // Деревня целиком на весь экран: выбрать дом и улучшить, поставить новое, закрыть границу. Всё, что делают с постройками, делают здесь.
 // Камеру двигает main.js по focus(), ставит и переносит place.js, правила в city.js и game.js, внутренности дома в look.js.
+import * as Home from './home.js';
+import * as Facade from './facade.js';
 import * as D from './data.js';
 import * as R from './game.js';
 import * as Estate from './estate.js';
@@ -125,7 +127,7 @@ function house(b) {
   return `<div class="top"><div><h3>${ui.esc(b.name)}</h3><p>Уровень ${s.l} из 5${sp ? '. ' + D.SPEC[kind][s.sp][0] : ''}</p></div>${lvBar(s.l)}</div>${row(k.f, `${val(s.l)} ${k.t}`)}${row('Состояние', `<em class="${s.c < 25 ? 'dn' : s.c < 60 ? 'md' : ''}">${s.c < 25 ? 'аварийное, ' : ''}${round(s.c)}%</em>`)}${s.c < 100 ? `${ui.cost(R.repairCost(s))}${ui.btn('v-fix', 'Починить', s.c < 60 ? 'pri' : '', !R.has(R.repairCost(s)))}` : ''}
     ${fr ? `<p class="warn"><b>Дом горит.</b> Прочность уходит. Беги тушить: ведро берётся из запасов.</p>` : ''}${w ? `<h3>Строится уровень ${s.l + 1}</h3><div class="wk"><span>Осталось</span><b data-w="${b.id}"></b></div>${ui.btn('v-hurry', `Закончить за ${Daily.hurryCost(w)} жетонов`, 'pri', R.avail('tokens') < Daily.hurryCost(w))}${s.l < 4 ? ui.btn('v-up', q < 0 ? 'Потом ещё уровень' : 'Убрать из очереди') : ''}` : s.l < 5 ? `<h3>Уровень ${s.l + 1}</h3><p>${k.f}: ${val(s.l)} → <b>${val(s.l + 1)}</b> ${k.t}.${nx ? ` ${nx[2]}: ${D.FXN[nx[0]]} +${nx[1]}.` : ''} Снаружи: ${D.LOOKS[s.l]}.</p>${ui.cost(cost)}${q >= 0 ? `<p>В очереди ${q + 1}-й: ${Daily.waits(b.id)}.</p>` : ''}${ui.btn('v-up', q >= 0 ? 'Убрать из очереди' : now ? `Улучшить, ${Daily.clock(Daily.time(s.l))}` : 'Поставить в очередь', q >= 0 ? '' : 'pri')}` : '<p>Высший уровень: лучше в крае не найти.</p>'}
     ${SP ? s.l < 3 ? '<p class="dim">С третьего уровня зданию выбирают профиль.</p>' : `<h3>Профиль</h3>${s.sp ? '' : `<p>Один из двух. Сменить можно, но снова за материалы.</p>`}${ui.cost(D.SPECCOST)}${Object.entries(SP).map(([q, [n, e, t]]) => `<button class="tip ${s.sp === q ? 'on' : ''}" data-a="v-spec:${q}" ${s.sp === q ? 'disabled' : ''}><b>${n}</b><span>${t}. ${gain(e)}</span></button>`).join('')}` : ''}
-    ${homestead(b)}<div class="two2">${ui.btn('v-in', 'Внутрь', 'pri')}${ui.btn('p-move', 'Перенести', '', !Pl.canMove(b))}</div>${paints(s.tint, wd)}<div class="two2">${Pl.canMove(b) ? ui.btn('v-del', 'Снести', 'bad') : R.held().some(q => q[0] === b.id) ? ui.btn('leave:' + b.id, 'Отказаться', 'bad') : ''}</div>`;
+    ${homestead(b)}${Home.heart() === b ? '<p class="note">Это главный дом: здесь спят, отсюда ходят на работу и сюда ты вернёшься, если упадёшь.</p>' : C.hall() ? '' : ui.btn('v-home', 'Сделать главным домом')}<div class="two2">${ui.btn('v-in', 'Внутрь', 'pri')}${ui.btn('p-move', 'Перенести', '', !Pl.canMove(b))}</div>${paints(s.tint, wd)}<div class="two2">${Pl.canMove(b) ? ui.btn('v-del', 'Снести', 'bad') : R.held().some(q => q[0] === b.id) ? ui.btn('leave:' + b.id, 'Отказаться', 'bad') : ''}</div>`;
 }
 const paints = (t, wd) => `<div class="sws">${Pl.COLORS.map((c, i) => `<button class="sw ${(t || '#ffffff') === c ? 'on' : ''}" style="background:${c}" data-a="v-tint:${i}" aria-label="Цвет ${i + 1}"></button>`).join('')}</div>${wd ? ui.btn('v-style', `Весь район «${ui.esc(wd.n)}» в этот цвет`) : ''}`;
 /** Усадьба при жилом доме: двор, сарай, сад */
@@ -134,7 +136,7 @@ const twin = o => { const n = /wall$|gate$|^fence_|^tower|^turret|^spikes|^sandb
 /** Уровень постройки, посевы огорода, оружие вышки */
 function extras(o, w) {
   const p = o.p, l = Estate.lv(p), nx = l < 3 && Estate.canLift(p.id), c = nx && Estate.liftCost(p); let h = '';
-  if (w?.near?.n != null) h += row(`Рядом ${w.near.why}`, `${w.near.n}, нужно ${w.near.need}`); if (p.id === 'orchard') h += row('Возраст сада', ['', 'саженцы', 'цветёт', 'плодоносит'][Estate.stage(p)]);
+  for (const [a, b] of w?.near || []) h += row(a, b); if (p.id === 'orchard') h += row('Возраст сада', ['', 'саженцы', 'цветёт', 'плодоносит'][Estate.stage(p)]);
   if (nx) h += `<h3>Уровень ${l + 1}: ${D.PUP[p.id][l - 1].toLowerCase()}</h3><p>Крепче, а пользы ${l === 1 ? 'в полтора раза' : 'вдвое'} больше, чем у простой постройки.</p>${ui.cost(c)}${ui.btn('v-lift', 'Улучшить', 'pri', !R.has(c))}${twin(o)}`;
   if (p.id === 'farm') h += `<h3>Что сажаем</h3>${Object.entries(D.CROPS).map(([k, q]) => `<button class="tip ${(p.c || 'veg') === k ? 'on' : ''}" data-a="v-crop:${k}"><b>${q.n}</b><span>${q.t}</span></button>`).join('')}`;
   if (p.id === 'tower') h += `<h3>Оружие вышки</h3>${Object.entries(D.TOWERW).map(([k, q]) => { const on = (p.w || 'bow') === k, cost = Estate.armCost(k), no = q.tech && !C.tech(q.tech) ? `Нужна технология: ${D.TECH[q.tech].n}` : ''; return `<button class="tip ${on ? 'on' : ''}" data-a="v-arm:${k}" ${on || no || !R.has(cost) ? 'disabled' : ''}><b>${q.n}</b><span>${q.t}. ${q.dmg ? `Урон ${q.dmg}, ` : ''}${q.r} м${q.ammo ? `, на складе ${ui.name(q.ammo).toLowerCase()}: ${floor(R.S.stock[q.ammo] || 0)}` : ''}.${on ? ' Стоит.' : no ? ` ${no}.` : ` Цена: ${R.costText(cost)}`}</span></button>`; }).join('')}`; return h;
@@ -162,7 +164,7 @@ const HUE = { ok: '#6fe08a', md: '#ffd45e', bad: '#ff6a58', off: '#8b949c' }, hu
 let dyed = new Map();
 function tint(off) {
   const now = new Map(); if (!off && on() && !Pl.ghost.id) for (const s of R.mine()) { const b = X.building(s[0]), c = b && hue(s, b); if (c && b !== sel?.o) now.set(b, c); }
-  for (const b of dyed.keys()) if (!now.has(b) && W.buildings.includes(b)) paintOf(b, b !== sel?.o ? b.tint || '#ffffff' : null); for (const [b, c] of now) paintOf(b, c); dyed = now;
+  for (const b of dyed.keys()) if (!now.has(b) && W.buildings.includes(b)) paintOf(b, b !== sel?.o ? b.tint || Facade.wash(b) : null); for (const [b, c] of now) paintOf(b, c); dyed = now;
 }
 const paintOf = (b, c) => { const u = c && b.mat?.userData.u?.uTint; if (u) u.value.set(c); };
 let L0 = [];
@@ -187,5 +189,5 @@ export const acts = {
   'v-clear': () => { Pl.clearing(Pl.vil); draw(); }, 'v-land': () => { C.moreLand(); draw(); },
   'v-up': own(b => { if (Daily.order(b.id)) X.snd('ui'); }), 'v-first': id => { Daily.first(id); draw(); }, 'v-drop': id => { Daily.order(id); draw(); }, 'v-line': () => { for (const s of R.mine().filter(s => Daily.fits(s[0]) && Daily.inLine(s[0]) < 0).sort((a, b) => R.S.b[a[0]].l - R.S.b[b[0]].l)) if (R.S.d.dl.queue.length < Daily.LINE) Daily.order(s[0]); draw(); }, 'v-fix': own(b => R.repair(b.id)), 'v-hurry': own(b => Daily.hurry(b.id)), 'v-in': own(b => X.look(b.id)), 'v-spec': k => { if (sel?.o.obj) R.setSpec(sel.o.id, k); draw(); },
   'v-tint': i => { Pl.paint(+i); draw(); }, 'v-style': own(b => { const p = Ward.at(b.x, b.z), t = R.S.b[b.id].tint; if (!p) return; let n = 0; for (const s of R.mine()) { const q = X.building(s[0]); if (q && dist(q, p) < Ward.RAD) { R.S.b[s[0]].tint = t; n++; } } R.H.sync(); ui.msg(`Перекрашено зданий: ${n}`, 'good'); }),
-  'v-del': () => ui.dialog('Снести?', 'Половина материалов вернётся. Воспоминания нет.', [['Снести', () => { Pl.demolish(); sel = null; draw(); }, 'bad'], ['Оставить']]),
+  'v-home': own(b => Home.settle(b.id)), 'v-del': () => ui.dialog('Снести?', 'Половина материалов вернётся. Воспоминания нет.', [['Снести', () => { Pl.demolish(); sel = null; draw(); }, 'bad'], ['Оставить']]),
 };

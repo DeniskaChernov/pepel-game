@@ -7,6 +7,7 @@ import * as R from './game.js';
 import * as C from './city.js';
 import * as ui from './ui.js';
 import * as Auto from './auto.js';
+import * as Home from './home.js';
 import * as Car from './car.js';
 import * as Garage from './garage.js';
 import * as Tribes from './tribes.js';
@@ -37,7 +38,7 @@ function count() { for (const q of all()) { q.L.g = crew(q.id, 'g').length; q.L.
 
 // ---------- дорога ----------
 const FAC = { zar: 'medpoint', vok: 'station', gar: 'lab', lake: 'lakev', monk: 'monk', mine: 'mine', air: 'airfield', light: 'light', bunker: 'pine' };
-function home() { const o = X.placed.find(o => o.p.id === 'storage'), b = R.mine()[0] && X.building(R.mine()[0][0]); return o ? { x: o.x + 1.6, z: o.z + 1.6 } : b ? { x: b.doors[0].out.x, z: b.doors[0].out.z } : null; }
+function home() { const o = X.placed.find(o => o.p.id === 'storage' && Home.ours(o)), b = Home.heart(); return o ? { x: o.x + 1.6, z: o.z + 1.6 } : b ? { x: b.doors[0].out.x, z: b.doors[0].out.z } : null; }
 const front = O => ({ x: O.x + sin(O.a * PI / 180) * 5.5, z: O.z + cos(O.a * PI / 180) * 5.5 });
 const goal = id => { const [q, k] = id.split(':'); if (q === 'm') return front(D.ORES[k]); if (q === 'r') return trunk(); const p = W.PLACES[FAC[k]]; return p ? { x: p[0] + 4, z: p[1] + 4 } : null; };
 /** Ближайшая точка большой дороги от склада */
