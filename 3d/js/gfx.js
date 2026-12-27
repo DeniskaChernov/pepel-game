@@ -253,6 +253,9 @@ export function worldMat(o = {}) {
       #endif
       if (uAsh > .01 && lay < 99. || lay > 109. && uAsh > .01) { float wy = (vec4(normalize(vNormal), 0.) * viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.19, .182, .176), uAsh * .72 * smoothstep(.35, .9, wy)); }
       #ifndef STUDIO
+      #ifdef WINDY   /* травы без рисунка листа: осенью жухнут, зимой стоят соломой. Цветки и грибы своего цвета не меняют */
+        if (lay < .5) { float gd = smoothstep(.0, .035, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)), lu = dot(diffuseColor.rgb, vec3(.3, .6, .1)); diffuseColor.rgb = mix(diffuseColor.rgb, lu * vec3(1.75, 1.3, .66), gd * max(uSeason.x * .72, uSeason.y * .95)); }
+      #endif
       if (uSeason.y > .01 && (lay < 99. || lay > 109.)) {        // снег ложится сверху, но не внутри открытого дома
         vec2 p = vWorld.xz - uBox.xy; float in1 = step(abs(p.x * uBoxR.y - p.y * uBoxR.x), uBox.z) * step(abs(p.x * uBoxR.x + p.y * uBoxR.y), uBox.w), wy = (vec4(normalize(vNormal), 0.) * viewMatrix).y;
         float k = lay > 112.5 ? .75 * smoothstep(.25, .9, vUv2.y) : smoothstep(.38, .72, wy + (vn(vWorld.xz * 1.7) - .5) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .385, .46) * (.86 + .28 * vn(vWorld.xz * 5.)), k * uSeason.y * (lay > 109. ? .34 + .5 * vn(vWorld.xz * 2.3 + vWorld.y) : .93) * (1. - in1)); ao = mix(ao, 1., k * uSeason.y * .4);

@@ -154,7 +154,7 @@ body:has(:is(#look,#gar):not([hidden])) :is(#hud,#zone,#fx),body:has(#panel:not(
 @media (max-height:430px){.ring{width:46px;height:46px}:is(#look,#gar) aside{padding:9px 11px;gap:7px}.ba img{width:58px;height:58px}#zone b{font-size:25px}.place{bottom:var(--sb)}.place button{min-height:38px;padding:0 11px;font-size:13px}.card{padding:10px 12px}.ph{width:40px;height:40px}}
 @media (max-height:310px){:is(#look,#gar) header b{font-size:14px}.ring{width:38px;height:38px}.ba img{width:46px;height:46px}.up{padding:8px 10px}:is(#look,#gar)>.x{top:14px}#zone{top:72px}#zone b{font-size:21px}.seg2 button{height:32px}}
 @media (prefers-reduced-motion:reduce){#zone.go div,#zone.go b{animation:none}}
-body:has(#zone.go) :is(#chip,#boss){visibility:hidden}
+body:has(#zone.go) :is(#chip,#boss,#coach){visibility:hidden}
 
 /* ---------- снаряжение, перки, автодействия, маршрут ---------- */
 .eq{display:flex;gap:6px;align-items:center;margin-bottom:10px;flex-wrap:wrap}.eq .slot{width:56px;height:62px;background:var(--card);opacity:1;align-content:start;padding-top:4px}.eq .slot:disabled{box-shadow:inset 0 0 0 1px #ffffff1a;background:none}.eq .slot em{position:absolute;left:0;right:0;bottom:3px;font-style:normal;font-size:11px;color:var(--dim);text-align:center}.eq p{flex:1;min-width:120px;font-size:13px;color:var(--dim)}

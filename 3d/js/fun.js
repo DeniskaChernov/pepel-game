@@ -1,5 +1,6 @@
 // Хитрая стройка и досуг: чертежи, соседство, субботник, фанерный дом, батут, кран; баня, футбол, караоке, тараканы, топоры, танцпол, качели.
 // Состояние в S.d.fun, тексты и числа в data.js. main.js зовёт enter, step, cand, dawn, dance; place.js берёт чертёж из S.d.fun.bp
+import * as Flesh from './flesh.js';
 import * as THREE from 'three';
 import * as W from './world.js';
 import * as D from './data.js';
@@ -99,7 +100,7 @@ function partyStep(dt) {
 }
 function steam(o) {
   if (!R.haul({ wood: 4 })) return ui.msg('Для бани нужно 4 дерева', 'bad'); used(o, 24); const h = X.hero, S = R.S; X.busy(2.6, 'Gather', o.x, o.z); X.snd('drip'); for (let i = 0; i < 40; i++) X.after(random() * 2.5, () => X.puff(o.x + random() * 3 - 1.5, X.floorY(o.x, o.z) + .6 + random() * 2, o.z + random() * 3 - 1.5, { life: 2.2, size: .7, grow: 1.4, vy: .8, spread: 1, a: .3, col: [.95, .97, 1] }));
-  X.after(2.6, () => { S.h.hp = R.maxHp(); S.h.st = 100; S.d.inf = max(0, S.d.inf - 12); mood(2); if (S.d.yd) S.d.yd.wet = 0; const q = pick(D.BANYA), snow = Season.snow() > .5; if (q[2]) R.give(Object.entries(q[2])); ui.dialog(q[0], `${q[1]}\n\nЗдоровье полное, зараза −12%.`, snow ? [['В СУГРОБ!', () => { h.A.do('Dash', { full: true }); X.snd('scream', .5); h.noise = 25; S.d.inf = max(0, S.d.inf - 5); mood(2); for (let i = 0; i < 26; i++) X.puff(h.x, X.floorY(h.x, h.z) + .4, h.z, { life: 1.2, size: .3, vy: 3, spread: 5, g: 7, a: .9, col: [1, 1, 1] }); ui.msg('Мат слышали даже мёртвые. Зараза ещё −5%', 'good'); }, 'pri'], ['Я не дурак']] : [['С лёгким паром']]); });
+  X.after(2.6, () => { S.h.hp = R.maxHp(); S.h.st = 100; S.d.inf = max(0, S.d.inf - 12); Flesh.shave(); mood(2); if (S.d.yd) S.d.yd.wet = 0; const q = pick(D.BANYA), snow = Season.snow() > .5; if (q[2]) R.give(Object.entries(q[2])); ui.dialog(q[0], `${q[1]}\n\nЗдоровье полное, зараза −12%.`, snow ? [['В СУГРОБ!', () => { h.A.do('Dash', { full: true }); X.snd('scream', .5); h.noise = 25; S.d.inf = max(0, S.d.inf - 5); mood(2); for (let i = 0; i < 26; i++) X.puff(h.x, X.floorY(h.x, h.z) + .4, h.z, { life: 1.2, size: .3, vy: 3, spread: 5, g: 7, a: .9, col: [1, 1, 1] }); ui.msg('Мат слышали даже мёртвые. Зараза ещё −5%', 'good'); }, 'pri'], ['Я не дурак']] : [['С лёгким паром']]); });
 }
 function sing(o) {
   ui.dialog('Караоке', 'Микрофон фонит, зал ждёт, Паша уже закрыл уши.', [...D.SONGS.map(s => [`${s.n}${s.v > 1.5 ? ', для смелых' : ''}`, () => { used(o, 20); const h = X.hero; h.x = o.x + sin(o.p.a) * 2.6; h.z = o.z + cos(o.p.a) * 2.6; mates(80).slice(0, 10).forEach((m, i) => { m.fest = { x: o.x + sin(o.p.a) * (4.6 + (i / 5 | 0) * 1.2) + cos(o.p.a) * (i % 5 - 2) * 1.1, z: o.z + cos(o.p.a) * (4.6 + (i / 5 | 0) * 1.2) - sin(o.p.a) * (i % 5 - 2) * 1.1, t: 40, clip: 'Idle' }; });
