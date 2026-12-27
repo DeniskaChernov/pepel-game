@@ -365,7 +365,8 @@ export const nodes = new Map();        // ресурсы: дерево, каме
 let uid = 0;
 /** Ставит деталь. o: {a, s, col, kind, hp, ck: материал, tilt} */
 /** Какое именно дерево выросло: решает место, а не случай, поэтому номера находок в старых сохранениях не сдвигаются */
-const KINDRED = { pine1: h => h < .30 ? 'sosna1' : h < .40 ? 'larch1' : 0, pine2: h => h < .34 ? 'sosna1' : 0, birch1: h => h < .34 ? 'aspen1' : h < .48 ? 'rowan1' : 0, birch2: (h, wet) => wet ? 'willow1' : h < .16 ? 'aspen1' : 0, oak1: (h, wet, town) => town && h < .4 ? 'apple1' : h < .5 ? 'maple1' : 0 };
+const KINDRED = { pine1: h => h < .30 ? 'sosna1' : h < .40 ? 'larch1' : 0, pine2: h => h < .34 ? 'sosna1' : 0, birch1: h => h < .34 ? 'aspen1' : h < .48 ? 'rowan1' : 0, birch2: (h, wet) => wet ? 'willow1' : h < .16 ? 'aspen1' : 0, oak1: (h, wet, town) => town && h < .4 ? 'apple1' : h < .5 ? 'maple1' : 0,
+  weed1: h => h < .34 ? 'weed3' : h > .93 ? 'weed4' : 0, weed2: (h, wet) => wet && h < .5 ? 'weed4' : h < .36 ? 'weed5' : 0, bloom1: h => h < .34 ? 'bloom4' : 0, bloom2: h => h < .34 ? 'bloom5' : 0, bloom3: h => h < .16 ? 'bloom4' : h < .3 ? 'bloom5' : 0, twigs: (h, wet, town) => !town && h < .16 ? 'mushroom2' : 0 };
 const kindred = (n, x, z) => { const k = !FAR && KINDRED[n]?.(hash(x * 1.31 + 7, z * .77), LAKES.some(([a, b, r, q]) => Math.hypot((x - a) * (q || 1), z - b) < r + 13), inTown(x, z)); return k && KIT[k] ? k : n; };
 function put(name, x, z, o = {}) { name = kindred(Facade.local(name, x, z), x, z);
   const k = KIT[name], mk = o.mat || 'prop', ci = Math.floor(x / CH), cj = Math.floor(z / CH), id = `${name}|${mk}|${ci}|${cj}`; let b = batch.get(id); if (!b) { batch.set(id, b = { id, name, mk, L: [] }); chunkAt(ci, cj).L.push(b); } const a = o.a ?? 0, s = o.s ?? 1, e = { x, z, y: o.y ?? heightAt(x, z), a, s, col: o.col, b, i: b.L.length, tilt: o.tilt }; b.L.push(e);

@@ -38,7 +38,7 @@ let got = 0; export async function grab(url, n = 0, L = []) {
 }
 const json = (u, n = 0) => fetch(ver(u)).then(r => r.json()).catch(e => { if (n > 1) throw e; return new Promise(f => setTimeout(f, 800 * (n + 1))).then(() => json(u, n + 1)); });
 /** Сперва описания (по ним строится мир и карта), следом сами модели: они встают в те же сетки. first — сколько первых наборов ждать, all — обещание, что пришло всё */
-export async function loadKit(dirs = ['kit', 'kit47', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', 'kit45', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
+export async function loadKit(dirs = ['kit', 'kit47', 'kit48', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', 'kit45', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
   const M = await Promise.all(dirs.map(d => json(d + '/kit.json'))), own = M.map(declare); let turn = Promise.resolve(); const one = i => { const b = grab(dirs[i] + '/kit.bin.gz'); return turn = turn.then(async () => { fill(M[i], await b, own[i]); await new Promise(f => setTimeout(f)); }); };
   let all; for (let i = 0; i < first; i++) all = one(i); await all; for (let i = first; i < dirs.length; i++) all = one(i); all.catch(() => { }); return { all };
 }
@@ -150,7 +150,7 @@ export function worldMat(o = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime;${FAST ? 'varying float vOd; uniform vec4 uBuild, uOwn[16];' : ''}`)
+      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime; uniform vec3 uHeroPos;${FAST ? 'varying float vOd; uniform vec4 uBuild, uOwn[16];' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCol = aCol; vUv2 = uv; vLay = aLayer; vIC = vec3(1.);
       #ifdef USE_INSTANCING_COLOR
@@ -163,6 +163,12 @@ export function worldMat(o = {}) {
         #endif
         float sw = aLayer > 109. ? 1. : .15; float am = clamp(position.y * .02, 0., .22) + (aLayer > 112.5 ? position.y * .22 : 0.); vec4 w0 = modelMatrix * vec4(wp, 1.);
         transformed.xz += sw * am * vec2(sin(uTime * 1.3 + w0.x * .35 + w0.z * .2) + .4 * sin(uTime * 3.7 + w0.x * 1.7), cos(uTime * 1.1 + w0.z * .4) * .7);
+        #ifndef LITE
+          #ifdef USE_INSTANCING   /* мягкое ложится от ног героя и колёс, кора стоит */
+            vec2 pd = w0.xz - uHeroPos.xz; float pl = length(pd), pk = (1. - smoothstep(.25, 1.15, pl)) * smoothstep(.04, .4, position.y) * step(abs(w0.y - uHeroPos.y), 1.7) * (abs(aLayer - 11.) < .5 || abs(aLayer - 19.) < .5 ? 0. : 1.);
+            if (pk > .001) { vec3 pv = vec3(pd.x, -pl * .9, pd.y) / max(pl, .05) * .42 * pk; mat3 pm = mat3(instanceMatrix); transformed += (pv * pm) / max(dot(pm[1], pm[1]), .0001); }
+          #endif
+        #endif
       #endif`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 w1 = vec4(transformed, 1.);

@@ -24,6 +24,14 @@ const KIND = {
   metal: { re: /^(car_|wr_|wheel|lamp|lantern|signal|dumpster|barrels|bin|hydrant|powerbox|container|guard|sign|billboard|busstop|vending|phonebox|adbox|clock|mailbox|fence_net|bikes|cart|pram|tires|stand|spikes|swing|kiosk|roadjunk)/, hp: 130, col: [.42, .43, .45], n: 14, snd: 'crash', drop: [['scrap', 1, 2, 5], ['parts', .15, 1, 1]] },
   wood: { re: /./, hp: 70, col: [.45, .32, .2], n: 14, snd: 'chop', drop: [['wood', 1, 1, 4]] },
 }, kinds = {}, kindOf = n => kinds[n] ||= Object.values(KIND).find(k => k.re.test(n));
+/** Чем полезна трава: [что, шанс, от, до]. Остальное мягкое даёт только хворост */
+const HERB = { weed3: [['cloth', .3, 1, 1], ['herb', .1, 1, 1]], weed5: [['herb', .14, 1, 1]], bloom4: [['herb', .08, 1, 1]], bloom5: [['herb', .06, 1, 1]], bush1: [['berry', .5, 1, 2]] };
+/** Что кусается: [урон, слова]. До смерти трава не доводит */
+const STING = { weed3: [1, 'Крапива!'], weed4: [4, 'Борщевик! Жжёт'] }; let itch = 0;
+export function sting(dt) {
+  const h = X.hero; if ((itch -= dt) > 0 || h.ride || h.car || h.hy > .4) return; itch = .35; let s = 0; W.entries(h.x, h.z, 1.2, e => { if (e.k !== 0 && STING[e.b.name] && hypot(e.x - h.x, e.z - h.z) < .32 + .3 * e.s) s = e.b.name; }); if (!s) return; itch = 3.5; S = R.S;
+  const [n, t] = STING[s]; S.h.hp = max(min(S.h.hp, 12), S.h.hp - n); X.float(h.x, W.heightAt(h.x, h.z) + 1.9, h.z, t, '#c8e07a'); const d = S.d.tut; if (d && !d.sting) { d.sting = 1; ui.msg('Крапива и борщевик жгут. Обойди или сруби: из крапивы выйдет волокно на ткань', ''); }
+}
 const GROW = { tree: 1, rock: 1 }, key = e => `${e.b.id}|${e.i}`;
 let X, stumps, S, t0 = 0, told = 0, sprout = [];
 export function init(ctx) { X = ctx; }
@@ -43,7 +51,7 @@ function draw() {
   stumps.count = i; stumps.instanceMatrix.needsUpdate = true;
 }
 export function felled(n) { n.fall = 0; if (GROW[n.kind] && !sprout.includes(n)) sprout.push(n); t0 = 0; }
-export function step(dt) { if ((t0 -= dt) > 0) return; t0 = 2.5; draw(); }
+export function step(dt) { sting(dt); if ((t0 -= dt) > 0) return; t0 = 2.5; draw(); }
 const stumpNear = (x, z, r) => stumps?.userData.at?.find(n => hypot(n.x - x, n.z - z) < r + .4);
 /** Выкорчевать пень: дрова сейчас, дерева здесь больше не будет */
 function uproot(n, hit) { n.stump = (n.stump ?? 60) - hit; Phys.burst(n.x, n.e.y + .3, n.z, 5, [.4, .28, .16], 2.4); X.snd('chop'); if (n.stump > 0) return; n.stump = 60; S.gone[n.id] = NEVER; sprout.splice(sprout.indexOf(n), 1); W.hideNode(n); R.give([['wood', 2]]); X.puff(n.x, n.e.y + .2, n.z, { life: 1, size: .5, grow: 1, a: .35, col: [.35, .27, .18] }); X.float(n.x, n.e.y + 1, n.z, 'С корнем', '#d8c08a'); t0 = 0; }
@@ -62,7 +70,7 @@ const full = (n, K) => { const z = KIT[n].sz; return K.hp * max(.5, min(3.2, Mat
 function smash(e, K, a, hit) {
   const n = e.b.name, y = e.y + min(1.1, KIT[n].sz[1] * .5); e.hp = (e.hp ?? full(n, K)) - hit; const dead = e.hp <= 0; Phys.burst(e.x, y, e.z, dead ? K.n : 3, K.col, dead ? 4 : 2.2, dead ? .14 : .08); X.snd(K.snd, dead ? 1 : .6); if (K === KIND.flesh) { Gore.hit(e.x, y, e.z, dead ? 16 : 7, a, dead && !/skelet|scare/.test(n)); if (dead && /^body\d/.test(n)) Gore.pool(e.x, e.z, 1.5); }
   if (!dead) return e.c && !e.v && !e.fall ? W.transformNode({ e }, 1, .0001 + (random() - .5) * .08) : 0; vanish(e); if (K !== KIND.soft) { note(e); X.puff(e.x, y, e.z, { life: 1.1, size: .5, grow: 1.4, spread: 1.2, vy: .5, a: .35, col: K.col.map(v => v * 1.2) }); R.xp(1); }
-  const L = R.roll(K.drop); if (L.length) R.give(L); const d = S.d.tut; if (!told && d && !d.hew && K !== KIND.soft) { told = d.hew = 1; ui.msg('Ломать можно почти всё: мебель, заборы, фонари. Шум при этом тоже настоящий', ''); }
+  const L = R.roll(HERB[n] || K.drop); if (L.length) R.give(L); const d = S.d.tut; if (!told && d && !d.hew && K !== KIND.soft) { told = d.hew = 1; ui.msg('Ломать можно почти всё: мебель, заборы, фонари. Шум при этом тоже настоящий', ''); }
 }
 /** Чужая мебель в доме, где стоит герой */
 function furniture(x, z, a, reach, arc, hit) {
