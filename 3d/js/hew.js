@@ -14,7 +14,7 @@ const { hypot, sin, cos, atan2, abs, min, max, random, PI, floor } = Math, wrap 
 /** Убрано под стройку: вернётся, если место освободят. NEVER не вернётся никогда */
 export const CLEAR = 999999, NEVER = 1e6;
 /** То, что руками не свалить, и то, на чём держится игра */
-const KEEP = /^(tram|rail|crater|manhole|minehead|pylon|ferris|coaster|carousel|lighthouse|pier|plane|heli|crane|watertower|silo|debris|garages|trafo|tank|mast|radar|wagon|grass|stump|wr_tank|wr_bus|car_bus|bloom_|yard_|lane)/;
+const KEEP = /^(tram|rail|crater|manhole|minehead|pylon|ferris|coaster|carousel|lighthouse|pier|plane|heli|crane|watertower|silo|debris|garages|trafo|tank|mast|radar|wagon|grass|stump|pebble|lily|wr_tank|wr_bus|car_bus|bloom_|yard_|lane)/;
 /** Что это и сколько выдержит. drop — что выпадет */
 const KIND = {
   soft: { re: /^(fern|weed|bloom|rosebush|cattail|twigs|sapling|flowers|bush|planter|tub|anthill|mushroom)/, hp: 6, col: [.2, .3, .1], n: 5, snd: 'swing', drop: [['wood', .12, 1, 1]] },

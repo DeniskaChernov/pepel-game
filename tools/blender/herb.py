@@ -35,7 +35,7 @@ def fern():
             t = j / n; p = at(t); l = L * .30 * sin(pi * min(1, t * .92 + .12)) ** .8; tg = norm(at(min(1, t + .05)) - at(t - .05)); up = norm(np.cross(s, tg)); up = up if up[1] > 0 else -up; c = mix('3c6428', '7ea23e', t * .7 + q.uniform(-.1, .15))
             for g in (1, -1):
                 e = p + (s * g * .92 + tg * .42) * l - V(0, l * .12, 0); w = tg * L * N(.042, .085)
-                for sg in N((1, -1), (1,)): b.add([p - w, p + w, e], [up * sg] * 3, [(0, 0)] * 3, [(0, 1, 2)], 'plain', list(c * (1 if sg > 0 else .8)))
+                for sg in (1,): b.add([p - w, p + w, e], [up * sg] * 3, [(0, 0)] * 3, [(0, 1, 2)], 'plain', list(c * (1 if sg > 0 else .8)))
     flipcheck(b, 0, 0); b.meta = dict(ND); b.done('fern' + LO)
 def cattail():
     q = random.Random(5); b = B()
@@ -57,7 +57,7 @@ def lobed(b, q, o, a, L, w, col, up=.5):
         t = i / n; c = base + d * L * .75 * t + V(0, -L * .42 * t * t + L * .05 * sin(t * 3), 0); ww = w * sin(pi * min(1, .22 + t * .78)) ** .7
         for j in (-1, -.5, 0, .5, 1): P.append(c + s * ww * j + V(0, (.10 * abs(j) - .05 * j * j) * w - .02 * w * sin(i * 2.2 + j * 5), 0) - d * ww * .35 * (abs(j) ** 2) * (1 - t)); K.append(mix(col, 'a8b878', .55 if j == 0 else .08 * q.random()))
     F = [(i * 5 + j, i * 5 + j + 1, i * 5 + j + 6, i * 5 + j + 5) for i in range(n) for j in range(4)]
-    for g in (1, -1):
+    for g in (1,):      # одна сторона: материал листвы и так двусторонний, вторая рябила бы клетками
         i0 = len(b.p); b.add(P, [V(0, g, 0) + d * .15] * len(P), [(0, 0)] * len(P), F, 'plain', 'ffffff'); wd = len(b.c[i0]); b.c[i0:] = [list(np.asarray(k)[:3] * (1 if g > 0 else .78)) + [1.] * (wd - 3) for k in K]
 def hogweed():
     q = random.Random(7); b = B(); H = 2.5; b.cyl((0, -.1, 0), (.05, H * .8, .02), .045, .026, 9, 'plain', '8a9a5c', caps=False)

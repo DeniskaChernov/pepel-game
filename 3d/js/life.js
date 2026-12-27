@@ -1,4 +1,5 @@
 // Жизнь посёлка: распорядок дня (сон, завтрак, работа, обед, вечер у огня), истории между жителями и их просьбы
+import * as Season from './season.js';
 import * as W from './world.js';
 import * as D from './data.js';
 import * as R from './game.js'; import * as Care from './care.js';
@@ -51,8 +52,11 @@ export function near(cand, f) { for (const m of X.men) if (m.run?.down) { const 
 const YELL = ['Мертвяки! По домам!', 'Мама, роди меня обратно!', 'Закрывай, закрывай!', 'Я кассир, а не солдат!'], OUT = ['Всё? Точно всё?', 'Я не прятался, я считал запасы', 'Чисто. Штаны не очень'], AID = ['Держи бинт, герой!', 'Не помирай, у нас без тебя скучно!', 'На, замотайся, смотреть страшно!'], FIX = ['Стену держите, стену!', 'Гвоздей не жалей!'];
 const danger = (p, r) => Care.hiding() || X.foes.some(e => hypot(e.x - p.x, e.z - p.z) < r && (e.seen > 0 || e.raid || r < 10)) || X.men.some(q => q.f === 'band' && !q.sur && hypot(q.x - p.x, q.z - p.z) < r); let aidT = 0; const cry = (m, L) => X.float(m.x, X.floorY(m.x, m.z) + 2.4, m.z, pick(L), '#ffe2ae', 2.2);
 function shelter(m) { let b = null, k = 70; for (const q of m.f === 'me' ? doors() : W.buildings.filter(b => b.owner !== 'me' && hypot(b.x - m.x, b.z - m.z) < 60).map(b => b.doors[0].out)) { const d = hypot(q.x - m.x, q.z - m.z); if (d < k) { k = d; b = q; } } return b; }
+/** В грозу безоружные идут под крышу, если рядом есть чья-нибудь дверь */
+const WET = ['Льёт как из ведра!', 'Под крышу, пока не шарахнуло!', 'Бельё опять никто не снял…'];
+function downpour() { if (Season.storm()) for (const m of X.men) if (m.folk && !(m.mate || m.gun || m.asleep || m.hid || m.run || m.pit || m.band) && random() < .12) { const b = shelter(m); if (b) { stow(m); m.trip = null; m.run = { x: b.x, z: b.z, t: 22 }; if (random() < .25) cry(m, WET); } } }
 function alarm() {
-  ashfall(); aidT -= .8; const S = R.S, h = X.hero; for (const m of X.men) {
+  ashfall(); downpour(); aidT -= .8; const S = R.S, h = X.hero; for (const m of X.men) {
     if (!m.folk || m.mate || m.gun || m.asleep || m.hid || m.run || m.pit) continue; if (!danger(m, 13)) continue; const i = S.folk.indexOf(m.folk), d = hypot(h.x - m.x, h.z - m.z);
     if (aidT <= 0 && i % 3 === 0 && d < 28 && S.h.hp < R.maxHp() * .5 && !h.car && (S.stock.bandage || 0) >= 1) { aidT = 40; m.run = { aid: 1, x: h.x, z: h.z, t: 12 }; cry(m, AID); continue; }
     if (i % 3 === 1) { const o = placed.find(o => D.BUILD[o.p.id]?.zone && o.p.hp < Estate.hpOf(o.p) * .6 && hypot(o.x - m.x, o.z - m.z) < 26 && !X.men.some(q => q.run?.fix === o)); if (o && (S.stock.wood || 0) >= 2) { m.run = { fix: o, x: o.x, z: o.z, t: 16 }; cry(m, FIX); continue; } }
@@ -68,7 +72,7 @@ export function flee(m, dt) {
   X.snd('door', max(0, .4 - hypot(h.x - m.x, h.z - m.z) / 90)); m.hid = { x: m.x, z: m.z, t: 3 }; m.run = null; m.x = m.z = 1e4; return true;
 }
 /** Сидит в доме, пока снаружи не стихнет. true — всё ещё прячется */
-export function hidden(m, dt) { const q = m.hid; if ((q.t -= dt) > 0) return true; q.t = 2; if (danger(q, 16) || sky()) { m.ash ||= sky(); return true; } m.x = q.x; m.z = q.z; m.cx = undefined; m.hid = null; if (random() < (m.ash ? .5 : .25)) cry(m, m.ash ? AFTER : OUT); m.ash = false; return false; }
+export function hidden(m, dt) { const q = m.hid; if ((q.t -= dt) > 0) return true; q.t = 2; if (danger(q, 16) || sky() || Season.storm()) { m.ash ||= sky(); return true; } m.x = q.x; m.z = q.z; m.cx = undefined; m.hid = null; if (random() < (m.ash ? .5 : .25)) cry(m, m.ash ? AFTER : OUT); m.ash = false; return false; }
 export function tick(dt) {
   if ((t -= dt) > 0) return; t = .8; const S = R.S; if (X.inPlay()) alarm(); for (const m of X.men) {
     if (!m.folk || m.mate || m.hid || m.run || m.pit) continue; const i = S.folk.indexOf(m.folk), p = phase((S.t + (i % 5) * .13) % 24, m.folk.job === 'guard' && i % 2); if (p === m.phase) { if (!m.trip && m.grove && p === 'work') { const q = Toil.next(m); if (q) m.trip = { x: q.x, z: q.z, q, p, n: 0 }; } else if (!m.trip && p === 'work' && m.folk.job === 'craft' && random() < .12) { const q = Toil.place(m, i); if (q?.done) m.trip = { x: q.x, z: q.z, q, p, n: 0 }; } else if (!m.trip && p === 'work' && m.folk.job === 'haul') haul(m, i); else if (!m.trip && p === 'work' && m.gun && m.folk.job === 'guard') patrol(m, i); if (m.trip && (m.trip.n += .8) > 45) land(m); continue; }

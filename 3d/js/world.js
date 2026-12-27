@@ -539,7 +539,7 @@ let LQ = 1; function litter(ok, near, wreck) {
   // --- поросль: бурьян вдоль дорог, молодняк в поле, рогоз у воды
   if (!FAR || !FAR.sand && !FAR.rock) for (let gx = -HALF + 10; gx < HALF - 10; gx += 3.7) for (let gz = -HALF + 10; gz < HALF - 10; gz += 3.7) {
     const h = hash(gx * 2.3, gz * 1.9), k = hash(gz * 2.9, gx * 1.7), x = gx + (h - .5) * 3.4, z = gz + (k - .5) * 3.4, y = heightAt(x, z); if (lavaAt(x, z)) continue;
-    if (y < WATER_Y + .3) { if (y > WATER_Y - .45 && h < .55) lay('cattail', x, z, k * 6, .8 + h * .7); continue; } if (h > (LQ ? .34 : .16) || !isFree(x, z, .3) || !near(x, z, .8)) continue; const w = wild(x, z), g = ground(x, z); if (g.road > .12 || g.slab > .3) continue;
+    if (y < WATER_Y + .3) { if (y > WATER_Y - .45 && h < .55) lay('cattail', x, z, k * 6, .8 + h * .7); else if (y > WATER_Y - 1.7 && y < WATER_Y - .3 && h > .8 && !FAR?.sea) put(k < .5 ? 'lily1' : 'lily2', x, z, { a: k * 60, s: .8 + k * .7, y: WATER_Y + .015, ghost: 1 }); else if (y > WATER_Y && h > .55) put(h > .985 ? 'driftwood' : k < .5 ? 'pebble1' : 'pebble2', x, z, { a: k * 60, s: .9 + k * .8, ghost: 1 }); continue; } if (h > (LQ ? .34 : .16) || !isFree(x, z, .3) || !near(x, z, .8)) continue; const w = wild(x, z), g = ground(x, z); if (g.road > .12 || g.slab > .3) continue;
     const q = k * 10 % 1; if (w > .5 ? q < .35 : q < .42) lay(k < .5 ? 'weed1' : 'weed2', x, z, k * 60, .7 + h * 1.6); else if (q < .6) lay('fern', x, z, k * 60, .6 + h); else if (q < .74 && ok(x, z, 1.2)) lay(k < .5 ? 'sapling1' : 'sapling2', x, z, k * 60, .75 + h * 1.8); else if (q < .84 && ok(x, z, 1.2)) lay('rosebush', x, z, k * 60, .7 + h);
   }
   // --- заторы: брошенные машины по две-четыре у края дороги. В самом конце, чтобы номера старых находок не сдвинулись
