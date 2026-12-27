@@ -4,6 +4,7 @@ import * as R from './game.js';
 import * as W from './world.js';
 import * as ui from './ui.js';
 import * as Cine from './cine.js';
+import * as Foley from './foley.js';
 import * as Bots from './bots.js';
 import * as Dead from './dead.js';
 import * as Drama from './drama.js';
@@ -126,5 +127,5 @@ const QUIP = {
 /** Раз в кадр: заметить событие и съязвить, не чаще раза в 25 секунд */
 export function step(dt) {
   const S = R.S, h = X.hero; if (!S) return; old.cd -= dt; old.t -= dt; const n = +night(), moved = hypot(h.x - (old.x || 0), h.z - (old.z || 0)) > .02; old.x = h.x; old.z = h.z; old.idle = moved || h.busy > 0 ? 0 : old.idle + dt; if (old.t > 0) return; old.t = .5; const dk = S.kills - old.k, dh = old.hp - S.h.hp, dn = n > old.n;
-  const k = dh > 9 ? S.h.hp < 28 ? 'low' : 'hurt' : dk > 2 ? 'many' : dk > 0 && random() < .4 ? 'kill' : dn ? 'night' : S.h.hun < 18 && random() < .03 ? 'hungry' : h.car && random() < .01 ? 'drive' : X.wet() > .5 && random() < .01 ? 'rain' : old.idle > 40 ? 'idle' : ''; old.k = S.kills; old.hp = S.h.hp; old.n = n; if (!k || old.cd > 0) return; old.cd = 25; old.idle = 0; X.float(h.x, X.floorY(h.x, h.z) + 2.4, h.z, pick(QUIP[k]), '#cfe6ff', 2.6);
+  const k = dh > 9 ? S.h.hp < 28 ? 'low' : 'hurt' : dk > 2 ? 'many' : dk > 0 && random() < .4 ? 'kill' : dn ? 'night' : S.h.hun < 18 && random() < .03 ? 'hungry' : h.car && random() < .01 ? 'drive' : X.wet() > .5 && random() < .01 ? 'rain' : old.idle > 40 ? 'idle' : ''; old.k = S.kills; old.hp = S.h.hp; old.n = n; if (!k || old.cd > 0) return; old.cd = 25; old.idle = 0; const q = pick(QUIP[k]); X.float(h.x, X.floorY(h.x, h.z) + 2.4, h.z, q, '#cfe6ff', 2.6); Foley.babble(q, { m: S.model, n: S.name, vo: S.look?.vo ?? 0 });
 }

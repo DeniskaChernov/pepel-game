@@ -1,4 +1,5 @@
 // Звуки тел, оружия и вещей. Главное — готовые записи из snd/sfx.mp3 (их считает tools/sound.py), а пока они не загрузились или не открылись, всё сочиняется здесь из шума и пилы
+import { VOX } from './data.js';
 const { random, min, max, abs, hypot, exp } = Math, clamp = (v, a, b) => max(a, min(b, v)), rnd = (a, b) => a + random() * (b - a);
 let ac = null, buf = null, out = null, on = 0;   // on — сколько голосов звучит: лишние молчат, телефон цел
 export const ear = { x: 0, z: 0 };
@@ -50,8 +51,8 @@ export function groan(p, mood, seed = .5, kind = '') {
 }
 /** Живая речь без слов: слоги бормочут под текст разговора. Вопрос заканчивается вверх, ругань громче */
 export function babble(text, who = {}) {
-  if (!ac || on > 9) return; const t0 = ac.currentTime + .05, c = place(null, .5), fem = /_f$|^f_|nana|dress/.test(who.m || ''), kid = who.kid, h = [...(who.n || 'x')].reduce((a, q) => a + q.charCodeAt(0), 0) % 17 / 17, f = (kid ? 290 : fem ? 185 : 98) * (1 + h * .3), n = clamp(text.length / 14 | 0, 3, 11), ask = /\?\s*$/.test(text), loud = /!/.test(text) ? 1.35 : /…/.test(text) ? .7 : 1; let t = t0;
-  for (let i = 0; i < n; i++) { const d = rnd(.07, .15) * (loud < 1 ? 1.4 : 1), L = [A, O, U, E, I]; voice(c.g, t, { f: f * rnd(.9, 1.14) * (ask && i > n - 3 ? 1.25 : 1) * (1 - i / n * .1), d, v: .2 * loud, mouth: [L[random() * 5 | 0], L[random() * 5 | 0]], atk: .3, end: .92 }); if (random() < .4) hiss(c.g, t + d * .8, .035, .035, 'highpass', 3600); t += d + (random() < .16 ? .13 : .025); } free(min(2, n * .15));
+  if (!ac || on > 9) return; const t0 = ac.currentTime + .05, c = place(null, .5), fem = /_f$|^f_|nana|dress/.test(who.m || ''), kid = who.kid, h = [...(who.n || 'x')].reduce((a, q) => a + q.charCodeAt(0), 0) % 17 / 17, vx = VOX[who.vo] || VOX[0], f = (kid ? 290 : fem ? 185 : 98) * (who.vo === undefined ? 1 + h * .3 : 1.1 * vx[1]), n = clamp(text.length / 14 | 0, 3, 11), ask = /\?\s*$/.test(text), loud = /!/.test(text) ? 1.35 : /…/.test(text) ? .7 : 1; let t = t0;
+  for (let i = 0; i < n; i++) { const d = rnd(.07, .15) * (loud < 1 ? 1.4 : 1), L = [A, O, U, E, I]; voice(c.g, t, { f: f * rnd(.9, 1.14) * (ask && i > n - 3 ? 1.25 : 1) * (1 - i / n * .1), d, v: .2 * loud, mouth: [L[random() * 5 | 0], L[random() * 5 | 0]], atk: .3, end: .92 }); if (random() < .4) hiss(c.g, t + d * .8, .035, .035, 'highpass', 3600); if (vx[2]) hiss(c.g, t, d, .05, 'bandpass', 900); t += d + (random() < .16 ? .13 : .025); } free(min(2, n * .15));
 }
 /** Выстрелы: щелчок, тело, хвост эха и железо затвора. У каждого оружия свой набор */
 const GUN = { pistol: [.03, .13, 1900, 150, .4, .7], revolver: [.035, .2, 1500, 110, .7, .9], shotgun: [.05, .3, 900, 78, .9, 1], rifle: [.03, .22, 2300, 105, 1.1, .95], ak: [.025, .15, 1700, 120, .55, .8], smg: [.018, .08, 2400, 175, .25, .55], sniper: [.04, .34, 1500, 70, 1.8, 1.15], lmg: [.028, .17, 1400, 98, .6, .9] };

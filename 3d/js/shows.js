@@ -4,6 +4,7 @@ import * as D from './data.js';
 import * as R from './game.js';
 import * as ui from './ui.js';
 import * as Fun from './fun.js';
+import * as Flesh from './flesh.js';
 
 const { hypot, sin, cos, min, max, floor, random, round, ceil } = Math, dist = (a, b) => hypot(a.x - b.x, a.z - b.z), pick = L => L[random() * L.length | 0], mix = L => [...L].sort(() => random() - .5), $ = id => document.getElementById(id);
 let X, d; const now = () => R.S.day * 24 + R.S.t, mood = n => { R.S.morale = max(0, min(100, R.S.morale + n)); }, who = () => R.S.folk.length ? pick(R.S.folk) : { n: 'Дед Митяй' };
@@ -73,7 +74,12 @@ function cook(o, j, f, L) {
 // ---------- наколки ----------
 export const PRICE = 25;
 function salon() {
-  const T = d.tat, L = Object.entries(D.TATS).filter(([k]) => !T.includes(k)); ui.dialog('Тату-салон «Боль»', `${T.length ? `На тебе: ${T.map(k => `${D.TATS[k].n.toLowerCase()} (${R.ripe(k) ? 'прижилась, ×1,5' : `приживётся через ${R.RIPE - (R.S.kills - d.tk[k])} убитых`})`).join(', ')}. ` : ''}Мастер протирает иглу рукавом. «Больно не будет», говорит он и отводит глаза. Цена ${PRICE} жетонов, места на трёх.`, [...(T.length < 3 ? L.map(([k, q]) => [`${q.n}: ${q.t}`, () => ink(k), '']) : []), ...T.map(k => [`Свести «${D.TATS[k].n}», 10 жетонов`, () => { if (!R.pay({ tokens: 10 })) return ui.msg('Нужно 10 жетонов', 'bad'); d.tat = d.tat.filter(q => q !== k); d.told = d.told.filter(q => q !== k); X.hurt(6); ui.msg('Свели. Вместе с куском воспоминаний', ''); }, 'bad']), ['Я ещё чистый лист']]);
+  const T = d.tat, L = Object.entries(D.TATS).filter(([k]) => !T.includes(k)); const B = [['Подстричься, 10 жетонов', barber, '']]; ui.dialog('Тату-салон «Боль»', `${T.length ? `На тебе: ${T.map(k => `${D.TATS[k].n.toLowerCase()} (${R.ripe(k) ? 'прижилась, ×1,5' : `приживётся через ${R.RIPE - (R.S.kills - d.tk[k])} убитых`})`).join(', ')}. ` : ''}Мастер протирает иглу рукавом. «Больно не будет», говорит он и отводит глаза. Цена ${PRICE} жетонов, места на трёх.`, [...B, ...(T.length < 3 ? L.map(([k, q]) => [`${q.n}: ${q.t}`, () => ink(k), '']) : []), ...T.map(k => [`Свести «${D.TATS[k].n}», 10 жетонов`, () => { if (!R.pay({ tokens: 10 })) return ui.msg('Нужно 10 жетонов', 'bad'); d.tat = d.tat.filter(q => q !== k); d.told = d.told.filter(q => q !== k); X.hurt(6); ui.msg('Свели. Вместе с куском воспоминаний', ''); }, 'bad']), ['Я ещё чистый лист']]);
+}
+/** Парикмахер на полставки: причёска, цвет и бритьё */
+export function cutHair(o) { const S = R.S; if (!R.pay({ tokens: 10 })) return ui.msg('Нужно 10 жетонов', 'bad'), false; Object.assign(S.look, o); Flesh.shave(); X.hero.A.tint = null; X.suit(); X.snd('item'); ui.msg('Готово. Уши на месте, оба', 'good'); return true; }
+function barber() {
+  const S = R.S, m = S.model === 'hero_f' ? 'hero_f' : 'hero_m', now = S.look.hair; ui.dialog('Стул парикмахера', 'Мастер меняет иглу на ножницы. «Стригу всех одинаково. Кривизна зависит от клиента». Бритьё входит в цену.', [...D.STY[m].filter(q => q[1] !== now).map(([n, h]) => [n, () => cutHair({ hair: h }), '']), ...(m === 'hero_m' ? [[S.look.beard ? 'Сбрить бороду' : 'Отпустить бороду', () => cutHair({ beard: !S.look.beard }), '']] : []), ['Другой цвет', () => ui.dialog('Краска', 'Банка без этикетки. Цвет узнаем вместе.', D.LOOK.hair.map((c, i) => [D.HUES[i], () => cutHair({ hairColor: c }), ''])), ''], ['Передумать']]);
 }
 export function ink(k) { if (d.tat.length > 2 || d.tat.includes(k)) return false; if (R.S.h.hp < 25) return ui.msg('Сначала подлечись: мастер не работает по полутрупам', 'bad'); if (!R.pay({ tokens: PRICE })) return ui.msg(`Нужно ${PRICE} жетонов`, 'bad'); d.tat.push(k); d.tk[k] = R.S.kills; X.busy(1.5, 'Hit', X.hero.x, X.hero.z); X.after(1.5, () => X.hurt(10)); X.snd('hurt', .5); R.xp(30); ui.dialog(D.TATS[k].n, `«${D.TATS[k].q}».\n\n${D.TATS[k].t}. Навсегда. Ну, пока не сведёшь.`); return true; }
 
