@@ -7,7 +7,7 @@ export const LAYERS = ['plain', 'brick', 'plaster', 'planks', 'siding', 'corrug'
 export const U = {                                    // общие юниформы всех материалов мира
   uCol: { value: null }, uNrm: { value: null }, uLeaf: { value: null }, uTime: { value: 0 }, uNight: { value: 0 },
   uHero: { value: new THREE.Vector3() },              // xy — экран (px), z — глубина героя
-  uHeroPos: { value: new THREE.Vector3() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uIce: { value: 0 }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uBuild: { value: new THREE.Vector4() }, uOwn: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, -1e4, 0)) }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
+  uHeroPos: { value: new THREE.Vector3() }, uFoot: { value: new THREE.Vector4() }, uHole: { value: 0 }, uCamDir: { value: new THREE.Vector2(0, 1) }, uWet: { value: 0 }, uAsh: { value: 0 }, uSeason: { value: new THREE.Vector2() }, uIce: { value: 0 }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uBuild: { value: new THREE.Vector4() }, uOwn: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, -1e4, 0)) }, uBox: { value: new THREE.Vector4() }, uBoxR: { value: new THREE.Vector2(0, 1) },
 };
 
 export const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Не загрузилось: ' + url)); i.src = ver(url); });
@@ -150,7 +150,7 @@ export function worldMat(o = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime; uniform vec3 uHeroPos;${FAST ? 'varying float vOd; uniform vec4 uBuild, uOwn[16];' : ''}`)
+      attribute vec4 aCol; attribute float aLayer; varying vec4 vCol; varying vec3 vIC; varying vec2 vUv2; varying float vLay; varying vec3 vWorld; varying float vDepth; uniform float uTime; uniform vec4 uFoot;${FAST ? 'varying float vOd; uniform vec4 uBuild, uOwn[16];' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vCol = aCol; vUv2 = uv; vLay = aLayer; vIC = vec3(1.);
       #ifdef USE_INSTANCING_COLOR
@@ -165,7 +165,7 @@ export function worldMat(o = {}) {
         transformed.xz += sw * am * vec2(sin(uTime * 1.3 + w0.x * .35 + w0.z * .2) + .4 * sin(uTime * 3.7 + w0.x * 1.7), cos(uTime * 1.1 + w0.z * .4) * .7);
         #ifndef LITE
           #ifdef USE_INSTANCING   /* мягкое ложится от ног героя и колёс, кора стоит */
-            vec2 pd = w0.xz - uHeroPos.xz; float pl = length(pd), pk = (1. - smoothstep(.25, 1.15, pl)) * smoothstep(.04, .4, position.y) * step(abs(w0.y - uHeroPos.y), 1.7) * (abs(aLayer - 11.) < .5 || abs(aLayer - 19.) < .5 ? 0. : 1.);
+            vec2 pd = w0.xz - uFoot.xz; float pl = length(pd), pk = (1. - smoothstep(.22, 1., pl / uFoot.w)) * smoothstep(.04, .4, position.y) * step(abs(w0.y - uFoot.y), 2.) * (abs(aLayer - 11.) < .5 || abs(aLayer - 19.) < .5 ? 0. : 1.);
             if (pk > .001) { vec3 pv = vec3(pd.x, -pl * .9, pd.y) / max(pl, .05) * .42 * pk; mat3 pm = mat3(instanceMatrix); transformed += (pv * pm) / max(dot(pm[1], pm[1]), .0001); }
           #endif
         #endif

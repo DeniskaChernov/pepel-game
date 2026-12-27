@@ -93,7 +93,7 @@ export function letter({ face: f, from, sub, col, t, x, a }) {
 export function cards(t, s, L, f) {
   dlgB = L.map(q => [q.n, f && (() => f(q.k))]); $('dlg').innerHTML = `<div class="dlg deck"><h2>${esc(t)}</h2><p>${esc(s)}</p><div class="fan">${L.map((q, i) => `<article class="${q.on ? 'on' : ''}">${q.face}<h3>${esc(q.n)}</h3><p>${esc(q.t)}</p><ul>${q.plus.map(p => `<li>${esc(p)}</li>`).join('')}<li class="no">${esc(q.minus)}</li></ul>${f ? `<button class="btn ${q.on ? '' : 'pri'}" data-a="dlg:${i}">${q.on ? 'Оставить' : 'Выбрать'}</button>` : q.on ? '<em>Сейчас</em>' : ''}</article>`).join('')}</div><button class="x" data-a="dlg:${L.length}" aria-label="Закрыть">×</button></div>`; $('dlg').hidden = false;
 }
-export function msg(t, k = '') { const b = $('msgs'), p = document.createElement('p'); p.className = k; p.textContent = t; b.append(p); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => p.remove(), 3200); if (k) G?.snd(k); }
+export function msg(t, k = '') { const b = $('msgs'), p = document.createElement('p'); for (const q of [...b.children]) if (q.textContent === t) q.remove(); p.className = k; p.textContent = t; b.append(p); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => p.remove(), 3200); if (k) G?.snd(k); }
 
 // ---------- показатели ----------
 const bar = (id, v) => { $('b-' + id).style.transform = `scaleX(${min(1, max(0, v))})`; $('b-' + id).parentNode.classList.toggle('low', v < .22); };

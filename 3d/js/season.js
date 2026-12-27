@@ -11,6 +11,14 @@ export const fall = () => { if (WARM || FAR?.snow) return 0; const t = at(); ret
 /** Праздник по календарю телефона укрывает мир снегом в любое время года. На урожай и расход дров не влияет: это winter() */
 let party = 0; export const feast = v => { party = v; };
 export const snow = () => { if (WARM) return 0; if (FAR?.snow || party) return 1; const t = at(); return ramp(1.93, 2.2, t) * (1 - ramp(2.9, 3.15, t)); };
+/** Погода дня: дождь, гроза, радуга, жара и утренний туман. Хранить нечего: всё считается от номера дня */
+const roll = q => { const k = Math.abs(Math.sin((R.S?.day || 0) * q) * 43758.5453) % 1; return k; }, wetDay = () => roll(12.9898) > .6;
+const spell = () => { const k = roll(12.9898); return [8 + k * 6, k > .78 ? 11 + k * 6 : 13 + k * 9]; };      // ливень покороче оставляет вечер для радуги
+export const rain = () => { const S = R.S; if (!S || !wetDay()) return 0; const [a, b] = spell(); return S.t > a && S.t < b ? 1 : 0; };
+export const storm = () => rain() && R.S.day > 1 && !(FAR && (FAR.sand || FAR.snow)) && !party && now() !== 2 && roll(78.233) > .4;
+export const rainbow = () => { const S = R.S; if (!S || !wetDay() || FAR && (FAR.sand || FAR.snow) || snow() > .2) return false; const b = spell()[1]; return b < 17.5 && S.t > b + .1 && S.t < b + 1.6; };
+export const heat = () => { const S = R.S; if (!S || FAR?.snow || party || wetDay() || !(FAR?.sand || now() === 0) || S.day < 2 || roll(39.425) < .5) return 0; return ramp(10.5, 12, S.t) * (1 - ramp(16.5, 18, S.t)); };
+export const mist = () => { const S = R.S; if (!S || FAR?.sand || now() === 2 || roll(51.17) < .55 || S.day < 2) return 0; return ramp(4, 5.5, S.t) * (1 - ramp(7.5, 10, S.t)); };
 export const winter = () => now() === 2;
 /** Урожай на открытых грядках */
 export const crop = () => [1, 1.25, .45, 1.1][now()];
