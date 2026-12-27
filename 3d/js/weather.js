@@ -10,7 +10,7 @@ const { abs, hypot, sin, cos, random, max, min, PI } = Math, dist = (a, b) => hy
 let X, bolt = null, lit = 0, next = 9, bow = null, told = 0, drip = 0, spray = 0; export const init = ctx => { X = ctx; };
 /** Самопроверка зовёт удары и радугу сама: случайная гроза портила бы чужие проверки */
 const TEST = /[?&]test/.test(location.search), mem = () => R.S.d.sky ||= {};
-export function enter() { bow?.g.removeFromParent(); bow = null; if (bolt) bolt.visible = false; lit = 0; next = 9; told = 0; }
+export function enter() { vents = null; bow?.g.removeFromParent(); bow = null; if (bolt) bolt.visible = false; lit = 0; next = 9; told = 0; }
 /** Насколько ярче обычного кадр прямо сейчас. Одна мягкая вспышка без мельтешения: от частых бывает плохо */
 export const flash = () => lit;
 
@@ -45,12 +45,14 @@ export function rainbow() {
 }
 export function cand(c) { const p = bow?.pot; if (p) c(2, { t: 'Горшок под радугой', x: p.x, z: p.z, do: () => { X.busy(1.2, 'Gather', p.x, p.z); X.after(1.1, () => { if (!bow?.pot) return; p.m.removeFromParent(); bow.pot = null; mem().pot = R.S.day; R.give([['can', 3], ['tokens', 7]]); ui.msg('В горшке тушёнка и жетоны. Золото, видимо, забрали до тебя', 'good'); }); } }); }
 
-export function step(dt) {
+/** Трещины дышат по очереди: тридцать секунд тишины, четыре секунды пара */
+let steam = 0, vents = null; const hiss = dt => { if ((steam -= dt) > 0) return; steam = .1; const t = performance.now() / 1000; for (const e of vents ||= [...W.batch.values()].filter(b => b.name === 'fumarole').flatMap(b => b.L)) if (abs(e.x - X.hero.x) < 45 && abs(e.z - X.hero.z) < 45) { const on = (t + e.x * 3) % 34 < 4; if (on || random() < .12) for (let i = on ? 3 : 1; i--;) X.puff(e.x + rnd(-.3, .3), e.y + .2, e.z + rnd(-.3, .3), { life: on ? 2.4 : 1.6, size: .4, grow: 1.8, vy: on ? 3.4 : .9, spread: .5, a: on ? .4 : .2, col: [.86, .84, .76] }); } };
+export function step(dt) { hiss(dt);
   lit = max(0, lit - dt * 2.6); if (bolt?.visible && (boltMat.opacity -= dt * 3.2) <= 0) bolt.visible = false; if (TEST) return; const S = R.S, out = !W.cell.on && !X.hero.ride;
   if (Season.storm() && X.wet() > .4 && out) { if ((next -= dt) < 0) { next = rnd(11, 32); random() < .4 && !X.inside() ? strike() : far(); } }
   const w = X.wet(), h = X.hero; if (w > .45 && Season.snow() < .3 && !W.cell.on) {
     // капель с карнизов: ближние дома, по капле со случайной точки края
-    if ((drip -= dt) < 0) { drip = .05; for (const b of W.buildings) if (!b.at && abs(b.x - h.x) < 24 && abs(b.z - h.z) < 24 && random() < .8) { const s = random() < .5 ? 1 : -1, side = random() < .5, a = b.m.w / 2 + .5, c = b.m.d / 2 + .5, p = b.toWorld(side ? s * a : rnd(-a, a), side ? rnd(-c, c) : s * c, {}); X.puff(p.x, b.y + b.m.h - .1, p.z, { life: .75, size: .075, vy: -1, spread: .1, g: 9, a: .75, col: [.72, .82, .92] }); } }
+    if ((drip -= dt) < 0) { drip = .03; for (const b of W.buildings) if (!b.at && abs(b.x - h.x) < 24 && abs(b.z - h.z) < 24 ) for (let k = hypot(b.x - h.x, b.z - h.z) < 13 ? 3 : 1; k--;) { const s = random() < .5 ? 1 : -1, side = random() < .5, a = b.m.w / 2 + .5, c = b.m.d / 2 + .5, p = b.toWorld(side ? s * a : rnd(-a, a), side ? rnd(-c, c) : s * c, {}); X.puff(p.x, b.y + b.m.h - .1, p.z, { life: .7, size: .12, vy: -.5, spread: .1, g: 9, a: .95, col: [.72, .82, .92] }); } }
     // брызги из-под сапог и колёс
     const v = h.car ? abs(h.car.v ?? h.noise - 12) : h.v || 0; if (v > (h.car ? 4 : 3) && !h.ride && (spray -= dt) < 0 && X.floorAt(h.x, h.z) === 'wet') { spray = h.car ? .04 : .2; const y = X.footY(h.x, h.z) + .08; for (let i = 0; i < (h.car ? 4 : 5); i++) { const q = h.car ? (random() < .5 ? 1 : -1) * 1 : 0; X.puff(h.x + cos(h.a) * q - sin(h.a) * (h.car ? 1.2 : 0), y, h.z - sin(h.a) * q - cos(h.a) * (h.car ? 1.2 : 0), { life: .45, size: h.car ? .14 : .06, vy: h.car ? 2.6 : 1.5, spread: h.car ? 3 : 1.8, g: 8, a: .6, col: [.7, .78, .86] }); } }
   }

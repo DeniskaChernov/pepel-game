@@ -29,7 +29,7 @@ const FINE = new Set('hatch sport limo buhan dump tanker fire quad dozer armor s
 const ask = n => asked[n] ||= loadKit(['hd/' + n]).catch(() => { delete asked[n]; }); export const fetchFine = t => FINE.has(t) ? Promise.all([ask(t), ask('wheels')]) : Promise.resolve();
 /** Подробный или лёгкий вид. Тень всегда даёт лёгкая: её сетка вдесятеро меньше */
 export function fine(q, on) {
-  const n = 'hd_car_' + q.s.t; const own = FINE.has(q.s.t); if (on && (own && !KIT[n] || !KIT.hd_wheel)) { own ? fetchFine(q.s.t) : ask('wheels'); on = false; } if (!!q.hd === on) return; q.hd = on; q.low.material = on && own ? ghost : q.m; for (const w of q.wheels) w.low.material = on ? ghost : mat('held'); if (on && !q.fineG) {
+  const n = 'hd_car_' + q.s.t; const own = FINE.has(q.s.t); if (on && (own && !KIT[n]?.ok || !KIT.hd_wheel?.ok)) { own ? fetchFine(q.s.t) : ask('wheels'); on = false; } if (!!q.hd === on) return; q.hd = on; q.low.material = on && own ? ghost : q.m; for (const w of q.wheels) w.low.material = on ? ghost : mat('held'); if (on && !q.fineG) {
     const G = q.fineG = new THREE.Group(); if (own) G.add(part(n, q.m, { cast: false })); q.body.add(G); if (KIT['hd_hood_' + q.s.t]) { q.lid = part('hd_hood_' + q.s.t, q.m, { cast: false }); q.hood.add(q.lid); } const ml = lvl(q.s, 'wheels'), mud = ml && (KIT['hd_wheel_mud' + ml] ? 'hd_wheel_mud' + ml : KIT.hd_wheel_mud && 'hd_wheel_mud'); for (const w of q.wheels) { w.fine = part(mud ? mud : w.big ? 'hd_wheel_big' : 'hd_wheel', mat('held'), { cast: false }); if (mud && w.big) w.fine.scale.setScalar(.46 / .31); w.w.add(w.fine); } }
   if (q.fineG) { q.fineG.visible = on; if (q.lid) q.lid.visible = on; for (const w of q.wheels) w.fine.visible = on; }
 }

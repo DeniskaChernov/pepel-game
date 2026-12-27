@@ -92,8 +92,13 @@ def agaric():
         with b.at(x + .01, h, z): b.lathe([(r * .15, 0), (r * .98, -.012), (r, .004), (r * .92, r * .30), (r * .66, r * .54), (r * .32, r * .66), (0, r * .69)], 'paint', 'c42a1a', N(18, 10))
         for i in range(N(17, 9)): a = i * 2.4; k = math.sqrt((i + .4) / N(17, 9)) * .93; orb(b, (x + .01 + cos(a) * r * k, h + r * .69 * math.sqrt(max(0, 1 - k * k * .93)), z + sin(a) * r * k), r * q.uniform(.06, .11), 'f8f4e8', 5, 'plain', (1, .5, 1))
     b.meta = dict(ND); b.done('mushroom2' + LO)
+def sapling(name, h, seed, cell):
+    """Деревце по пояс и выше: прямой ствол, веточки лесенкой, на каждой по две кисти листьев"""
+    q = random.Random(seed); b = B(); t = V(q.uniform(-.1, .1), h * .96, q.uniform(-.1, .1)); b.cyl((0, -.1, 0), t, .034, .010, 7, 'bark', '8a7866', False, 3)
+    for i in range(N(11, 5)): k = .30 + .66 * i / N(10, 4); a = i * 2.4 + q.uniform(-.3, .3); o = t * k; l = h * .27 * (1.15 - k * .75); e = o + V(cos(a) * l, l * .55, sin(a) * l); b.cyl(o, e, .013, .004, 4, 'bark', '8a7866', False); [tuft(b, o + (e - o) * w, norm(V(cos(a), .8, sin(a))), l * q.uniform(.62, .8) * N(1, 1.3), q, cell, .68 + .3 * k) for w in N((.55, 1.0), (.9,))]
+    b.meta = dict(ND); b.done(name + LO)
 if __name__ == '__main__':
     import props                                         # lathe_at живёт там
     [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; kit.OUT.clear();
-    for LO in ('', '_lo'): shrub('bush1', .8, 1.05, 1, 2, 26, nuts); shrub('bush2', 1.2, 1.6, 2, 2, 36, elder); fern(); cattail(); nettle(); hogweed(); burdock(); dandelion(); clover(); agaric()
+    for LO in ('', '_lo'): shrub('bush1', .8, 1.05, 1, 2, 26, nuts); shrub('bush2', 1.2, 1.6, 2, 2, 36, elder); fern(); cattail(); nettle(); hogweed(); burdock(); dandelion(); clover(); agaric(); sapling('sapling1', 2.7, 12, 1); sapling('sapling2', 2.2, 13, 2)
     print({a: sum(len(f) - 2 for f in b.f) for a, b in kit.OUT}); bake_and_save(sys.argv[sys.argv.index('--') + 1], True, own=True)

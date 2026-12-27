@@ -66,7 +66,7 @@ function alarm() {
 /** Бежит: в укрытие, к герою с бинтом или к стене с молотком */
 export function flee(m, dt) {
   const q = m.run, h = X.hero, S = R.S; stow(m); if (q.down) { if ((q.t -= dt) < 0 || !sky()) { m.run = null; m.folk.hurt = max(m.folk.hurt || 0, S.day + 3); S.morale = max(0, S.morale - 3); X.msg(`${m.n} надышался. Три дня в постели`, 'bad'); return false; } m.A.move('SitHead', 1, .4); if (random() < dt * .25) cry(m, ['Кх-кх!', 'Кхе…']); return true; } if (q.douse) return Blaze.carry(m, q, dt); if ((q.t -= dt) < 0) { m.run = null; return false; } if (q.aid) { q.x = h.x; q.z = h.z; }
-  const near = q.fix ? (q.fix.half || .5) + 1.5 : q.aid ? 1.5 : 1.1; if (hypot(q.x - m.x, q.z - m.z) > near) { X.walk(m, q.x, q.z, 4, dt, 'me'); m.A.move('Run', 4 / 3.4); return true; }
+  const near = q.fix ? (q.fix.half || .5) + 1.5 : q.aid ? 1.5 : 2;   /* у двери толпятся: с двух метров уже вошёл */ if (hypot(q.x - m.x, q.z - m.z) > near) { X.walk(m, q.x, q.z, 4, dt, 'me'); m.A.move('Run', 4 / 3.4); return true; }
   if (q.aid) { m.run = null; if ((S.stock.bandage || 0) >= 1) { S.stock.bandage -= 1; R.add('bandage', 1); m.A.do('Talk'); X.snd('item'); X.msg(`${m.n} приносит бинт прямо под зубами`, 'good'); m.folk.fr = min(100, (m.folk.fr || 0) + 3); } return true; }
   if (q.fix) { m.a = atan2(q.x - m.x, q.z - m.z); m.A.move('Work', 1, .3); if (!placed.includes(q.fix)) { m.run = null; return true; } if ((q.w = (q.w || 0) + dt) > 3) { m.run = null; if ((S.stock.wood || 0) >= 2) { S.stock.wood -= 2; X.hitPlaced(q.fix, -min(90, Estate.hpOf(q.fix.p) - q.fix.p.hp)); } } return true; }
   X.snd('door', max(0, .4 - hypot(h.x - m.x, h.z - m.z) / 90)); m.hid = { x: m.x, z: m.z, t: 3 }; m.run = null; m.x = m.z = 1e4; return true;

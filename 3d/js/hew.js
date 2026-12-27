@@ -25,11 +25,12 @@ const KIND = {
   wood: { re: /./, hp: 70, col: [.45, .32, .2], n: 14, snd: 'chop', drop: [['wood', 1, 1, 4]] },
 }, kinds = {}, kindOf = n => kinds[n] ||= Object.values(KIND).find(k => k.re.test(n));
 /** Чем полезна трава: [что, шанс, от, до]. Остальное мягкое даёт только хворост */
-const HERB = { weed3: [['cloth', .3, 1, 1], ['herb', .1, 1, 1]], weed5: [['herb', .14, 1, 1]], bloom4: [['herb', .08, 1, 1]], bloom5: [['herb', .06, 1, 1]], bush1: [['berry', .5, 1, 2]] };
+const HERB = { weed3: [['cloth', .3, 1, 1], ['herb', .1, 1, 1]], weed5: [['herb', .14, 1, 1]], bloom4: [['herb', .08, 1, 1]], bloom5: [['herb', .06, 1, 1]], bush1: [['berry', .5, 1, 2]], cactus1: [['water', 1, 1, 2]], cactus2: [['water', .7, 1, 1]] };
 /** Что кусается: [урон, слова]. До смерти трава не доводит */
-const STING = { weed3: [1, 'Крапива!'], weed4: [4, 'Борщевик! Жжёт'] }; let itch = 0;
+const STING = { weed3: [1, 'Крапива!'], weed4: [4, 'Борщевик! Жжёт'], cactus1: [2, 'Колется!'], cactus2: [2, 'Колется!'] }; let itch = 0, crunch = 0;
 export function sting(dt) {
-  const h = X.hero; if ((itch -= dt) > 0 || h.ride || h.car || h.hy > .4) return; itch = .35; let s = 0; W.entries(h.x, h.z, 1.2, e => { if (e.k !== 0 && STING[e.b.name] && hypot(e.x - h.x, e.z - h.z) < .32 + .3 * e.s) s = e.b.name; }); if (!s) return; itch = 3.5; S = R.S;
+  const h = X.hero; if ((crunch -= dt) < 0 && h.v > .8 && !h.car && !h.ride && !(h.hy > .4)) { crunch = .12; let on = 0; W.entries(h.x, h.z, .8, e => { if (e.k !== 0 && e.b.name === 'twigs' && hypot(e.x - h.x, e.z - h.z) < .6 * e.s) on = 1; }); if (on) { crunch = .55; const run = h.v > 3; X.snd('crunch', run ? .8 : .4); h.noise = max(h.noise, run ? 18 : 9); const d = R.S.d.tut; if (d && !d.twig) { d.twig = 1; ui.msg('Ветки хрустят, и мертвецы это слышат. Обходи их, если крадёшься', ''); } } }
+  if ((itch -= dt) > 0 || h.ride || h.car || h.hy > .4) return; itch = .35; let s = 0; W.entries(h.x, h.z, 1.2, e => { if (e.k !== 0 && STING[e.b.name] && hypot(e.x - h.x, e.z - h.z) < .32 + .3 * e.s) s = e.b.name; }); if (!s) return; itch = 3.5; S = R.S;
   const [n, t] = STING[s]; S.h.hp = max(min(S.h.hp, 12), S.h.hp - n); X.float(h.x, W.heightAt(h.x, h.z) + 1.9, h.z, t, '#c8e07a'); const d = S.d.tut; if (d && !d.sting) { d.sting = 1; ui.msg('Крапива и борщевик жгут. Обойди или сруби: из крапивы выйдет волокно на ткань', ''); }
 }
 const GROW = { tree: 1, rock: 1 }, key = e => `${e.b.id}|${e.i}`;

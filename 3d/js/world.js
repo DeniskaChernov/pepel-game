@@ -375,7 +375,7 @@ function put(name, x, z, o = {}) { name = kindred(Facade.local(name, x, z), x, z
   return e;
 }
 const setM = (e, k = e.k ?? 1, fall = 0) => {
-  e.k = k; const b = e.b, i = e.i; if (!b.M) return; _q.setFromAxisAngle(UP, e.a); if (fall || e.tilt) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), fall || e.tilt)); _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(.0001, e.s * k))); _m.toArray(b.M, i * 16); b.P[i * 4] = e.x; b.P[i * 4 + 1] = e.y; b.P[i * 4 + 2] = e.z; b.P[i * 4 + 3] = k > 0 ? e.s * k : 0;
+  e.k = k; const b = e.b, i = e.i; if (!b.M) return; _q.setFromAxisAngle(UP, e.a); if (fall && e.fa != null) _q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(Math.cos(e.fa), 0, -Math.sin(e.fa)), fall));   /* дерево падает туда, куда его подрубили */ else if (fall || e.tilt) _q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), fall || e.tilt)); _m.compose(_p.set(e.x, e.y, e.z), _q, _s.setScalar(Math.max(.0001, e.s * k))); _m.toArray(b.M, i * 16); b.P[i * 4] = e.x; b.P[i * 4 + 1] = e.y; b.P[i * 4 + 2] = e.z; b.P[i * 4 + 3] = k > 0 ? e.s * k : 0;
   const at = b.at[i], q = b.pool; if (at >= 0 && q) { _m.toArray(q.M, at * 16); const m = q.mesh.instanceMatrix; m.addUpdateRange(at * 16, 16); m.needsUpdate = true; } else if (k > 0) stale = 1;
 };
 /** Всё, что стоит россыпью ближе r: и с преградой, и без неё */

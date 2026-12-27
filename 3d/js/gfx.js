@@ -38,7 +38,7 @@ let got = 0; export async function grab(url, n = 0, L = []) {
 }
 const json = (u, n = 0) => fetch(ver(u)).then(r => r.json()).catch(e => { if (n > 1) throw e; return new Promise(f => setTimeout(f, 800 * (n + 1))).then(() => json(u, n + 1)); });
 /** Сперва описания (по ним строится мир и карта), следом сами модели: они встают в те же сетки. first — сколько первых наборов ждать, all — обещание, что пришло всё */
-export async function loadKit(dirs = ['kit', 'kit47', 'kit48', 'kit49', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', 'kit45', ...(REG ? ['kit8', 'kit7'] : [])], first = dirs.length) {
+export async function loadKit(dirs = ['kit', 'kit47', 'kit48', 'kit49', 'kit2', 'kit3', 'kit4', 'kit5', 'kit6', 'kit9', 'kit10', 'kit15', 'kit16', 'kit17', 'kit18', 'kit32', 'kit34', 'kit36', 'kit38', 'kit41', 'kit42', 'kit43', 'kit45', ...(REG ? ['kit8', 'kit50', 'kit7'] : [])], first = dirs.length) {
   const M = await Promise.all(dirs.map(d => json(d + '/kit.json'))), own = M.map(declare); let turn = Promise.resolve(); const one = i => { const b = grab(dirs[i] + '/kit.bin.gz'); return turn = turn.then(async () => { fill(M[i], await b, own[i]); await new Promise(f => setTimeout(f)); }); };
   let all; for (let i = 0; i < first; i++) all = one(i); await all; for (let i = first; i < dirs.length; i++) all = one(i); all.catch(() => { }); return { all };
 }
@@ -318,8 +318,8 @@ export function part(name, material = mat('prop'), { cast = true, receive = true
 
 // ---------- свет и время суток ----------
 const KEY = [   // час, солнце, небо, земля, туман, яркость солнца, яркость неба, ночь
-  [0, '#a6bbea', '#6a7ea8', '#2f3444', '#101828', 1.25, 2.3, 1], [4.6, '#a6bbea', '#6a7ea8', '#2f3444', '#141d30', 1.2, 2.3, 1], [6.2, '#ffbf8c', '#a3aed0', '#5e5a52', '#7d8292', 2.9, 2.4, .5],
-  [8.2, '#ffe0b4', '#b0c8e6', '#6a6454', '#a9bac2', 5.2, 1.95, 0], [13, '#fff0d4', '#b4cae6', '#74674f', '#b0bfc4', 5.2, 1.8, 0], [17.2, '#ffd29a', '#aebcdc', '#6a6250', '#b4ab9e', 5.1, 1.85, 0], [19.6, '#ffab74', '#9aa2cc', '#5c5a5c', '#706878', 3., 2.6, .55], [21, '#a6bbea', '#7f92ba', '#454a5a', '#182034', 1.7, 3.1, 1], [24, '#a6bbea', '#7a8db6', '#404556', '#121a2a', 1.75, 3.1, 1],
+  [0, '#a6bbea', '#6a7ea8', '#2f3444', '#101828', 1.25, 2.3, 1], [4.6, '#a6bbea', '#6a7ea8', '#2f3444', '#141d30', 1.2, 2.3, 1], [5.5, '#c8b4d8', '#7c88b0', '#3e4048', '#3a4258', 1.5, 2.35, .85], [6.4, '#ff9c78', '#b4a4cc', '#665650', '#9a8590', 3.4, 2.2, .4],
+  [8.2, '#ffe0b4', '#b0c8e6', '#6a6454', '#a9bac2', 5.2, 1.95, 0], [13, '#fff0d4', '#b4cae6', '#74674f', '#b0bfc4', 5.2, 1.8, 0], [17.2, '#ffd29a', '#aebcdc', '#6a6250', '#b4ab9e', 5.1, 1.85, 0], [18.7, '#ff9a58', '#a898c0', '#645450', '#a07c70', 4., 2.0, .2], [19.7, '#ff7a52', '#9488ba', '#544c56', '#6e5464', 2.7, 2.5, .6], [21, '#a6bbea', '#7f92ba', '#454a5a', '#182034', 1.7, 3.1, 1], [24, '#a6bbea', '#7a8db6', '#404556', '#121a2a', 1.75, 3.1, 1],
 ].map(k => [k[0], ...k.slice(1, 5).map(c => new THREE.Color(c)), ...k.slice(5)]);
 export class Sky {
   constructor(scene, shadow = 2048) {

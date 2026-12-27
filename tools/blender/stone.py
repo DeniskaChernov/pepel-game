@@ -53,7 +53,18 @@ def driftwood():
     for i in range(4): b.cyl(P[i], P[i + 1], R[i], R[i + 1], 6 if LO else 10, 'bark', 'eee4d6', False, 2)
     for o, e, r in ((P[2], V(.25, .62, .4), .05), (P[1], V(-.95, .48, -.45), .045), (P[3], V(.95, .75, .3), .05), (P[3], V(1.1, .1, -.6), .04)): m = (o + e) / 2 + V(q.uniform(-.06, .06), .05, 0); b.cyl(o, m, r, r * .7, 6, 'bark', 'e4dacc', False); b.cyl(m, e, r * .7, .01, 5, 'bark', 'eee6da', False)
     done(b, 'driftwood')
+def stump():
+    """Пень: корни, кора, кольца на срезе, щепа по краю и грибы сбоку"""
+    q = random.Random(2); b = B(); n = 9 if LO else 18; b.cyl((0, -.1, 0), (.01, .40, .01), .30, .235, n, 'bark', 'a88a70', False, 3)
+    for i in range(6): a = i * 1.047 + q.uniform(-.2, .2); r = q.uniform(.5, .74); m = V(cos(a + .1) * .37, .05, sin(a + .1) * .37); b.cyl((cos(a) * .2, .14, sin(a) * .2), m, .085, .062, 7, 'bark', '9a7e66', False); b.cyl(m, (cos(a + .22) * r, -.08, sin(a + .22) * r), .062, .018, 6, 'bark', '9a7e66', False)
+    R = (.235, .20, .195, .150, .145, .098, .092, .045) if not LO else (.235, .12)
+    for i, r in enumerate(R): r2 = R[i + 1] if i + 1 < len(R) else 0; P = [V(.01 + cos(t) * w * (1 + .03 * sin(3 * t + i)), .402, .01 + sin(t) * w * (1 + .03 * sin(3 * t + i))) for w in (r, r2) for t in (j / n * 6.283 for j in range(n + 1))]; b.add(P, [(0, 1, 0)] * len(P), [(0, 0)] * len(P), [(j + n + 1, j + n + 2, j + 1, j) for j in range(n)], 'plain', ('d8b488', 'a87c50')[i % 2])
+    if not LO:
+        for i in range(7): a = q.uniform(0, 1.6); b.cyl((cos(a) * .215, .38, sin(a) * .215), (cos(a) * .22, .40 + q.uniform(.04, .13), sin(a) * .22), .022, .004, 4, 'plain', 'c8a070', caps=False)
+        for a, y, r in ((2.5, .22, .10), (2.85, .13, .075), (2.2, .10, .06), (4.3, .26, .07)): o = V(cos(a) * .27, y, sin(a) * .27); orb(b, o, r, 'c87a3a', 9, 'plain', (1.1, .28, 1.1)); orb(b, o - V(0, r * .16, 0), r * .92, 'f0dcb8', 9, 'plain', (1.1, .2, 1.1))
+        for i in range(9): a = i * .7; orb(b, (cos(a) * .25, q.uniform(.02, .3), sin(a) * .25), q.uniform(.05, .09), mix('4a6228', '6a8038', q.random()), 7, 'plain', (1, .8, 1))
+    done(b, 'stump')
 if __name__ == '__main__':
     [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]
-    for LO in ('', '_lo'): rocks(); pebbles('pebble1', 1, 60); pebbles('pebble2', 2, 42); lily('lily1', 3, 9); lily('lily2', 4, 6); driftwood()
+    for LO in ('', '_lo'): rocks(); pebbles('pebble1', 1, 60); pebbles('pebble2', 2, 42); lily('lily1', 3, 9); lily('lily2', 4, 6); driftwood(); stump()
     print({a: sum(len(f) - 2 for f in b.f) for a, b in kit.OUT}); bake_and_save(sys.argv[sys.argv.index('--') + 1], True, own=True)
