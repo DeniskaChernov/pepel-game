@@ -471,7 +471,7 @@ function wildlife(P, S, ok, click, tp) {
   { const b = P.W.buildings.find(b => b.type === 'house' && !b.owner && !P.W.under(b.z)), c = b.toWorld(0, 0, {}); S.h.hp = 100; while (P.foes.length) P.foes.pop().A.dispose(); near(c.x, c.z); P.step(10); const w = A.state().webs; ok('паутина в чужом доме', w?.L.length === 3); if (w) { H.x = w.L[0].x; H.z = w.L[0].z; P.step(4); ok('паутина рвётся', A.state().webs?.L.some(q => q.t >= 0)); } }
   S.t = 11; near(-172, -148); for (let i = 0; i < 8 && !A.state().flits.length; i++) P.step(70); ok('бабочки или стрекозы', A.state().flits.length > 0 || !A.state().blooms.length);
   const keep = JSON.parse(JSON.stringify(S.d.fauna)); P.Birds.enter(); ok('память птиц пережила вход', keep.zh === S.d.fauna.zh && S.d.fauna.nest); for (let i = 0; i < 30; i++) P.Birds.dawn(); ok('воровство не уводит в минус', (S.stock.tokens || 0) >= 0);
-  sky(P, S, ok); flesh(P, S, ok);
+  sky(P, S, ok); flesh(P, S, ok); perks(P, S, ok, click);
 }
 const min0 = f => f.st === 'go' ? f.t : Math.min(f.t, 0);
 async function stash(P, S, ok) {
@@ -506,6 +506,20 @@ async function stash(P, S, ok) {
   } finally { Storage.prototype.setItem = real; Date.now = now; Object.assign(V.cfg, { on: false, stop: 1 }); dlg.hidden = true; sessionStorage.removeItem('pepel-go'); KEYS.forEach((k, i) => was[i] === null ? LS.removeItem(k) : LS.setItem(k, was[i])); }
 }
 
+/** Умения делают то, что обещает текст: каждое меряется числом, с ним и без него */
+function perks(P, S, ok, click) {
+  const R = P.R, W = P.deep, H = P.hero, keep = [S.d.perk, { ...S.sk }, JSON.stringify(S.inv), JSON.stringify(S.d.eq), S.d.inf, S.morale, S.d.syn], on = (id, f) => { S.d.perk = []; const a = f(); S.d.perk = [id]; const b = f(); S.d.perk = []; return [a, b]; }, near = (n, [a, b], k, e = .06) => ok(`${n}: ${(b / a).toFixed(2)} вместо ${k}`, Math.abs(b / a - k) < e * k), clr = () => { while (P.foes.length) P.foes.pop().A.dispose(); }; S.d.eq = {}; for (const k in S.sk) S.sk[k] = 0; if (S.d.syn) S.d.syn = Array.isArray(S.d.syn) ? [] : {}; click(-1);
+  { const [a, b] = on('mule', () => R.maxW()); ok('вьючный +20', b - a === 20); } near('тень', on('ghost', () => W.notice()), .67); near('торгаш, продажа', on('trade', () => { let s = 0; for (const id of ['vest', 'medkit', 'bigpack']) s += R.price(id, 1); return s; }), 1.12, .03);
+  const sum = p => () => { let n = 0; for (let i = 0; i < 6000; i++) for (const q of R.roll([['wood', p, 1, 1]])) n += q[1]; return n; }; near('следопыт, верная находка', on('loot', sum(1)), 1.35); near('следопыт, редкая находка', on('loot', sum(.4)), 1.35, .1);
+  near('бегун', on('runner', () => { S.h.st = 100; S.h.thi = 80; R.body(1, true, false); return 100 - S.h.st; }), .5); near('стойкость', on('immune', () => { S.d.inf = 0; W.infect(8); return S.d.inf; }), .5); S.d.inf = 0; near('желудок', on('gut', () => { R.add('can', 1); S.h.regen = 0; S.h.hp = 40; R.use?.('can'); return S.h.regen || 1; }), 1.5);
+  { S.d.perk = ['spirit']; S.morale = 5; R.time(1); ok('опора держит 40', S.morale >= 40); S.d.perk = []; }
+  { const r = P.D.RECIPES.find(q => q.id === 'bandage'), made = () => { S.stock = S.stock; for (const k in r.cost) R.add(k, 60); const n0 = R.count('bandage'); for (let i = 0; i < 4; i++) R.craft(r, { bench: 1, fire: 1 }); const n = R.count('bandage') - n0; R.take('bandage', n); return n; }; const [a, b] = on('serial', made); ok(`серия: ${b} вместо ${a}`, b === Math.ceil((r.n || 1) * 1.5) * 4 && a === (r.n || 1) * 4); }
+  { const r = P.D.RECIPES.find(q => q.id === 'bandage'), k = Object.keys(r.cost)[0]; S.d.perk = ['thrift']; let free = 0; for (let i = 0; i < 400; i++) { R.add(k, r.cost[k]); const n = R.count(k); R.craft(r, { bench: 1, fire: 1 }); free += R.count(k) === n; R.take('bandage', r.n || 1); } S.d.perk = []; ok(`экономный: ${free} из 400`, free > 70 && free < 135); }
+  clr(); const foe = hp => { const e = P.spawn(H.x + 1.2, H.z, 'zombie_m', null, null); e.seen = 9; e.st = 'chase'; e.max = 400; e.hp = hp; return e; };
+  { S.d.perk = ['vamp']; S.h.hp = 50; const e = foe(1); P.hitFoe(e, 50, 0, .1, 'melee'); ok('второе дыхание +6: ' + S.h.hp, Math.round(S.h.hp) === 56); S.d.perk = ['exec']; const q = foe(99), z = foe(150); P.hitFoe(q, 1, 0, .1, 'melee'); P.hitFoe(z, 1, 0, .1, 'melee'); ok('палач добивает', q.hp <= 0 && z.hp > 140); S.d.perk = []; }
+  { const crit = () => { let n = 0; const e = foe(400); for (let i = 0; i < 1500; i++) { e.hp = 1e6; e.max = 1e6; P.hitFoe(e, 10, 0, 0, 'gun'); n += 1e6 - e.hp > 15; } e.hp = 1; return n; }, w0 = S.wpn; S.wpn = 'fists'; near('в голову', on('head', crit), 4, .3); S.wpn = w0; } clr();
+  [S.d.perk, , , , S.d.inf, S.morale] = keep; Object.assign(S.sk, keep[1]); S.inv = JSON.parse(keep[2]); S.d.eq = JSON.parse(keep[3]); if (keep[6] !== undefined) S.d.syn = keep[6]; S.h.hp = 100; click(-1);
+}
 /** Облик героя идёт за его жизнью */
 function flesh(P, S, ok) {
   const F = P.Flesh, k = o => F.look({ man: 1, beard: 0, wet: 0, inside: 0, ...o }), d0 = S.day, t0 = S.t, i0 = S.d.inf; S.day = 3; S.t = 12; S.h.hp = 100; S.h.hun = 80; S.d.inf = 0; F.slept(); F.shave(); const a = k({}); ok('свежий герой чист: ' + a, a.slice(0, 1).concat(a.slice(2, 5)).every(v => v < .1)); S.d.inf = 80; ok('зараза видна', k({})[0] > .7); S.d.inf = 0; S.day = 5; ok('бессонница видна', k({})[4] > .9 && k({})[2] > .2); ok('борода у женщин не растёт', k({ man: 0 })[2] === 0); S.h.hp = 8; ok('раненый бледнеет', k({})[1] < 0); ok('под крышей сухо', k({ wet: 1, inside: 1 })[3] === 0); { const A = { model: 'hero_f' }; F.step(.01, { A }, 0, false); F.step(.01, { A: { model: 'hero_m' } }, 0, false); ok('новое тело сразу со своим видом', A.flesh?.length === 6); } S.h.hp = 100; S.day = d0; S.t = t0; S.d.inf = i0; F.slept(); F.shave();
